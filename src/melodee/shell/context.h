@@ -212,7 +212,7 @@ public:
     // Mix
     void set_mute(unsigned track, bool on);
     void set_solo(unsigned track, bool on);
-    // Issue 40: with Rec quantize on (Shift + Pad 10) and the transport running, a mute or solo of the track waits for
+    // Issue 40: with Mute quantize on (Settings > SEQ) and the transport running, a mute or solo of the track waits for
     // the next step of its pattern's Q: that step in ticks as the track plays it; 0 at once.
     uint32_t mute_grid(unsigned track) const;
     // The mixer's channels by strip number (shell/mixer_channels.h): a track's, a submix's or (mute only) a bus's.

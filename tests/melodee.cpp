@@ -1979,6 +1979,28 @@ void button_remap() {
         notes.set_choice(Settings::MuteKind, 0);
         CHECK(!notes.note_mutes);
     }
+    // Settings > SEQ > Mute quantize (issue 40): its own row, apart from Rec quantize; a file from before the row
+    // takes Rec quantize's value, as mutes followed it then.
+    {
+        Settings fresh;
+        CHECK(fresh.mute_quantize && fresh.value_text(Settings::MuteQuantize) == "On" && fresh.choice(Settings::MuteQuantize) == 1 &&
+              std::string(Settings::row_name(Settings::MuteQuantize)) == "Mute quantize" && fresh.choices(Settings::MuteQuantize) == 2);
+        Settings off = fresh;
+        off.step(Settings::MuteQuantize, 1);
+        CHECK(!off.mute_quantize && off.rec_quantize && off.value_text(Settings::MuteQuantize) == "Off");
+        Settings back; back.read(off.text());
+        CHECK(!back.mute_quantize && back.rec_quantize);
+        Settings apart = fresh;
+        apart.step(Settings::RecQuantize, 1); // Rec quantize off leaves it on
+        back.read(apart.text());
+        CHECK(!back.rec_quantize && back.mute_quantize);
+        Settings old; old.read("rec_quantize=0\n"); // before the row: as Rec quantize
+        CHECK(!old.mute_quantize);
+        Settings old_on; old_on.read("seq_follow=1\n");
+        CHECK(old_on.mute_quantize);
+        off.reset_factory();
+        CHECK(off.mute_quantize);
+    }
     // Settings > SEQ > Note preview (shell/note_preview.h): On unless the file says Off; how long a note sounds and
     // which of a list are heard.
     {
