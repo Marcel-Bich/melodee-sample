@@ -313,7 +313,8 @@ void machine_draw(Paint& p, const Snapshot& s) {
         p.fill(x, y, w, 4, colour::line, 2);
         p.fill(x, y, w * std::clamp(fill, 0.0f, 1.0f), 4, c, 2);
     };
-    const std::pair<Icon, const char*> rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"}, {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB Host"}};
+    const std::pair<Icon, const char*> rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"},
+            {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB HOST"}};
     for (unsigned r = 0; r < 5; ++r) {
         float y = zone::picture_y + 8 + r * row_h;
         bool cursor = r == s.ui.system_cursor;

@@ -264,7 +264,12 @@ struct Settings {
         case UsbOut: usb_submixes = !usb_submixes; break;
         case FileSharingRow: file_sharing = !file_sharing; break;
         case DirectLevel: direct_level = uint8_t(step_in(direct_level % direct_levels.size(), unsigned(direct_levels.size()), way)); break;
-        case UsbPort: usb_port = uint8_t(std::max(0, (int(usb_port) + (way < 0 ? -1 : 1)) % 2)); break;
+        case UsbPort: {
+            // Allow the new value to roll around - use choices() to find the number of options
+            int n_choices = choices(row);
+            usb_port = ((int(usb_port) + way) % n_choices + n_choices) % n_choices;
+            break;
+        }
         default: break;
         }
     }

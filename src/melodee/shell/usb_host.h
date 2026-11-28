@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Markus Sunela
 #pragma once
-#include <filesystem>
 #include <string>
 
 namespace melodee {

@@ -1174,20 +1174,22 @@ void Context::set_route(unsigned r, const ModRoute& value) {
 }
 
 void Context::change_setting(unsigned row, int way) {
+    unsigned prev_setting = ui.settings.choice(row);
     ui.settings.step(row, way);
+
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
-    if (row == Settings::UsbPort) apply_usb_port();
+    if (row == Settings::UsbPort) apply_usb_port(prev_setting);
     if (store) store->save_settings(ui.settings.text());
 }
 
 // Settings' SYSTEM door's USB port row: switch the dwc3 port now and say how it went.
-void Context::apply_usb_port() {
+void Context::apply_usb_port(unsigned prev_setting) {
     static const char* const words[] {"off", "on"};
-    std::string ret = usb_host_set(words[ui.settings.usb_port % 2]);
-    // Restore the previous setting on error (setting is either 0 or 1)
+    std::string ret = usb_host_set(words[ui.settings.usb_port % ui.settings.choices(Settings::UsbPort)]);
+    // Restore the previous setting on error
     if (ret.find("ERR ") != std::string::npos)
-        ui.settings.usb_port = (ui.settings.usb_port + 1) % 2;
+        ui.settings.usb_port = prev_setting;
     notice(ret);
 }
 
@@ -1201,10 +1203,12 @@ void Context::set_setting(unsigned row, unsigned value) {
         return;
     }
     if (ui.settings.choice(row) == value) return;
+    unsigned prev_setting = ui.settings.choice(row);
     ui.settings.set_choice(row, value);
+
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
-    if (row == Settings::UsbPort) apply_usb_port(); // the USB-C port's role changes at once
+    if (row == Settings::UsbPort) apply_usb_port(prev_setting);
     settings_save_at = std::max<uint32_t>(now, 1) + 1000; // pots move in many steps: the card gets the last
 }
 
