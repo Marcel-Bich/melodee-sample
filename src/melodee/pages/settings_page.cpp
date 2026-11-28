@@ -405,7 +405,7 @@ void system_draw(Paint& p, const Snapshot& s) {
 }
 void system_wheel(Context& c, int delta) { // the row in hand (the machine's rows, then the USB port)
     if (c.ui.system_view) return;
-    c.ui.system_cursor = uint8_t(std::clamp(int(c.ui.system_cursor) + delta, 0, int(std::size(system_rows))));
+    c.ui.system_cursor = uint8_t(std::clamp(int(c.ui.system_cursor) + delta, 0, int(std::size(system_rows)) - 1));
 }
 void system_soft(Context& c, int key) {
     if (key == 0) c.back();

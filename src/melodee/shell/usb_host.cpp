@@ -103,8 +103,7 @@ std::string UsbHost::read_usb_mode() {
 }
 
 // Changes the USB mode (on|off|otg) by writing the matching role to the
-// role file. Returns true, if role change write succeeds and the set
-// role matches the requested one.
+// role file. Returns true, if the role file write succeeds.
 bool UsbHost::write_usb_mode(const std::string& mode) {
     // The role to use in Linux API
     const char* role = mode == "on" ? "host" : (mode == "otg" ? "otg" : "device");
@@ -135,6 +134,9 @@ std::string UsbHost::usb_host_set(const std::string& mode) {
     if (mode != "on" && mode != "off" && mode != "otg")
         return "ERR usb-host mode on|off|otg";
 
+    // Guard the transaction.
+    std::lock_guard<std::mutex> lock(transition);
+
     // Probe the device-class modules first. The host controller itself is built into MPC Sample kernel
     // (config: XHCI/DWC3 dual-role/role-switch/OTG/PHYs all are 'y'); the device classes are the modular part.
     if (mode != "off") {
@@ -157,6 +159,12 @@ std::string UsbHost::usb_host_set(const std::string& mode) {
 
     // Allow 500 ms for the mode to take effect
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+    // Confirm that the kernel applied the requested role
+    if (read_usb_mode() != mode) {
+        bind();
+        return "ERR role couldn't be changed";
+    }
 
     // Disable USB autosuspend
     if (mode != "off")

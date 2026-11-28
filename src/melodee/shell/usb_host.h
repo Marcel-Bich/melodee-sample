@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Markus Sunela
 #pragma once
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -25,13 +26,15 @@ public:
     // Fetches the product names for connected non-host, non-hub devices
     std::vector<std::string> connected_devices();
 private:
+    // Protects the mode change against race conditions
+    std::mutex transition;
+
     // Reads the active USB mode from the role file.
     // Returns empty string, if the role file cannot be read.
     static std::string read_usb_mode();
 
     // Changes the USB mode (on|off|otg) by writing the matching role to the
-    // role file. Returns true, if role change write succeeds and the set
-    // role matches the requested one.
+    // role file. Returns true, if the role file write succeeds.
     static bool write_usb_mode(const std::string& mode);
 };
 

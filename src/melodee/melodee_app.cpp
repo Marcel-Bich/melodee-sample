@@ -10,7 +10,6 @@
 #include "drivers/power_button.h"
 #include "drivers/sd_update.h"
 #include "melodee/shell/update.h"
-#include "melodee/shell/usb_host.h"
 #include "melodee/pages/page.h"
 #include "melodee/ui/paint.h"
 #include <spawn.h>
@@ -378,11 +377,13 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
         panic_asked.store(true);
         return "OK melodee-midi panic";
     }
-    if (action == "melodee-usb-host") { // melodee-usb-host status: on|off|otg, USB role on the USB-C port
+    if (action == "melodee-usb-host") { // melodee-usb-host status: on|off, USB role on the USB-C port
         if (argument.empty() || argument == "status") return shell.context().usb_host_status();
-        if (argument != "on" && argument != "off" && argument != "otg")
-            return "ERR melodee-usb-host status|on|off|otg";
-        return shell.context().usb_host_set(argument);
+        if (argument != "on" && argument != "off")
+            return "ERR melodee-usb-host status|on|off";
+        std::string ret = shell.context().usb_host_set(argument);
+        if (ret.find("OK ") == 0)
+            shell.ui().settings.usb_port = argument == "on" ? 1 : 0;
     }
     if (action == "melodee-midi") { // melodee-midi [usb] 90 3c 64
         RemoteMidi m;
