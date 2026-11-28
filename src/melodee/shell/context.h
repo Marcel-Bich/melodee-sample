@@ -17,6 +17,8 @@
 #include "melodee/shell/history.h"
 #include "melodee/shell/note_preview.h"
 #include "melodee/shell/page_stack.h"
+#include "melodee/shell/progression_tree.h"
+#include "melodee/shell/song_range.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/ui_state.h"
 #include "melodee/shell/usage_log.h"
@@ -39,6 +41,7 @@ class EngineHost;
 class PluginRack;
 class PrintEngine;
 class AudioTracks;
+struct AudioTakeDone;
 struct PluginFile;
 class SampleLibrary;
 struct FrameView;
@@ -211,6 +214,9 @@ public:
     // Mix
     void set_mute(unsigned track, bool on);
     void set_solo(unsigned track, bool on);
+    // Issue 40: with Rec quantize on (Shift + Pad 10) and the transport running, a mute or solo of the track waits for
+    // the next step of its pattern's Q: that step in ticks as the track plays it; 0 at once.
+    uint32_t mute_grid(unsigned track) const;
     // The mixer's channels by strip number (shell/mixer_channels.h): a track's, a submix's or (mute only) a bus's.
     void set_channel_mute(unsigned strip, bool on);
     void set_channel_solo(unsigned strip, bool on);
@@ -227,7 +233,7 @@ public:
     // Motion: a pot move while recording and playing (`lane` as in
     // bindings.h: a parameter, or a kit pad's value on one pad); Erase + pot
     // on Motion, once B3 says so (one undo).
-    void record_motion(int lane, int value);
+    void record_motion(int lane, int value, uint32_t snap = 0); // snap: on the next multiple of that many ticks (issue 40)
     void record_pad_motion(PadParam which, int value);
     void clear_lane(int lane);
     // Roadmap P1: Motion is each pattern's own. A pot turned with a step (Steps) or a note (Roll, a pad held on it)
@@ -342,6 +348,7 @@ public:
     void launch_scene(unsigned scene, bool quiet = false); // each track on its kept pattern: a sequence (shell/sequences.h); quiet: no notice (the chain)
     void set_scene_tempo(unsigned scene, int tenths); // below 30 BPM: none of its own
     void set_scene_colour(unsigned scene, int colour); // 0 none, 1-16 a track colour (issue 19)
+    void scene_colour_kept(unsigned scene, uint8_t before); // the colour sheet's DONE: one undo step from `before`
     void name_scene(unsigned scene);                  // the Name sheet
     void name_track(unsigned t);                      // the Name sheet: a name of its own, kept when its sound changes
     void clear_scene(unsigned scene);                 // its kept patterns, name, tempo and colour; one undo
@@ -378,6 +385,22 @@ public:
     void toggle_plugin_transport(unsigned entry); // TRANSPORT on or off for that plug-in (PluginRef::transport)
     void choose_plugin_program(int index);    // that program, by its place in the plug-in's list (Stage's wheel)
     void pick_plugin_program(unsigned entry, int program); // a program by its number in the plug-in (a companion's pick)
+    // Receive program change: Plug-in (shell/program_in.h): the plug-in of each PLUGIN track in `tracks` (a bit a
+    // track) to the preset at `place` in its list; the header says which.
+    void midi_program(uint16_t tracks, unsigned place);
+    // Send program change (shell/program_in.h): a preset picked here for plug-in `entry`, at `place` in its list, queued
+    // for each channel it goes out on; MidiIo's next pump sends them (Bank Select, then the Program Change).
+    struct ProgramOut { uint8_t channel = 1; unsigned place = 0; };
+    std::vector<ProgramOut> programs_out;
+    void send_program(unsigned entry, unsigned place);
+    // Remote preset CC (MIDI Config): the selected track's presets `steps` on (- back), whatever page is open: a
+    // PLUGIN track's as PRESETS' wheel turns them (loaded once the knob rests), a MIDI track's PROGRAM (sent at once).
+    void remote_preset(int steps);
+    // Push on a Remote CC row (midi_row_learns()): the next CCs in take it (MidiIo), for learn_ms or until Push again;
+    // midi_learning() while it waits (on MIDI Config only); learned_midi() once it has one.
+    void midi_learn(unsigned row);
+    bool midi_learning() const;
+    void learned_midi(unsigned row);
     void companion_requests(); // what companion screens asked for, made here (plugin/companion_screen.h)
     void push_plugin_preset();                // PRESETS' Push: into the folder under the cursor, or load the preset
     void back_plugin_presets();               // PRESETS' B1: out of the folder in view, else back where it came from
@@ -420,6 +443,24 @@ public:
     // (and a notice) when it cannot be. end_audio(): it ends now and is kept, or (not begun) is let go.
     bool record_audio(unsigned track);
     void end_audio(bool keep);
+    // Seq Record on an audio track's lane with the song playing (shell/song_take.h): the take in a clip of its own, made
+    // where it starts, in the track's first empty pattern no clip plays. The clip and the pattern go into the history as
+    // Seq Record ends (one step: Undo takes back the clip and the take), the take into that step once its file is whole.
+    struct SongTake {
+        int track = -1;               // -1: none
+        uint8_t pattern = 0;
+        uint16_t bar = 0;             // where the clip starts
+        unsigned last = ~0u;          // the last bar heard while the take ran (~0u: it has not run)
+        bool ended = false;           // Seq Record ended: the take's file to come
+        bool keep = false;            // its step kept: the take goes into it
+        unsigned pushes = 0;          // History::pushes once its step was kept
+        std::unique_ptr<Edit> edit;   // until Seq Record ends
+    } song_take;
+    unsigned song_started = 0; // the bar the song last played from (Play, Shift + Play)
+    bool record_song_audio(unsigned track, unsigned bar);
+    void song_take_tick();  // often: the clip grows while the take runs; the loop coming round ends it
+    void end_song_take();   // Seq Record off: the clip ends with the last bar heard, and is kept
+    void land_song_take(const AudioTakeDone& take);
     void set_region_value(const Binding& b, int value); // Stage's CLIP and FADES cards on the pattern's take
     struct PrintAsk {
         uint8_t track = 0;
@@ -517,6 +558,10 @@ public:
     // Sampler tracks
     SampleLibrary* library = nullptr; // set by the app; the service thread reads the files
     std::vector<std::string> prog_paths; // the card's .progression files, as the Prog layout's wheel walks them (listed when first wanted)
+    SongSection song_section;             // Song's copied bars (issue 60, shell/song_range.h): Push pastes them
+    std::vector<std::string> prog_places; // and each one's place in 16 Levels FILE's folders (shell/progression_tree.h)
+    std::string prog_folder;              // FILE's folder in view ("" the top) and its rows
+    std::vector<ProgRow> prog_view;
     // Projects on the card
     ProjectStore* store = nullptr;
     UsageLog usage;           // Settings' doors K2 (shell/usage_log.h): off until turned on

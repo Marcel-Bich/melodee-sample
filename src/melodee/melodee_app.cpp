@@ -9,6 +9,7 @@
 #include "surface/pads.h"
 #include "drivers/power_button.h"
 #include "drivers/sd_update.h"
+#include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
 #include "melodee/pages/page.h"
 #include "melodee/ui/paint.h"
@@ -156,10 +157,14 @@ void MelodeeApp::surface(const SurfaceEvent& event) {
     bool pressed = (event.input.kind == SurfaceInput::Kind::Button && event.input.pressed) ||
                    (event.pad >= 0 && (event.midi.status & 0xf0) == 0x90 && event.midi.value > 0);
     if (pressed && !event.syncing) boot_skip.store(true, std::memory_order_relaxed);
+    if (!event.syncing) touched.store(now_ms(), std::memory_order_relaxed); // any control: the screensaver goes, or waits
     shell.surface(event, now_ms());
 }
 
-void MelodeeApp::midi(const MidiPortInfo& port, const MidiPacket& packet) { shell.midi(port, packet, now_ms()); }
+void MelodeeApp::midi(const MidiPortInfo& port, const MidiPacket& packet) {
+    if (packet.size && packet.bytes[0] < 0xF8) touched.store(now_ms(), std::memory_order_relaxed); // notes, not the clock
+    shell.midi(port, packet, now_ms());
+}
 void MelodeeApp::midi_lost() { shell.midi_lost(); }
 void MelodeeApp::midi_output(MidiOutput& out, Clock::time_point now) {
     RemoteMidi injected;
@@ -190,6 +195,7 @@ void MelodeeApp::lights(SurfaceLights& lights, Clock::time_point) {
     }
     Remote remote;
     while (presses.pop(remote)) {
+        touched.store(now_ms(), std::memory_order_relaxed); // a remote press, as a hand's
         if (remote.kind == 1) { // the wheel
             SurfaceEvent event;
             event.input.kind = SurfaceInput::Kind::Control; event.input.index = uint8_t(SurfaceControl::Wheel); event.input.delta = remote.delta;
@@ -476,6 +482,20 @@ void MelodeeApp::draw(juce::Graphics& g) {
     if (boot_skip.exchange(false, std::memory_order_relaxed)) boot.skip(now);
     if (boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
     shell.snapshot(*frame, now);
+    { // Settings' Screensaver (shell/screensaver.h): not while the sequencer plays, a take waits or records, or a render runs
+        using Take = TakeRecorder::State;
+        const Take take = Take(frame->take.state);
+        const Bounce::State render = Bounce::State(frame->render_state);
+        const bool busy = frame->playing || take == Take::Armed || take == Take::Recording || take == Take::Cued ||
+                          render == Bounce::State::Cued || render == Bounce::State::Running || render == Bounce::State::Tail;
+        const bool shows = saver.shows(frame->ui.settings.screensaver, now, touched.load(std::memory_order_relaxed), busy);
+        saver_shows.store(shows, std::memory_order_relaxed); // the service thread dims the backlight
+        if (shows) {
+            ui::use_palette(frame->ui.settings.palette);
+            saver.draw(g, now);
+            return;
+        }
+    }
     frame->audio_rate = session().audio.rate.load(std::memory_order_relaxed);
     frame->audio_periods = session().audio.periods.load(std::memory_order_relaxed);
     frame->audio_xruns = session().audio.xruns.load(std::memory_order_relaxed);
@@ -500,6 +520,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
         m.plugins_load = machine.plugins_load.load(std::memory_order_relaxed);
         m.usb_devices = machine.usb_devices.load(std::memory_order_relaxed);
     }
+    show_track_colours(frame->project); // issue 69: the colour each track shows, as this frame's project has them
     ui::use_palette(frame->ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
     ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : frame->ui.settings.font); // LCD sets its own
     ui::Paint p(g);
@@ -574,12 +595,20 @@ void MelodeeApp::service(Hardware& hardware) {
     uint64_t presses = hardware.power.presses();
     if (power_known && presses > power_presses && !hardware.power.pressed()) shell.power_pressed();
     if (!hardware.power.pressed()) { power_presses = presses; power_known = true; }
-    // Settings' Screen row: the backlight, as a share of its range.
-    unsigned screen = shell.screen();
-    if (screen && screen != screen_applied) {
+    // Settings' Screen row: the backlight, as a share of its range (0: as the MPC had it). While the screensaver
+    // shows, its second step, if that is lower (shell/screensaver.h).
+    const unsigned screen = shell.screen();
+    const bool dim = saver_shows.load(std::memory_order_relaxed);
+    if ((screen && screen != screen_applied) || dim != screen_dimmed) {
         auto backlight = hardware.platform.backlight();
-        if (backlight.maximum > 0) hardware.platform.brightness(unsigned(std::max(1L, backlight.maximum * long(screen) / 100)));
+        if (backlight.maximum > 0) {
+            if (dim && !screen_dimmed) screen_lit = backlight.brightness; // what it comes back to when Settings leave it
+            long level = screen ? std::max(1L, backlight.maximum * long(screen) / 100) : screen_lit;
+            level = melodee::screensaver::backlight(level, backlight.maximum, dim);
+            if (level >= 0 && level != backlight.brightness) hardware.platform.brightness(unsigned(level));
+        }
         screen_applied = screen;
+        screen_dimmed = dim;
     }
 }
 
