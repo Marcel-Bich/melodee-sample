@@ -390,6 +390,7 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
         std::string ret = shell.context().usb_host_set(argument);
         if (ret.find("OK ") == 0)
             shell.ui().settings.usb_port = argument == "on" ? 1 : 0;
+        return ret;
     }
     if (action == "melodee-midi") { // melodee-midi [usb] 90 3c 64
         RemoteMidi m;
