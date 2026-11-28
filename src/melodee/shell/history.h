@@ -197,6 +197,7 @@ struct Edit {
     std::unique_ptr<MixState> mix_before, mix_after;
     std::unique_ptr<SoundState> sound_before, sound_after;
     std::unique_ptr<TrackName> name_before, name_after; // a track named (`track`)
+    int16_t colour_before = -1, colour_after = -1;        // a track's colour picked (`track`, issue 69): Track::colour
     std::unique_ptr<MasterState> master_before, master_after;
     std::unique_ptr<ChopState> chop_before, chop_after;
     std::unique_ptr<TempoState> tempo_before, tempo_after; // the wheel, K1, B1 / B3, Minus / Plus and Tap Tempo
@@ -264,6 +265,7 @@ public:
     const Edit* last() const { return undo_.empty() ? nullptr : &undo_.back(); }
     Edit* latest() { return undo_.empty() ? nullptr : &undo_.back(); }
     const Edit* next() const { return redo_.empty() ? nullptr : &redo_.back(); } // what a redo would do
+    Edit* upcoming() { return redo_.empty() ? nullptr : &redo_.back(); }
     // Every edit kept, to undo and to redo (roadmap P3: which sample slots they could bring back).
     template <typename F> void each(F&& f) const { for (const auto& e : undo_) f(e); for (const auto& e : redo_) f(e); }
     unsigned pushes = 0; // edits kept so far: a press that kept its own edit is not kept twice (shell/undo_scope.h)

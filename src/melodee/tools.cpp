@@ -8,6 +8,7 @@
 #include "melodee/plugin/plugin_pages.h"
 #include "melodee/plugin/plugin_skin.h"
 #include "melodee/shell/menu.h"
+#include "melodee/shell/track_colours.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/history_list.h"
 #include "melodee/shell/sample_lists.h"
@@ -553,6 +554,18 @@ void loose_hand(Pattern& p) {
     p.length = 4 * 4 * ticks_per_quarter;
     const unsigned played[] {30, 210, 520, 700, 980, 1170, 1400, 1650};
     for (unsigned n = 0; n < 8; ++n) { Event e; e.tick = played[n]; e.key = uint8_t(48 + n % 3 * 4); p.add(e); }
+}
+
+// Time Correct: track 1's pattern in hand played by hand, felt 70 % toward Q, swung 62 %, with the groove of A3 (another
+// take by hand).
+void time_correct_scene(Shell& shell, const Snapshot& s) {
+    auto& at = shell.patterns().at[0];
+    const unsigned here = s.project.tracks[0].pattern % pattern_count, from = here == 2 ? 3 : 2;
+    loose_hand(at[here]);
+    loose_hand(at[from]);
+    auto& feel = at[here].feel;
+    feel.strength = 70; feel.swing = 62; feel.groove_from = groove_source(0, from);
+    groove_of(at[from], feel);
 }
 
 // midi-track A: what a MIDI track sent over the last four seconds, a bass line and a chord, two notes on their way now.
@@ -1675,12 +1688,16 @@ const Preview previews[] {
     {"recarmed", [](Shell&, Snapshot& s) { // Seq Record pressed while stopped: Play starts the take
          s.ui.page = PageId::Patterns; s.ui.track = 0; s.ui.rec_armed = true; s.ui.locate = 5 * ticks_per_quarter + 120;
      }},
-    {"timecorrect", [](Shell& shell, Snapshot& s) { // Shift + Pad 14 (time-correct C): 70 % toward Q, swung 62 %, as it plays
+    {"timecorrect", [](Shell& shell, Snapshot& s) { // Shift + Pad 14 (time-correct C): 70 % toward Q, swung 62 %, A3's groove, as it plays
          s.ui.page = PageId::TimeCorrect; s.ui.track = 0;
-         loose_hand(shell.patterns().at[0][s.project.tracks[0].pattern % pattern_count]);
-         auto& feel = shell.patterns().at[0][s.project.tracks[0].pattern % pattern_count].feel;
-         feel.strength = 70; feel.swing = 62; feel.groove_from = 1 + 2;
+         time_correct_scene(shell, s);
          s.ui.turning = 1; s.ui.turned_at = s.now;
+     }},
+    {"timecorrectgroove", [](Shell& shell, Snapshot& s) { // B2 GROOVE held: track 1's patterns of bank A, A3's lit, A1 in hand ringed
+         s.ui.page = PageId::TimeCorrect; s.ui.track = 0;
+         time_correct_scene(shell, s);
+         s.ui.tc_groove_held = true; s.ui.tc_groove_track = 0; s.ui.tc_groove_bank = 0;
+         for (unsigned n : {0u, 2u, 4u, 8u}) s.sketches[0][n].notes = true;
      }},
     {"timecorrectoff", [](Shell& shell, Snapshot& s) { // QUANTIZE off: the notes as written, nothing slid
          s.ui.page = PageId::TimeCorrect; s.ui.track = 0;
@@ -3078,6 +3095,7 @@ const Preview previews[] {
 };
 
 void draw(juce::Graphics& g, const Snapshot& s) {
+    show_track_colours(s.project); // issue 69: the colour each track shows
     ui::use_palette(s.ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
     ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : s.ui.settings.font); // LCD sets its own
     ui::Paint p(g);
@@ -3338,7 +3356,7 @@ static int mpc_import(const char* path) {
     MpcImport report;
     auto began = std::chrono::steady_clock::now();
     const std::string kind = std::filesystem::path(path).extension().string();
-    auto error = kind == ".xpm" || kind == ".XPM" ? import_mpc_program(bytes, path, *project, report)
+    auto error = is_mpc_program(path) ? import_mpc_program(bytes, path, *project, report) // .xpm, .xty, .xtd (issue 62)
                                                   : import_mpc_project(bytes, path, *project, *patterns, report);
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
     if (!error.empty()) { std::printf("error=%s\n", error.c_str()); return 1; }
@@ -3573,7 +3591,7 @@ static int project_export(bool live, const char* path, const char* folder, const
     auto began = std::chrono::steady_clock::now();
     if (live) {
         LiveExport report;
-        const LiveColours colours = ui::track_live_colours;
+        const LiveColours colours = live_track_colours(*project);
         error = export_live_set(*project, *patterns, folder, name, report, prints.get(), prints_dir, audio_dir, &colours);
         auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
         if (!error.empty()) { std::printf("error=%s\n", error.c_str()); return 1; }

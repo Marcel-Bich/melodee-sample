@@ -12,6 +12,7 @@
 #include "melodee/plugin/page_library.h"
 #include "melodee/plugin/plugin_skin.h"
 #include "melodee/plugin/plugin_pages.h"
+#include "melodee/plugin/program_jobs.h"
 #include "melodee/plugin/plugin_runner.h"
 #include "melodee/plugin/plugin_support.h"
 #include "melodee/plugin/rate_bridge.h"
@@ -851,19 +852,70 @@ PluginRack::Usage PluginRack::usage() const {
     return out;
 }
 
+void PluginRack::keep_state(Entry& e) {
+    if (!e.live || e.status != PluginStatus::Ready) return;
+    auto* bridged = dynamic_cast<Vst2BridgeInstance*>(e.live->instance.get());
+    if (bridged && bridged->bridgeDied()) return; // a working one keeps what it is now; a dead bridge has nothing to say
+    juce::MemoryBlock block;
+    e.live->instance->getStateInformation(block);
+    e.state.assign(static_cast<const uint8_t*>(block.getData()), static_cast<const uint8_t*>(block.getData()) + block.getSize());
+}
+
 void PluginRack::reload(unsigned entry) {
     if (entry >= max_plugins) return;
     std::lock_guard<std::mutex> held(lock);
     auto& e = entries[entry];
-    if (e.live && e.status == PluginStatus::Ready) {
-        auto* bridged = dynamic_cast<Vst2BridgeInstance*>(e.live->instance.get());
-        if (!bridged || !bridged->bridgeDied()) { // a working one keeps what it is now; a dead bridge has nothing to say
-            juce::MemoryBlock block;
-            e.live->instance->getStateInformation(block);
-            e.state.assign(static_cast<const uint8_t*>(block.getData()), static_cast<const uint8_t*>(block.getData()) + block.getSize());
+    keep_state(e);
+    e.reload = true;
+}
+
+std::string PluginRack::reload_notice() {
+    std::lock_guard<std::mutex> held(lock);
+    if (reload_notices.empty()) return {};
+    std::string first = reload_notices.front();
+    reload_notices.erase(reload_notices.begin());
+    return first;
+}
+
+// Milliseconds on a clock that only goes up (plugin/plugin_watch.h's).
+static uint32_t rack_ms() {
+    return uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+// The file each plug-in in use was opened from, every watch_every_ms: one changed, once it held still, opened again
+// with what it is now, as picking it again does (plugin/plugin_watch.h). Its stat()s outside `lock`. The live rack
+// only: a print host's rack plays a copy of the project, once.
+void PluginRack::watch_files() {
+    if (!stage_tag.empty()) return;
+    const uint32_t now = rack_ms();
+    if (now - watch_last < watch_every_ms) return;
+    watch_last = now;
+    struct Look { unsigned entry; uint32_t generation; std::string path; FileStamp stamp; };
+    std::vector<Look> looks;
+    {
+        std::lock_guard<std::mutex> held(lock);
+        for (unsigned e = 0; e < max_plugins; ++e) {
+            const auto& entry = entries[e];
+            const bool ready = entry.live && entry.status == PluginStatus::Ready;
+            if (!entry.watch.watching || !(ready || entry.status == PluginStatus::Failed) || entry.reload) continue;
+            looks.push_back({e, entry.generation, entry.file.library.empty() ? entry.file.path : entry.file.library, {}});
         }
     }
-    e.reload = true;
+    if (looks.empty()) return;
+    for (auto& l : looks) l.stamp = stamp_of(l.path);
+    std::lock_guard<std::mutex> held(lock);
+    for (const auto& l : looks) {
+        auto& entry = entries[l.entry];
+        if (entry.generation != l.generation) continue; // replaced or opened again meanwhile
+        if (!watch_look(entry.watch, l.stamp, now)) continue;
+        keep_state(entry);
+        entry.reload = true; // the next sync() opens it again
+        const std::string said = "Reloaded " + entry.file.name; // (once for tracks that share it)
+        if (std::find(reload_notices.begin(), reload_notices.end(), said) == reload_notices.end())
+            reload_notices.push_back(said);
+        std::fprintf(stderr, "plugins: %s changed on the card, opened again\n", entry.file.path.c_str());
+    }
 }
 
 std::vector<uint8_t> PluginRack::state(unsigned entry) const {
@@ -1123,6 +1175,7 @@ PluginPrograms PluginRack::programs(unsigned entry) const {
 void PluginRack::select_program(unsigned entry, int program) {
     if (entry >= max_plugins) return;
     Job job {Job::Kind::Program, entry, 0, {}, 0, program};
+    bool waiting = false;
     {
         std::lock_guard<std::mutex> held(lock);
         auto& e = entries[entry];
@@ -1131,8 +1184,9 @@ void PluginRack::select_program(unsigned entry, int program) {
         e.live->switching = true;
         for (const auto& p : e.live->programs) if (p.index == program) { e.preset = program_key(p); break; }
         job.generation = e.generation;
+        waiting = replace_waiting_program(jobs, job); // plugin/program_jobs.h: the last asked, once
     }
-    push(std::move(job));
+    if (!waiting) push(std::move(job));
     changed();
 }
 
@@ -1166,7 +1220,8 @@ void PluginRack::switch_program(unsigned entry, uint32_t generation, int program
     {
         std::lock_guard<std::mutex> held(lock);
         auto& e = entries[entry];
-        if (e.generation == generation && e.live && e.live->instance.get() == instance) e.live->switching = false;
+        if (e.generation == generation && e.live && e.live->instance.get() == instance) // done, unless a later one waits
+            e.live->switching = std::any_of(jobs.begin(), jobs.end(), [&](const Job& j) { return j.kind == Job::Kind::Program && j.entry == entry; });
     }
     changed();
 }
@@ -1257,6 +1312,7 @@ void PluginRack::run() {
                 held.unlock();
                 free_retired();
                 idle_plugins();
+                watch_files();
                 continue;
             }
             job = std::move(jobs.front());
@@ -1434,12 +1490,14 @@ void PluginRack::load(const Job& job) {
     // Plugins folder: on the card in now, in Melodee/Plugins.
     std::string path = card_plugin_path(top, job.path);
     auto file = describe_plugin(path);
+    const FileStamp stamp = stamp_of(file.library.empty() ? file.path : file.library); // what is copied below
     std::vector<uint8_t> state;
     {
         std::lock_guard<std::mutex> held(lock);
         auto& entry = entries[job.entry];
         if (entry.generation != job.generation) return; // changed again since
         entry.file = file;
+        entry.watch = {stamp, {}, 0, true};
         state = entry.state;
     }
     auto fail = [&](const std::string& why) {
@@ -1537,6 +1595,7 @@ void PluginRack::load(const Job& job) {
             raw->program = program_keyed(raw->programs, entry.preset); // its state already plays it: the name only
             entry.live = raw;
             entry.status = PluginStatus::Ready;
+            entry.ready_at = rack_ms();
             entry.file.instrument = is_instrument ? 1 : 0;
             if (description.name.isNotEmpty() && named_inside(file.format)) entry.file.name = description.name.toStdString();
         }
@@ -1603,6 +1662,7 @@ void PluginRack::unload(unsigned entry, uint32_t generation) {
         old = e.live;
         e.live = nullptr;
         e.file = {};
+        e.watch = {};                            // (nothing to watch until something opens there again)
         if (old) retiring.push_back(old);
     }
     if (old && !offer(entry, nullptr)) {
@@ -1791,6 +1851,7 @@ void PluginRack::idle_plugins() {
     bool moved = false;
     for (auto* h : clap) {
         h->clap->idle();
+        if (h->clap->takeRestart()) restart(h);
         if (!h->clap->remotePagesChanged()) continue; // its pages (a preset's own, say): read again
         auto layout = layout_of(*h->instance, plugin_pages(*h->instance, h->clap, h->format, h->folder, h->shown, h->file_pages));
         std::lock_guard<std::mutex> held(lock);
@@ -1798,6 +1859,27 @@ void PluginRack::idle_plugins() {
         moved = true;
     }
     if (moved) changed();
+}
+
+// A CLAP plug-in's request_restart(): the entry it plays in opened again with its state, as when its file changes,
+// once it has played a little (restart_allowed()); a print host's rack lets it go (it plays a copy, once).
+void PluginRack::restart(PluginHandle* handle) {
+    std::lock_guard<std::mutex> held(lock);
+    for (unsigned e = 0; e < max_plugins; ++e) {
+        auto& entry = entries[e];
+        if (entry.live != handle || entry.status != PluginStatus::Ready || entry.reload) continue;
+        if (!stage_tag.empty() || !restart_allowed(entry.ready_at, rack_ms())) {
+            std::fprintf(stderr, "plugins: %s asked to restart as it opened, left as it is\n", entry.file.name.c_str());
+            return;
+        }
+        keep_state(entry);
+        entry.reload = true; // the next sync() opens it again
+        const std::string said = "Reloaded " + entry.file.name;
+        if (std::find(reload_notices.begin(), reload_notices.end(), said) == reload_notices.end())
+            reload_notices.push_back(said);
+        std::fprintf(stderr, "plugins: %s asked to restart, opened again\n", entry.file.name.c_str());
+        return;
+    }
 }
 
 // --- A plug-in's own screen (plugin/plugin_screen.h, sdk/melodee-screen/melodee_screen.h) ---
