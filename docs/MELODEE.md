@@ -1208,6 +1208,29 @@ deep and thawing tracks, the last thaw in ms, the plug-ins with `asleep`
 for unloaded ones), `melodee-unfreeze TRACK` (a deep-frozen track thaws
 first).
 
+**Flatten** (`engine/pad_flatten.h`, `shell/flatten_jobs.cpp`), the
+MPC's Flatten Pad: Shift + B1 FLATTEN on a kit's PAD EFFECTS (or FLATTEN
+PAD in its MENU) renders the last pad hit in a print host, once at
+velocity 127 with nothing else playing, as the kit hears it before its
+chain: its layers, region, tune, warp at the tempo now, envelopes,
+filter, Cloud, reverse, Normalize and its own chain, with the kit's
+Decay and Follow. Its tail runs until 1.5 s below -70 dB (10 s at
+most); 2 minutes at most. The file, `Samples/Flattened/<sample>
+FLAT.wav` (24-bit, 32-bit float past full scale), then plays on the same
+pad with those values as a new pad has them and its chain empty. Kept
+live: level, pan, sends, output, velocity, offset, mute group, Mono /
+Poly, Pad Link, colour, Note On's release, and the kit's tune, level and
+filter (the render is made at 0 dB centred, the file 3 dB up for the
+centre's -3 dB a side, so the pad sounds as before through its pan; a
+level-sensitive effect in its chain heard the pad at 0 dB). Warp's Seq
+stays on from the tempo it was rendered at. A loop is rendered through
+its first pass and two turns and loops from where the second turn
+starts. The Motion lanes of what it baked are cleared. One undo puts
+the pad, its chain and its lanes back; the old sample stays in the
+project. Shift + B1 again while it renders (CANCEL; the header shows
+FLATTEN) calls it off. Not on an instrument pad; a frozen kit asks to
+unfreeze first. `melodee-print status` lists each flatten.
+
 **Auto sample.** The print host also samples a plug-in track's
 instrument into an MPC keygroup program (`shell/auto_sample.h`): one
 root every few semitones (MIDI 36–96, every 3, by default), each in up

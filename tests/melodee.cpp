@@ -1734,6 +1734,20 @@ void button_remap() {
         CHECK(count >= 4 && items[0].job == MenuJob::TrackMove && items[count - 1].job == MenuJob::TrackClear);
         m.page = PageId::Tempo;
         CHECK(menu_here(*project, m, items) == 0 && std::string(menu_page_name(PageId::Tempo)).empty());
+        // Flatten (shell/flatten_jobs.cpp): FLATTEN PAD first on a kit's pad EFFECTS, for a pad holding a sample.
+        auto kit = std::make_unique<Project>();
+        kit->tracks[0].engine = EngineKind::Sampler;
+        kit->tracks[0].last_pad = 5;
+        std::snprintf(kit->samples.edit(2).path, sizeof(SampleRef::path), "/media/card/Samples/Kick.wav");
+        m.page = PageId::PadFx;
+        count = menu_here(*kit, m, items);
+        CHECK(count && items[0].job != MenuJob::Flatten); // pad 6 is empty
+        kit->tracks[0].pads[5].sample = 2;
+        count = menu_here(*kit, m, items);
+        CHECK(count && items[0].job == MenuJob::Flatten && std::string(items[0].key) == "SHIFT + B1");
+        m.page = PageId::Rack;
+        count = menu_here(*kit, m, items);
+        for (unsigned n = 0; n < count; ++n) CHECK(items[n].job != MenuJob::Flatten);
     }
     // Track colour (issue 69, shell/track_colours.h): its place's until one is picked; kept in TCOL (none written while
     // every track is in its place's); the screen, the pads and the Live Set export follow; the MENU offers it on the mixer.

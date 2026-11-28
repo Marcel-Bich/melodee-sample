@@ -483,6 +483,15 @@ public:
     void autosample_landed(const AutoSampleResult& result);
     int first_empty_track() const; // -1: none
     int8_t autosample_track = -1;
+    // Flatten (shell/flatten_jobs.cpp, engine/pad_flatten.h): Shift + B1 on the pad EFFECTS page renders the kit pad
+    // in hand once into Samples/Flattened/<sample> FLAT.wav on the print engine, and once the file is read it plays on
+    // that pad with the values it baked back as a new pad has them, its chain empty and its baked Motion lanes gone:
+    // one undo. Shift + B1 again while it renders calls it off. flatten_from: the pad as it was when it started.
+    void flatten_pad();
+    void flatten_tick();
+    void flatten_landed();
+    struct FlattenFrom { uint8_t track = 0, pad = 0; PadSound sound {}; Chain chain {}; unsigned tempo = 0; bool loop = false; uint32_t loop_start = 0; };
+    FlattenFrom flatten_from;
     // A MIDI track's instrument outside (engine/external_notes.h): the job under way is one; the input whose sound
     // the input's ring and meter are given while the sheet is on a MIDI track or its job runs (-1: Input Config's own).
     bool autosample_outside = false, autosample_playing_told = false;
@@ -793,7 +802,8 @@ public:
     void note_preview_end();  // what a preview still sounds ends now
     NotePreview note_preview;
     // land: 0 Extract (the next empty pad after `pad`), or Trim (`trim`); 1 onto `pad` itself (Recall,
-    // Resample; one undo); 2 the take of Sample Record onto `pad`, with the pads cut from it (ui.rec_chop_*).
+    // Resample; one undo); 2 the take of Sample Record onto `pad`, with the pads cut from it (ui.rec_chop_*); 3 to 6
+    // stems; 7 a flatten's file onto `pad` (flatten_landed()).
     struct PendingFile { int16_t slot = -1; uint8_t track = 0; int16_t pad = -1; bool trim = false; PadSound sound {}; uint8_t land = 0; };
     std::array<PendingFile, 8> pending_files {};
     // A sample slot held for a file the service thread makes, landing as `land` says; -1 when slots or the list are full.
