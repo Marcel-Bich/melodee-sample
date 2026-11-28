@@ -2492,6 +2492,7 @@ const Preview previews[] {
          m.cores = 4; m.core_load = {{38, 52, 30, 44}}; m.render_load = 0.31f;
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 21'400'000'000ull;
          m.plugins = 3; m.plugins_load = 0.22f;
+         m.usb_devices = 2;
      }},
     {"abouttrouble", [](Shell&, Snapshot& s) { // a core near full, a dropout, the card late twice, no plug-ins
          s.ui.page = PageId::System; s.playing = true;
@@ -2499,6 +2500,7 @@ const Preview previews[] {
          auto& m = s.machine;
          m.cores = 4; m.core_load = {{91, 64, 20, 12}}; m.render_load = 0.88f;
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 640'000'000ull; m.stream_late = 2;
+         m.usb_devices = 0;
      }},
     {"aboutcredits", [](Shell&, Snapshot& s) { s.ui.page = PageId::System; s.ui.system_view = 1; }},
     // Round 2, pad-fx C: Low latched from the bar's start and Stutter held from its third beat, heard; an Echo kept

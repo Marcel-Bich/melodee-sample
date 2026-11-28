@@ -3,6 +3,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/usb_host.h"
 #include "drivers/kernel_module.h"
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -18,6 +19,42 @@ namespace {
     const std::string usb_role_file = "/sys/kernel/debug/usb/" + usb_gadget + "/mode";
     const std::string usb_gadget_file = "/sys/kernel/config/usb_gadget/ac50/UDC";
     const std::string autosuspend_file = "/sys/module/usbcore/parameters/autosuspend";
+    const std::string usb_devices = "/sys/bus/usb/devices";
+    constexpr unsigned usb_class_hub = 0x09;
+
+    std::vector<std::string> get_connected_devices() {
+        std::error_code error_code;
+        std::vector<std::string> devices;
+
+        // Check all USB devices under /sys/bus/usb/devices
+        for (auto const& dir_entry : std::filesystem::directory_iterator(usb_devices, error_code)) {
+            // Read the USB device class
+            std::string read_class;
+            std::ifstream device_class(dir_entry.path() / "bDeviceClass");
+            device_class >> read_class;
+            device_class.close();
+            if (device_class.fail() || read_class.empty())
+                continue;
+
+            // Convert the device class into number and skip hubs and root hubs (the host controllers):
+            // device class 0x09
+            unsigned class_number = 0;
+            std::from_chars(read_class.data(), read_class.data() + read_class.size(), class_number, 16);
+            if (class_number == usb_class_hub)
+                continue;
+
+            // Read the product name
+            std::string product_name;
+            std::ifstream product(dir_entry.path() / "product");
+            product >> product_name;
+            product.close();
+            if (product.fail() || product_name.empty())
+                continue;
+
+            devices.push_back(product_name);
+        }
+        return devices;
+    }
 
     bool unbind() {
         std::ofstream unbind_out(usb_gadget_file);
@@ -129,6 +166,11 @@ std::string UsbHost::usb_host_set(const std::string& mode) {
     bind();
 
     return "OK " + std::string(mode);
+}
+
+// Fetches the product names for connected non-host, non-hub devices
+std::vector<std::string> UsbHost::connected_devices() {
+    return get_connected_devices();
 }
 
 std::string Context::usb_host_status() {

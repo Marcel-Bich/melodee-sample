@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Markus Sunela
 #pragma once
 #include <string>
+#include <vector>
 
 namespace melodee {
 
@@ -20,6 +21,9 @@ public:
     // Returns string starting with 'OK ' on success and 'ERR ' on error. Rest
     // of the return value is the new status or the error message.
     std::string usb_host_set(const std::string& mode);
+
+    // Fetches the product names for connected non-host, non-hub devices
+    std::vector<std::string> connected_devices();
 private:
     // Reads the active USB mode from the role file.
     // Returns empty string, if the role file cannot be read.

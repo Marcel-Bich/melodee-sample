@@ -497,6 +497,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
         m.stream_late = host.streams().underruns();
         m.plugins = machine.plugins.load(std::memory_order_relaxed);
         m.plugins_load = machine.plugins_load.load(std::memory_order_relaxed);
+        m.usb_devices = machine.usb_devices.load(std::memory_order_relaxed);
     }
     ui::use_palette(frame->ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
     ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : frame->ui.settings.font); // LCD sets its own
@@ -519,7 +520,8 @@ void MelodeeApp::jack(const JackEvent&, Hardware& hardware) {
 // can wait on a slow card, so not more often, and only while the card is Melodee's).
 void MelodeeApp::read_machine(Hardware& hardware) {
     uint32_t now = now_ms();
-    if (!machine_at || now - machine_at >= 500) {
+    const uint32_t dt = now - machine_at;
+    if (!machine_at || dt >= 500) {
         machine_at = now ? now : 1;
         auto times = hardware.platform.cpu_times(); // the whole machine first, then each core
         unsigned cores = times.size() > 1 ? unsigned(std::min<size_t>(times.size() - 1, machine.core_load.size())) : 0;
@@ -531,6 +533,11 @@ void MelodeeApp::read_machine(Hardware& hardware) {
         auto use = plugins.usage();
         machine.plugins.store(uint8_t(std::min(255u, use.loaded)), std::memory_order_relaxed);
         machine.plugins_load.store(use.load, std::memory_order_relaxed);
+    }
+    // Read the USB devices only every 5 seconds, or in the case now == 0
+    if (!usb_at || now - usb_at >= 5000) {
+        usb_at = now ? now : 1;
+        machine.usb_devices.store(shell.context().usb_connected_devices().size(), std::memory_order_relaxed);
     }
     if (hardware.card.status().state != CardShareState::Home) { machine.card.store(false, std::memory_order_relaxed); card_at = 0; return; }
     if (card_at && now - card_at < 5000) return;

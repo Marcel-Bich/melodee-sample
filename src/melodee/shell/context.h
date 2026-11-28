@@ -873,7 +873,8 @@ public:
     // Returns string starting with 'OK ' on success and 'ERR ' on error. Rest
     // of the return value is the new status or the error message.
     std::string usb_host_set(const std::string& mode);
-
+    // Returns the product names for connected non-host, non-hub devices
+    std::vector<std::string> usb_connected_devices() { return usb_host.connected_devices(); }
 private:
     UsbHost usb_host;
     void double_notes();

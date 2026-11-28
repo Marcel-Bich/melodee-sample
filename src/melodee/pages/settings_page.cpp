@@ -68,6 +68,9 @@ const std::array<Door, 8> doors {{
 }};
 #undef ROWS
 constexpr unsigned screen_door = 3, audio_door = 4, midi_door = 6, system_door = 7;
+constexpr std::pair<Icon, const char*> system_rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"},
+        {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "HOST MODE"},{Icon::Usb, "DEVICES"}};
+constexpr unsigned usb_host_row = 4;
 void trouble(Paint& p, float right, float cy, unsigned count);
 
 // Screen Mirror, under SCREEN's rows while it is on: how it goes (the runtime's state). Amber when it waits on the card or failed, and
@@ -313,14 +316,13 @@ void machine_draw(Paint& p, const Snapshot& s) {
         p.fill(x, y, w, 4, colour::line, 2);
         p.fill(x, y, w * std::clamp(fill, 0.0f, 1.0f), 4, c, 2);
     };
-    const std::pair<Icon, const char*> rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"},
-            {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB HOST"}};
-    for (unsigned r = 0; r < 5; ++r) {
+    const unsigned n_rows = std::size(system_rows);
+    for (unsigned r = 0; r < n_rows; ++r) {
         float y = zone::picture_y + 8 + r * row_h;
         bool cursor = r == s.ui.system_cursor;
         if (cursor) { p.fill(zone::pad, y - 1, zone::width - 2 * zone::pad, row_h - 2, colour::raised, 4); p.fill(zone::pad, y - 1, 2.5f, row_h - 2, colour::text, 1); }
-        icon(p, rows[r].first, lx, y + 3, 16, cursor ? colour::text : colour::sec, 1.4f);
-        p.text(rows[r].second, lx + 26, y + 4, 80, 14, caps_text(cursor ? colour::text : colour::mid));
+        icon(p, system_rows[r].first, lx, y + 3, 16, cursor ? colour::text : colour::sec, 1.4f);
+        p.text(system_rows[r].second, lx + 26, y + 4, 80, 14, caps_text(cursor ? colour::text : colour::mid));
     }
     // RENDER: each core's load as a meter, and the audio blocks' share of their time.
     float y = zone::picture_y + 8;
@@ -356,13 +358,17 @@ void machine_draw(Paint& p, const Snapshot& s) {
         bar(vx + 18, y + 9, 102, m.plugins_load, colour::sec);
         value(y + 2, juce::String(int(std::lround(m.plugins_load * 100))) + " %", load_colour(m.plugins_load));
     }
-    // USB Host: the USB-C port's role, switched at once (shell/usb_host.cpp).
+    // USB HOST: the USB-C port's role, switched at once (shell/usb_host.cpp).
     y += row_h;
     bool cursor = s.ui.system_cursor == usb_row;
     juce::String usb_host = juce::String(s.ui.settings.value_text(Settings::UsbPort));
     auto style = plain(cursor ? colour::text : colour::mid, type::body, Weight::SemiBold);
     p.text(usb_host, vx, y + 2, 120, 18, style);
     p.text(cursor ? "<  >" : "", vx + 80, y + 2, 60, 18, plain(colour::dim, type::small));
+    // DEVICES: number of connected USB devices
+    y += row_h;
+    p.text(m.usb_devices == 0 ? juce::String("None") : juce::String(m.usb_devices),
+        vx, y + 2, 120, 18, plain(colour::sec, type::body));
 }
 
 void credits_draw(Paint& p) {
@@ -397,20 +403,21 @@ void system_draw(Paint& p, const Snapshot& s) {
     if (s.ui.system_view % 2) credits_draw(p);
     else machine_draw(p, s);
 }
-} // namespace
-
-const PageSpec settings_page {settings_draw, play_pad, settings_wheel, settings_push, settings_soft, settings_nudge};
 void system_wheel(Context& c, int delta) { // the row in hand (the machine's rows, then the USB port)
     if (c.ui.system_view) return;
-    c.ui.system_cursor = uint8_t(std::clamp(int(c.ui.system_cursor) + delta, 0, 4));
+    c.ui.system_cursor = uint8_t(std::clamp(int(c.ui.system_cursor) + delta, 0, int(std::size(system_rows))));
 }
-void system_nudge(Context& c, int way) { // Minus / Plus on the USB port row: its role, at once
-    if (c.ui.system_view || c.ui.system_cursor != 4) return;
-    c.change_setting(Settings::UsbPort, way);
-}
-const PageSpec system_page {system_draw, play_pad, system_wheel, no_push, [](Context& c, int key) {
+void system_soft(Context& c, int key) {
     if (key == 0) c.back();
     else if (key == 2) c.ui.system_view = uint8_t((c.ui.system_view + 1) % 2);
-}, system_nudge};
+}
+void system_nudge(Context& c, int way) { // Minus / Plus on the USB port row: its role, at once
+    if (c.ui.system_view || c.ui.system_cursor != usb_host_row) return;
+    c.change_setting(Settings::UsbPort, way);
+}
+} // namespace
 
+const PageSpec system_page {system_draw, play_pad, system_wheel, no_push, system_soft, system_nudge};
+
+const PageSpec settings_page {settings_draw, play_pad, settings_wheel, settings_push, settings_soft, settings_nudge};
 } // namespace melodee
