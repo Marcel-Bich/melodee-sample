@@ -37,6 +37,7 @@ Icon job_icon(MenuJob job) {
     case J::Looper: return Icon::Loop;
     case J::Freeze: return Icon::Snow;
     case J::Stems: return Icon::Layers;
+    case J::Flatten: return Icon::Wav;
     default: return Icon::None;
     }
 }

@@ -574,6 +574,10 @@ struct UiState {
         bool running = false;
     };
     StemsSheet stems_sheet;
+    // Flatten (shell/flatten_jobs.cpp): the kit pad whose render is under way (track -1: none), for the pad EFFECTS
+    // page's header and its Shift + B1, which calls it off then.
+    int8_t flatten_track = -1;
+    uint8_t flatten_pad = 0;
     // Seq held + Sample Record: each pattern pad freezes or thaws its pattern of the selected track until Seq is let
     // go (`seq_frozen`: the patterns as they will be then); the prints are made on the release.
     bool seq_print = false;

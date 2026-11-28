@@ -1734,6 +1734,20 @@ void button_remap() {
         CHECK(count >= 4 && items[0].job == MenuJob::TrackMove && items[count - 1].job == MenuJob::TrackClear);
         m.page = PageId::Tempo;
         CHECK(menu_here(*project, m, items) == 0 && std::string(menu_page_name(PageId::Tempo)).empty());
+        // Flatten (shell/flatten_jobs.cpp): FLATTEN PAD first on a kit's pad EFFECTS, for a pad holding a sample.
+        auto kit = std::make_unique<Project>();
+        kit->tracks[0].engine = EngineKind::Sampler;
+        kit->tracks[0].last_pad = 5;
+        std::snprintf(kit->samples.edit(2).path, sizeof(SampleRef::path), "/media/card/Samples/Kick.wav");
+        m.page = PageId::PadFx;
+        count = menu_here(*kit, m, items);
+        CHECK(count && items[0].job != MenuJob::Flatten); // pad 6 is empty
+        kit->tracks[0].pads[5].sample = 2;
+        count = menu_here(*kit, m, items);
+        CHECK(count && items[0].job == MenuJob::Flatten && std::string(items[0].key) == "SHIFT + B1");
+        m.page = PageId::Rack;
+        count = menu_here(*kit, m, items);
+        for (unsigned n = 0; n < count; ++n) CHECK(items[n].job != MenuJob::Flatten);
     }
     // Track colour (issue 69, shell/track_colours.h): its place's until one is picked; kept in TCOL (none written while
     // every track is in its place's); the screen, the pads and the Live Set export follow; the MENU offers it on the mixer.
@@ -1964,6 +1978,28 @@ void button_remap() {
         CHECK(!old.note_mutes);
         notes.set_choice(Settings::MuteKind, 0);
         CHECK(!notes.note_mutes);
+    }
+    // Settings > SEQ > Mute quantize (issue 40): its own row, apart from Rec quantize; a file from before the row
+    // takes Rec quantize's value, as mutes followed it then.
+    {
+        Settings fresh;
+        CHECK(fresh.mute_quantize && fresh.value_text(Settings::MuteQuantize) == "On" && fresh.choice(Settings::MuteQuantize) == 1 &&
+              std::string(Settings::row_name(Settings::MuteQuantize)) == "Mute quantize" && fresh.choices(Settings::MuteQuantize) == 2);
+        Settings off = fresh;
+        off.step(Settings::MuteQuantize, 1);
+        CHECK(!off.mute_quantize && off.rec_quantize && off.value_text(Settings::MuteQuantize) == "Off");
+        Settings back; back.read(off.text());
+        CHECK(!back.mute_quantize && back.rec_quantize);
+        Settings apart = fresh;
+        apart.step(Settings::RecQuantize, 1); // Rec quantize off leaves it on
+        back.read(apart.text());
+        CHECK(!back.rec_quantize && back.mute_quantize);
+        Settings old; old.read("rec_quantize=0\n"); // before the row: as Rec quantize
+        CHECK(!old.mute_quantize);
+        Settings old_on; old_on.read("seq_follow=1\n");
+        CHECK(old_on.mute_quantize);
+        off.reset_factory();
+        CHECK(off.mute_quantize);
     }
     // Settings > SEQ > Note preview (shell/note_preview.h): On unless the file says Off; how long a note sounds and
     // which of a list are heard.

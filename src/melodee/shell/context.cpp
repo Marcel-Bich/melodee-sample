@@ -1390,14 +1390,14 @@ void Context::pressure(unsigned pad, uint8_t value) {
 
 uint32_t Context::mute_grid(unsigned t) const {
     t %= track_count;
-    if (!ui.settings.rec_quantize || !host.playing()) return 0;
+    if (!ui.settings.mute_quantize || !host.playing()) return 0;
     const auto& p = patterns.at[t][host.pattern_of(t) % pattern_count];
     return uint32_t(std::max<uint64_t>(played_ticks(p.q(), project.tracks[t].speed), 1));
 }
 void Context::set_mute(unsigned t, bool on) {
     project.tracks[t % track_count].mix.mute = on;
     Command c {Type::Mute, uint8_t(t), 0, 0, int16_t(on)};
-    c.position = mute_grid(t); // issue 40: on the next step of Q while Rec quantize is on
+    c.position = mute_grid(t); // issue 40: on the next step of Q while Mute quantize is on
     send(c);
     keep_mute(t, on); // kept in the sequence in hand (model/scene_links.h)
 }

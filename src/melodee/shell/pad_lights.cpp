@@ -881,7 +881,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
                 unsigned kit = kit_of(t, pad);
                 if (!t.pads[kit].used()) break;
                 look = muted_now(s, kit) ? red(dim) : flare(pad_soloed(t, kit) ? white(mid) : kit_hue(s, kit, mid), snd.level[pad]);
-                // Issue 40: a mute waiting for its step of Q (Rec quantize) blinks until it is heard
+                // Issue 40: a mute waiting for its step of Q (Mute quantize) blinks until it is heard
                 if ((s.host.pad_mutes_waiting(selected_index(s), kit / 64) >> (kit % 64) & 1) && !blink(s.now, blink_ms)) look = kit_hue(s, kit, faint);
                 break;
             }
