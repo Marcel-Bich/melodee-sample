@@ -128,6 +128,7 @@ const ParamInfo wheel_info {"MOD WHEEL", 0, 127, 0, Format::Number};
 const ParamInfo bend_info {"PITCH BEND", -64, 63, 0, Format::Number};
 const ParamInfo pad_mute_info {"MUTE", 0, 1, 0, Format::Switch}; // issue 32: a kit pad's mute lane
 const ParamInfo cc_info {"CC", 0, 127, 0, Format::Number};          // issue 66: a kit's controller lane
+const ParamInfo pressure_info {"PRESSURE", 0, 127, 0, Format::Number}; // a held key's pressure, as Seq Record took it
 
 // Roadmap P4: the mix's lanes as Motion shows them.
 const ParamInfo level_info {"LEVEL", 0, 127, 100, Format::Level};
@@ -158,6 +159,8 @@ MotionParam motion_param(const Track& track, int lane, const Project* project) {
     if (unsigned(param) == motion_wheel) return {&wheel_info, track.wheel};
     if (unsigned(param) == motion_bend) return track.engine == EngineKind::Plugin || track.sampled() ? MotionParam {&bend_info, track.bend} : MotionParam {};
     if (unsigned(param) == motion_cc) return track.sampled() ? MotionParam {&cc_info, 0} : MotionParam {}; // issue 66
+    if (unsigned(param) == motion_pressure) // the tracks a key's pressure plays on
+        return track.engine == EngineKind::Plugin || track.engine == EngineKind::Midi ? MotionParam {&pressure_info, 0} : MotionParam {};
     if (is_mix_lane(unsigned(param))) { // roadmap P4
         unsigned p = unsigned(param);
         if (p == motion_level) return {&level_info, track.mix.level};
@@ -198,6 +201,7 @@ std::string orphan_name(int lane) {
     const unsigned p = lane_param(lane);
     auto n = [](unsigned v) { return std::to_string(v + 1); };
     if (p == motion_cc) return "CC " + std::to_string(lane_pad(lane));
+    if (p == motion_pressure) return "PRESSURE " + note_name(int(lane_pad(lane) % 128));
     if (p == motion_bend) return "PITCH BEND";
     if (p == motion_pad_mute || pad_param_of(p) >= 0) {
         char label[4];
@@ -217,6 +221,7 @@ std::string lane_name(const Track& track, int lane, const Project* project) {
     if (!m.info) return orphan_name(lane);
     if (is_master_lane(lane_param(lane)) && lane_param(lane) < motion_return_base) return std::string("MASTER ") + m.info->label; // roadmap P4
     if (lane_param(lane) == motion_cc) return "CC " + std::to_string(lane_pad(lane)); // issue 66
+    if (lane_param(lane) == motion_pressure) return std::string(m.info->label) + " " + note_name(int(lane_pad(lane) % 128)); // its key
     if (!is_pad_lane(lane_param(lane))) return m.info->label;
     char label[4];
     pad_label(lane_pad(lane), label);
@@ -228,6 +233,7 @@ Binding lane_binding(const Track& track, unsigned t, int lane, const Project* pr
     if (unsigned(param) == motion_wheel) return {Kind::ModWheel, 0, 0, 127, track.wheel};
     if (unsigned(param) == motion_bend) return track.engine == EngineKind::Plugin || track.sampled() ? Binding {Kind::PitchBend, 0, -64, 63, track.bend} : Binding {};
     if (unsigned(param) == motion_cc) return {}; // issue 66: recorded from MIDI in, no card of its own
+    if (unsigned(param) == motion_pressure) return {}; // recorded from the pads and MIDI in, no card of its own
     if (unsigned(param) == motion_pad_mute) // issue 32: the pad's mute, as Mute + pad sets it
         return track.sampled() ? Binding {Kind::PadMute, int32_t(lane_pad(lane) % sampler_pads), 0, 1, int(track.pad_muted(lane_pad(lane)))} : Binding {};
     if (is_strip_lane(unsigned(param))) return strip_card(t, strip_lane_part(unsigned(param)), track.strip); // the mixer

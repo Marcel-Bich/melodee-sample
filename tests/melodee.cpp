@@ -4293,6 +4293,11 @@ void fader_and_takeover() {
         CHECK(binding_lane(plug, b) == motion_lane(motion_bend) && lane_name(plug, motion_lane(motion_bend)) == "PITCH BEND"
               && lane_binding(plug, 0, motion_lane(motion_bend)).kind == Kind::PitchBend);
         CHECK(!motion_param(synth, motion_lane(motion_bend)).info && lane_name(synth, motion_lane(motion_bend)) == "PITCH BEND"); // a MIDI track bends by its BEND lane; this one is named by its place
+        // Seq Record's pressure lane: a PLUGIN and a MIDI track show it by its key; no card turns it; a kit takes none.
+        const int pressed = motion_lane(motion_pressure, 60);
+        CHECK(plug.engine == EngineKind::Plugin && motion_param(plug, pressed).info && motion_param(synth, pressed).info && !motion_param(kit, pressed).info);
+        CHECK(lane_name(plug, pressed) == "PRESSURE " + note_name(60) && lane_name(synth, pressed) == lane_name(plug, pressed) && lane_name(kit, pressed) == lane_name(plug, pressed));
+        CHECK(!lane_binding(plug, 0, pressed).bound() && !lane_binding(synth, 0, pressed).bound() && !lane_binding(kit, 0, pressed).bound());
         auto learned = fader_learnable(plug, 0, b); // fader C: learned as its lane, the card back from it
         CHECK(learned.what == FaderLearn::Lane && learned.lane == motion_bend);
         plug.fader_learned = learned;

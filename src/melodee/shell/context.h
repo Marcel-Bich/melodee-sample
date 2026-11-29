@@ -239,6 +239,7 @@ public:
     // bindings.h: a parameter, or a kit pad's value on one pad); Erase + pot
     // on Motion, once B3 says so (one undo).
     void record_motion(int lane, int value, uint32_t snap = 0); // snap: on the next multiple of that many ticks (issue 40)
+    void record_pressure(unsigned t, int key, int value);  // a held key's pressure on track `t`, as its PRESSURE lane
     void record_pad_motion(PadParam which, int value);
     void clear_lane(int lane);
     // Roadmap P1: Motion is each pattern's own. A pot turned with a step (Steps) or a note (Roll, a pad held on it)
@@ -940,6 +941,7 @@ private:
     unsigned tap_count = 0;
     void record(int key, int velocity, int cutoff = -1); // cutoff: 16 Levels Filter's, kept with the note (roadmap P3)
     void record_release(int key);
+    std::array<std::bitset<128>, track_count> pressure_taken {}; // keys whose PRESSURE lane took a press above none
 };
 
 } // namespace melodee

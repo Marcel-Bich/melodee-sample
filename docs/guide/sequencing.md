@@ -462,7 +462,9 @@ the pattern on the right. The header shows how many lanes the pattern
 holds. A lane whose effect slot has since been emptied is listed too,
 by its slot and parameter (**FX 2 PARAM 1**), so its points can be
 erased. To record Motion, turn a knob while **SEQ RECORD** is on, on any
-page. A pattern with none shows **No motion**.
+page. On a plug-in or MIDI track, pad pressure records too, one
+**PRESSURE** lane for each note (**PRESSURE C3**). A pattern with none
+shows **No motion**.
 
 The lane in hand has the tall row. **K1**–**K3** are its group of three
 lanes (lanes 1–3, 4–6 and so on), each marked in its knob's colour; the

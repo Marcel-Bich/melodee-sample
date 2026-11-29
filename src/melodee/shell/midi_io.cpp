@@ -310,12 +310,16 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
             // On a synth, the note a held key plays (Scale on white keys moves it); a kit's pads as they were.
             const bool kit = c.project.tracks[t].engine == EngineKind::Sampler;
             auto sounding = [&](int k) { return !kit && c.midi_held[t].test(size_t(k)) ? int(c.midi_played[t][size_t(k)]) : k; };
+            auto press = [&](int k) { // with Seq Record on, kept as the key's PRESSURE lane (as a pad's is)
+                c.send({Type::Pressure, uint8_t(t), 0, uint16_t(sounding(k)), int16_t(value)});
+                if (!kit && c.midi_held[t].test(size_t(k))) c.record_pressure(t, sounding(k), value);
+            };
             if (m.isAftertouch()) {
                 int key = note_key(c.project.tracks[t], m.getNoteNumber());
-                if (key >= 0) c.send({Type::Pressure, uint8_t(t), 0, uint16_t(sounding(key)), int16_t(value)});
+                if (key >= 0) press(key);
             } else {
                 for (int k = 0; k < 128; ++k)
-                    if (c.midi_held[t].test(size_t(k))) c.send({Type::Pressure, uint8_t(t), 0, uint16_t(sounding(k)), int16_t(value)});
+                    if (c.midi_held[t].test(size_t(k))) press(k);
             }
         }
         return;

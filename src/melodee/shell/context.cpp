@@ -580,8 +580,13 @@ void Context::record(int key, int velocity, int cutoff) {
         if (h.key < 0) { h = {key, ui.track, track().pattern, at, ticks}; break; }
 }
 
-// A recorded note let go: it is as long as it was held (from its press to its release, both as heard).
+// A recorded note let go: it is as long as it was held (from its press to its release, both as heard). A key whose
+// pressure was taken goes back to none on its lane, so the next pass's note does not start pressed.
 void Context::record_release(int key) {
+    if (key >= 0 && key < 128 && pressure_taken[ui.track % track_count].test(size_t(key))) {
+        pressure_taken[ui.track % track_count].reset(size_t(key));
+        record_motion(motion_lane(motion_pressure, unsigned(key)), 0);
+    }
     for (auto& h : held_notes) {
         if (h.key != key || h.track % track_count != ui.track % track_count) continue; // the same key on another track is its own
         h.key = -1;
@@ -1427,7 +1432,11 @@ void Context::pressure(unsigned pad, uint8_t value) {
     if (punch_pressure(pad, value)) return;         // Pad FX: a held punch's depth
     // Every note of a chord, on the track the pad played (a Record take's source track presses that track's notes).
     unsigned to = pad_track[pad] % track_count;
-    for (auto k : pad_keys[pad]) if (k >= 0) send({Type::Pressure, uint8_t(to), 0, uint16_t(k & 0xff), int16_t(value)});
+    for (auto k : pad_keys[pad])
+        if (k >= 0) {
+            send({Type::Pressure, uint8_t(to), 0, uint16_t(k & 0xff), int16_t(value)});
+            if (!record_key_held(pad)) record_pressure(to, k & 0xff, value); // a Record take's pad: never into a pattern
+        }
 }
 
 uint32_t Context::mute_grid(unsigned t) const {
@@ -1530,6 +1539,19 @@ void Context::record_motion(int lane, int value, uint32_t snap) {
         if (p.motion[n].on(m.param, m.pad) && !p.motion[n].lock()) { p.motion.erase(p.motion.begin() + long(n)); break; }
     if (!p.write_motion(m)) return; // full: the move still sounds, it is just not kept
     sync_motion(ui.track, t.pattern);
+}
+
+// Seq Record: a held key's pressure, from a pad or MIDI in, as that key's PRESSURE lane on the selected track, when
+// the track's sound takes pressure (a PLUGIN track's plug-in, a MIDI track's PRESSURE when on). Note Repeat and the
+// arp play notes the press did not: there it is not kept (the repeats keep it in their velocities).
+void Context::record_pressure(unsigned t, int key, int value) {
+    if (t % track_count != ui.track % track_count || key < 0 || key > 127) return;
+    const auto& tr = track();
+    const bool takes = tr.engine == EngineKind::Plugin ||
+                       (tr.engine == EngineKind::Midi && tr.params[midi_track::PressureOut] != midi_track::PressureOff);
+    if (!takes || tr.repeat || tr.arp || !ui.recording || !host.playing() || host.count_in()) return;
+    record_motion(motion_lane(motion_pressure, unsigned(key)), value);
+    pressure_taken[ui.track % track_count].set(size_t(key), value > 0);
 }
 
 void Context::write_lock(int lane, uint32_t tick, uint32_t hold, int value) {
