@@ -11,7 +11,10 @@
 // one under its cursor white and placed in the header; Erase on its own takes it out. Erase + a K: that lane gone at
 // once (one undo). Erase held while playing: the lane in hand's points go as the playhead passes, drawn as a red band.
 // Motion is the pattern's own (roadmap P1), at tick resolution; a lock (a pot turned with a step held on Step Edit
-// or a note on Roll) is a short raised bar at its value for as long as it holds.
+// or a note on Roll) is a short raised bar at its value for as long as it holds. Shift + B3 turns draw mode on or off
+// (shell/motion_points.h): points set by hand on the lane in hand, joined by straight lines. The encoder moves a
+// cursor a step of Q, Push adds a point there (Push on a point: line or hold), Erase takes it out, Shift + encoder
+// moves it, its knob or the fader sets its value (Seq Record off).
 #include "melodee/model/limits.h"
 #include "melodee/model/pad_params.h"
 #include "melodee/pages/common.h"
@@ -19,6 +22,7 @@
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/motion_cursor.h"
+#include "melodee/shell/motion_points.h"
 #include "melodee/shell/roll.h"
 #include <algorithm>
 #include <cmath>
@@ -36,25 +40,31 @@ void draw(Paint& p, const Snapshot& s) {
     const auto& track = s.track();
     const auto& motion = s.pattern.motion;
     auto c = colour_of(s);
-    const auto lanes = motion_lane_list(s.pattern);
+    const auto lanes = motion_lane_list(s.project, s.ui, s.pattern); // drawing: the lane a first point begins on too
     const unsigned at = motion_hand_at(s.ui, lanes);
     const int hand = lanes.empty() ? -1 : lanes[at];
     const auto row = motion_lanes(s.project, s.ui, s.pattern); // K1-K3
     const int cursor = motion_cursor_point(s.pattern, s.ui, hand); // the point under the encoder's cursor
+    const bool drawing = s.ui.motion_draw;
+    const uint32_t draw_at = motion_cursor(s.ui, s.pattern); // drawing: the cursor's place, a point there or not
     Header h = header_of(s);
     h.left.push_back(edit_pattern_chip(s));
     auto mp = cursor >= 0 ? motion_param(track, hand, &s.project) : MotionParam {};
+    auto place = [&](uint32_t tick) { return juce::String(roll_position(tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q())); };
     if (cursor >= 0) { // the point under the cursor in the count's place (two chips at most): where it sits, what it holds
         const auto& m = motion[size_t(cursor)];
         auto v = show(mp.info ? *mp.info : raw_lane, m.value);
-        h.left.push_back(chip(juce::String(m.lock() ? "LOCK " : "") + juce::String(roll_position(m.tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q())) +
+        h.left.push_back(chip(juce::String(drawing ? "DRAW " : "") + juce::String(m.lock() ? "LOCK " : "") + place(m.tick) +
                                   juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(v.value) + (v.unit.empty() ? "" : " " + juce::String(v.unit)), c));
+    } else if (drawing) { // drawing, no point under the cursor: where it is
+        h.left.push_back(chip("DRAW " + place(draw_at), c));
     } else if (!lanes.empty()) {
         h.left.push_back(pill(Icon::Motion, juce::String(unsigned(lanes.size())) + (lanes.size() == 1 ? " LANE" : " LANES")));
     }
     h.right.push_back(tag_of(s, s.ui.track));
     SoftKeys keys {{"SEQUENCES", "ROLL", "MOTION"}, 2, c};
     if (mod_shown(s.ui)) { keys.dots[2] = 3; keys.dot_at[2] = 0; } // B3's cycle: MOTION, MOD, MACRO (pages/mod_page.cpp)
+    if (s.ui.shift) keys = SoftKeys {{"SEQUENCES", "ROLL", "DRAW"}, drawing ? 2 : -1, c}; // Shift + B3: draw mode, lit while on
     frame(p, s, keys, h);
 
     if (lanes.empty()) { // nothing recorded: a glyph and two words, no cards
@@ -79,6 +89,7 @@ void draw(Paint& p, const Snapshot& s) {
     const unsigned beats = length / beat;
     auto x_of = [&](uint32_t tick) { return x0 + w * float(std::min<uint32_t>(tick, length)) / float(length); };
     const uint32_t play_at = s.playing ? uint32_t(s.position % length) : 0;
+    const auto ends = s.pattern.ramp_ends(); // each point's ramp_end(), in one pass
 
     // Fewer than seven lanes: the rows grow (up to twice) to fill the picture, the lane in hand still twice the rest.
     const float rows = float(last - first), room = hand_h + (rows_shown - 1) * (row_h + row_gap);
@@ -98,24 +109,28 @@ void draw(Paint& p, const Snapshot& s) {
         for (unsigned b = 1; b < beats && beats <= 64; ++b) // the beats, the bars bolder
             p.fill(x_of(b * beat) - 0.5f, y, b * beat % bar ? 1.0f : 1.5f, rh, colour::bg.withAlpha(b * beat % bar ? 0.5f : 1.0f));
 
-        // The line: the track's own value until the first point, then each point holds (a lane whose parameter is gone
-        // from its first point on); locks drawn apart, over the line.
+        // The line: the track's own value until the first point (that point's, when it was set by hand), then each
+        // point holds, or goes in a straight line to the next (a ramp), the last to the end (a lane whose parameter is
+        // gone from its first point on); locks drawn apart, over the line.
         auto own = motion_param(track, lane, &s.project);
         const auto& pi = own.info ? *own.info : raw_lane;
         const float pad_y = in_hand ? 4 : 2.5f;
         auto y_of = [&](int v) { return y + rh - pad_y - gauge_of(pi, v) * (rh - 2 * pad_y); };
         const unsigned lp = lane_param(lane), lk = lane_pad(lane) % sampler_pads;
         juce::Path line;
-        bool started = own.info != nullptr;
-        int value = own.value, value_now = value;
+        bool started = own.info != nullptr, ramping = false; // ramping: the point before goes in a line to this one
+        int value = s.pattern.lane_value(0, lp, lk, own.value), value_now = s.pattern.lane_value(play_at, lp, lk, own.value);
+        unsigned points = 0;
         if (started) line.startNewSubPath(x0, y_of(value));
-        for (const auto& m : motion) {
-            if (!m.on(lp, lk) || m.lock() || m.tick >= length) continue;
+        for (size_t n = 0; n < motion.size(); ++n) {
+            const auto& m = motion[n];
+            if (!m.on(lp, lk) || m.lock() || !m.within(length)) continue;
             float ex = x_of(m.tick);
-            if (s.playing && m.tick <= play_at) value_now = m.value;
             if (!started) { line.startNewSubPath(ex, y_of(m.value)); started = true; }
-            else { line.lineTo(ex, y_of(value)); line.lineTo(ex, y_of(m.value)); }
+            else { if (!ramping) line.lineTo(ex, y_of(value)); line.lineTo(ex, y_of(m.value)); }
             value = m.value;
+            ramping = ends[n] < motion.size();
+            ++points;
         }
         if (started) line.lineTo(x0 + w, y_of(value));
         auto ink = k >= 0 ? shade : colour::mid.withAlpha(0.6f);
@@ -136,6 +151,19 @@ void draw(Paint& p, const Snapshot& s) {
                 p.fill(x_of(from) - 0.5f, y, 1, rh, colour::rec);
             }
             if (s.playing && started) playhead_y = y_of(value_now);
+            if (drawing) { // its points: those set by hand (and all, when few were recorded), the cursor's place
+                for (const auto& m : motion) {
+                    if (!m.on(lp, lk) || m.lock() || !m.within(length) || (!m.ramp && points > 64)) continue;
+                    float px = x_of(m.tick), py = y_of(m.value);
+                    p.circle(px, py, 3.5f, m.ramp ? shade : colour::bg);
+                    if (!m.ramp) p.ring(px - 3.5f, py - 3.5f, 7, 7, shade, 3.5f, 1.5f);
+                }
+                if (cursor < 0) { // no point there: the place Push adds one
+                    float cx = x_of(draw_at);
+                    p.fill(cx - 0.5f, y, 1, rh, colour::text.withAlpha(0.35f));
+                    p.fill(cx - 3, y, 6, 2, colour::text.withAlpha(0.8f), 1);
+                }
+            }
             if (cursor >= 0) { // the point under the cursor: white, a line down through the row
                 const auto& m = motion[size_t(cursor)];
                 float cx = x_of(m.tick);
@@ -161,6 +189,7 @@ void draw(Paint& p, const Snapshot& s) {
 }
 
 void soft(Context& c, int key) {
+    if (c.ui.shift && key == 2) { c.ui.shift_used = true; motion_draw_toggle(c); return; } // Shift + B3: draw mode (B1, B2 as they are)
     if (key == 2) { // MOTION again, lit: its next page, MOD (the modulators, then MACRO; Full's, shell/features.h)
         if (mod_shown(c.ui)) { c.ui.mod_view = 0; c.open(PageId::ModPage); }
         return;
@@ -169,6 +198,6 @@ void soft(Context& c, int key) {
 }
 } // namespace
 
-const PageSpec motion_page {draw, play_pad, motion_point_wheel, no_push, soft, motion_lane_nudge}; // play_pad: the kit's pads stay its pads (Mute, Erase, Copy)
+const PageSpec motion_page {draw, play_pad, motion_point_wheel, motion_point_push, soft, motion_lane_nudge}; // play_pad: the kit's pads stay its pads (Mute, Erase, Copy)
 
 } // namespace melodee

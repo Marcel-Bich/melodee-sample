@@ -170,7 +170,7 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (s.ui.page == PageId::Stage) c.focus = int(n) == stage_focus(s.ui, s.track()); // the wheel's card
         if (s.ui.page == PageId::Samples && s.ui.browse.up()) c.focus = int(n) == 1 + s.ui.browse.focus; // the trim sheet: the wheel's end
         if (s.ui.page == PageId::FaderPage) c.focus = followed.bound() && followed.kind == b.kind && followed.id == b.id;
-        if (s.ui.page == PageId::Motion) c.focus = b.kind == Binding::Kind::MotionLane && int(b.id) == motion_hand_lane(s.ui, s.pattern); // the lane in hand
+        if (s.ui.page == PageId::Motion) c.focus = b.kind == Binding::Kind::MotionLane && int(b.id) == motion_hand_lane(s.project, s.ui, s.pattern); // the lane in hand
         // A bus or the master belongs to no track: its cards are neutral.
         bool neutral = s.ui.page == PageId::Bus || s.ui.page == PageId::Master;
         bool loop = s.ui.page == PageId::Looper || (s.ui.page == PageId::Rack && s.ui.fx_loop >= 0); // L1-L4: their own colours

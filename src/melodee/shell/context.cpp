@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/note_jobs.h"
+#include "melodee/shell/motion_points.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/mod_jobs.h"
 #include "melodee/shell/midi_track_jobs.h"
@@ -495,7 +496,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
         }
         unsigned kit = t.bank % sampler_banks * 16 + pad;
         t.last_pad = uint8_t(kit);
-        if (ui.page == PageId::Motion) motion_pad_take(ui, pattern(), kit); // Motion: the pad's first lane in hand (pick Q3 a)
+        if (ui.page == PageId::Motion) motion_pad_take(project, ui, pattern(), kit); // Motion: the pad's first lane in hand (pick Q3 a)
         pad_keys[pad][0] = int16_t(sampler_first_note + kit);
         key(pad_keys[pad][0], velocity, true);
         return;
@@ -653,9 +654,16 @@ void Context::audition(int sound) {
     ui.auditioning = int16_t(sound);
 }
 
+bool Context::show_drawn(Binding& b) {
+    const auto* m = motion_point_for(*this, b);
+    if (m) b.value = std::clamp<int>(m->value, b.min, b.max);
+    return m != nullptr;
+}
+
 void Context::apply(const Binding& b, int value) {
     using Kind = Binding::Kind;
     value = std::clamp(value, b.min, b.max);
+    if (motion_point_take(*this, b, value)) return; // drawing on Motion: the point under the cursor (shell/motion_points.h)
     if (b.kind == Kind::MotionLane) { // Motion's card: the lane's own card turns (a kit pad's lane: that pad selected first)
         auto& t = track();
         const int lane = int(b.id);
@@ -2568,6 +2576,7 @@ void Context::time_correct() {
 // Off: the clips being written end, and the take goes into the history.
 void Context::set_recording(bool on) {
     if (on == ui.recording) return;
+    if (ui.motion_draw) release_pots(ui); // drawing on Motion: the cards show the points' values with Seq Record off only
     if (track().is_audio() || (!on && audio_take_track >= 0)) { // freeze plan F3: an audio track's take (shell/audio_jobs.cpp)
         ui.rec_armed = false;
         if (on) {

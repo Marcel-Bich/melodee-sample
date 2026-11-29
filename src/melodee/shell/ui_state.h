@@ -47,6 +47,8 @@ struct Pot {
     uint32_t bound = 0;    // which binding it was last checked against
     float scaled = -1;     // Scaled, not met yet: where the value is, unrounded (0..1); -1 none
 };
+// The value under the pot changed without it: it picks the value up again.
+inline void release(Pot& pot) { pot.engaged = false; pot.bound = 0; }
 
 // SD card access (parity phase 10b, shell/card_access.h): what the page shows.
 // `state` is the base's CardShareState (0 home, 1 lending, 2 lent, 3 returning).
@@ -262,8 +264,10 @@ struct UiState {
     uint8_t roll_key = 62, roll_top = 65;
     int16_t roll_view = 0;
     uint16_t roll_new = 0;
-    // Motion (shell/motion_cursor.h): the point under the encoder's cursor, by its lane (-1 none) and tick.
+    // Motion (shell/motion_cursor.h): the point under the encoder's cursor, by its lane (-1 none) and tick. In draw
+    // mode (Shift + B3, shell/motion_points.h) the cursor is a place on the pattern, motion_tick, whatever the lane.
     int32_t motion_lane = -1, motion_tick = -1;
+    bool motion_draw = false;
     // Motion's lane in hand (shell/bindings.h motion_lane_list()): the lane (-1: the first) and its place in the list
     // when last taken, which holds the place once that lane is gone.
     int32_t motion_hand = -1;
@@ -634,6 +638,8 @@ struct UiState {
     char notice[96] {};
     uint32_t notice_at = 0;   // ms
 };
+// What the three pots turn changed under them (a new page of values): each picks its value up again.
+inline void release_pots(UiState& ui) { for (auto& pot : ui.pots) release(pot); }
 
 // Chop's Manual chop with no cut yet (one slice, the region) is armed: pad 1 blinks red and starts the take. With cuts
 // it is not, however it came to be (K3 onto Manual, a restore, an undo, Split): the cuts show and pad 1 plays slice 1.

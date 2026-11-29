@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/song_range.h"
+#include "melodee/shell/motion_points.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/step_sounds.h"
 #include "melodee/shell/levels_keys.h"
@@ -328,6 +329,26 @@ int binding_lane(const Track& track, const Binding& b) {
     return -1;
 }
 
+int turned_lane(const Project& project, unsigned t, const Binding& b) {
+    const auto& track = project.tracks[t % track_count];
+    if (int lane = binding_lane(track, b); lane >= 0) return lane;
+    switch (b.kind) {
+    case Kind::MotionLane: return int(b.id); // Motion's card: its lane
+    case Kind::PadMute: return motion_lane(motion_pad_mute, unsigned(b.id) % sampler_pads); // a pad's MUTE card: its pad's lane
+    case Kind::Level: return int(motion_level);
+    case Kind::Pan: return int(motion_pan);
+    case Kind::Send: return int(motion_send(unsigned(b.id)));
+    case Kind::BusReturn: return int(motion_return(unsigned(b.id)));
+    case Kind::FxParam: {
+        unsigned chain = unsigned(b.id) / 64, slot = (unsigned(b.id) / 8) % 8, q = unsigned(b.id) % 8;
+        if (chain == t) return int(motion_fx_param(slot, q));
+        if (chain == master_chain) return int(motion_master_fx(slot, q));
+        return -1;
+    }
+    default: return -1;
+    }
+}
+
 bool pad_reset_value(const Binding& b, int& value) {
     static const PadSound fresh {};
     if (b.kind == Kind::PadWarp) { value = warp_card(fresh.warp); return true; }
@@ -444,8 +465,23 @@ unsigned motion_hand_at(const UiState& ui, const std::vector<int>& lanes) {
     return ui.motion_hand < 0 ? 0 : std::min<unsigned>(ui.motion_hand_at, unsigned(lanes.size()) - 1);
 }
 
-int motion_hand_lane(const UiState& ui, const Pattern& pattern) {
+int motion_draw_lane(const Project& project, const UiState& ui, const Pattern& pattern) {
+    const unsigned t = ui.track % track_count;
+    if (ui.learn_lane >= 0 && ui.learn_track == t && motion_param(project.tracks[t], ui.learn_lane, &project).info) return ui.learn_lane;
+    return pattern.motion.empty() ? lock_lanes(project, ui, pattern)[0] : -1;
+}
+
+std::vector<int> motion_lane_list(const Project& project, const UiState& ui, const Pattern& pattern) {
     auto lanes = motion_lane_list(pattern);
+    if (!ui.motion_draw) return lanes;
+    const int extra = motion_draw_lane(project, ui, pattern);
+    if (extra >= 0 && std::find(lanes.begin(), lanes.end(), extra) == lanes.end())
+        lanes.insert(std::upper_bound(lanes.begin(), lanes.end(), extra, [](int a, int b) { return lane_order(a) < lane_order(b); }), extra);
+    return lanes;
+}
+
+int motion_hand_lane(const Project& project, const UiState& ui, const Pattern& pattern) {
+    auto lanes = motion_lane_list(project, ui, pattern);
     return lanes.empty() ? -1 : lanes[motion_hand_at(ui, lanes)];
 }
 
@@ -455,9 +491,9 @@ void motion_take(UiState& ui, const std::vector<int>& lanes, unsigned at) {
     ui.motion_hand_at = uint16_t(at);
 }
 
-std::array<int, 3> motion_lanes(const Project&, const UiState& ui, const Pattern& pattern) {
+std::array<int, 3> motion_lanes(const Project& project, const UiState& ui, const Pattern& pattern) {
     std::array<int, 3> row {-1, -1, -1};
-    auto lanes = motion_lane_list(pattern);
+    auto lanes = motion_lane_list(project, ui, pattern);
     if (lanes.empty()) return row;
     const unsigned first = motion_hand_at(ui, lanes) / 3 * 3;
     for (unsigned k = 0; k < 3 && first + k < lanes.size(); ++k) row[k] = lanes[first + k];
@@ -1078,6 +1114,9 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         std::array<Binding, 3> out;
         for (unsigned k = 0; k < 3; ++k)
             if (lanes[k] >= 0) out[k] = motion_card(track, t, lanes[k], &project);
+        for (size_t k = 0; k < 3; ++k) // drawing, a point under the cursor: its card shows (and turns) its value
+            if (const auto* m = lanes[k] >= 0 ? motion_point_on(ui, pattern, lanes[k]) : nullptr)
+                out[k].value = std::clamp<int>(m->value, out[k].min, out[k].max);
         return out;
     }
     case PageId::Patterns: { // the pattern's cards; SEQUENCE: the sequence in hand's tempo and colour; FOLLOW: the pattern's follow action

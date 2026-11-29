@@ -861,7 +861,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
     if (ui.page == PageId::Roll) roll = roll_at(s);
     std::array<bool, 192> moving {};
     int hand = -1; // Motion: the lane in hand
-    if (ui.page == PageId::Motion) { moving = pads_moving(s); hand = motion_hand_lane(ui, shown(s)); }
+    if (ui.page == PageId::Motion) { moving = pads_moving(s); hand = motion_hand_lane(s.project, ui, shown(s)); }
     std::array<float, 16> slices {};
     if (ui.page == PageId::Chop) slices = slices_sounding(s);
     for (unsigned pad = 0; pad < 16; ++pad) {

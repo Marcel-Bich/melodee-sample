@@ -184,10 +184,16 @@ constexpr unsigned lane_pad(int lane) { return unsigned(lane) >> 8; }
 // the track's own lanes (engine, effects, mix, strip, CC, bend, wheel) by parameter, then the kit pads' lanes pad by
 // pad. A lane whose parameter is gone (an emptied effect slot) is listed too.
 std::vector<int> motion_lane_list(const Pattern& pattern);
+// The list Motion shows: motion_lane_list(), and in draw mode (UiState::motion_draw) the lane a point can begin on
+// as well (motion_draw_lane()), in its place in the order, while it holds no points yet.
+std::vector<int> motion_lane_list(const Project& project, const UiState& ui, const Pattern& pattern);
+// Draw mode's lane for a first point: the parameter turned last on the track on any page (MOD's learned lane), else
+// on a pattern without motion the first lock lane (a kit's last pad's tune, else the first favourite); -1 none.
+int motion_draw_lane(const Project& project, const UiState& ui, const Pattern& pattern);
 // The lane in hand's place in that list: UiState::motion_hand where it is still listed, else its last place
 // (UiState::motion_hand_at) held inside the list.
 unsigned motion_hand_at(const UiState& ui, const std::vector<int>& lanes);
-int motion_hand_lane(const UiState& ui, const Pattern& pattern); // -1: the pattern holds no motion
+int motion_hand_lane(const Project& project, const UiState& ui, const Pattern& pattern); // -1: no lane listed
 void motion_take(UiState& ui, const std::vector<int>& lanes, unsigned at); // puts lanes[at] in hand
 // K1-K3 on Motion: the row of three the lane in hand is in (lanes 1-3, 4-6, ...); -1 past the list's end.
 std::array<int, 3> motion_lanes(const Project& project, const UiState& ui, const Pattern& pattern);
@@ -263,6 +269,10 @@ std::array<Binding, 3> favourite_bindings(const Track& track);
 // (an engine parameter, a kit pad's own value on the last pad, the mod
 // wheel), -1 where it lands in none.
 int binding_lane(const Track& track, const Binding& b);
+// The Motion lane a card turns on track `t`: binding_lane()'s, or the strip's level, pan and sends, a return, the
+// master's chain, a kit pad's MUTE (MOD's learned lane, Motion's draw mode); -1 none. lane_binding()'s card for a
+// lane turns that lane.
+int turned_lane(const Project& project, unsigned t, const Binding& b);
 // Erase + pot on a kit pad's own value (Tune, Mix, Play's offset, the envelopes, the filter, its sends, cloud and loop
 // crossfade): the card's value on a new pad, false for Trim's handles, a toggle or a choice.
 bool pad_reset_value(const Binding& b, int& value);

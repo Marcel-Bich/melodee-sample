@@ -495,6 +495,31 @@ Motion as **A05 MUTE**; turn its knob to mute or unmute the pad there.
 
 ![Motion](../images/screens/motion.png)
 
+You can also draw Motion by hand, as points joined by straight lines,
+without **SEQ RECORD**. Hold **SHIFT** and press **B3** (**DRAW**) to turn
+draw mode on or off. While it is on, the header shows **DRAW** and where
+the cursor is.
+
+Points go on the lane in hand. To start a new lane, turn its parameter
+first, on any page: with draw mode on, Motion lists it as an empty row,
+and **SHIFT** + **B3** puts it in hand. On a pattern with no Motion yet,
+the first lane offered is the kit's last pad's tune, else the track's
+first favourite.
+
+| Control | What it does in draw mode |
+|---|---|
+| Encoder | Moves the cursor one step of Q at a time. It stops on each point of the lane on the way, and goes as far as the end of the pattern: a point there is the value the lane reaches as the pattern comes round. |
+| **PUSH** | Adds a point at the cursor, at the value the lane has there. The lane goes in a straight line from it to the next point. Before the first point the lane holds the first point's value, after the last point the last one's. |
+| **PUSH** on a point | Switches it between a line to the next point and a step that holds (recorded points hold). Points on a **MUTE** lane always hold. |
+| **K1**–**K3** | With **SEQ RECORD** off: sets the value of the point under the cursor. The card shows the point's value. The fader does the same when it follows that knob. |
+| **SHIFT** + encoder | Moves the point under the cursor along the pattern. |
+| **ERASE** | Erases the point under the cursor. |
+
+Filled dots are points with a line, ringed dots points that hold. Each edit
+is one undo step.
+
+![Motion points](../images/screens/motionpoints.png)
+
 **B3** has three pages: **MOTION**, **MOD** and **MACRO**. Press **B3** again
 to step through them. The dots under the key show which one is open. **B1**
 and **B2** stay **SEQUENCES** and **ROLL** on all three.

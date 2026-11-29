@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/erase_copy.h"
+#include "melodee/shell/motion_points.h"
 #include "melodee/shell/delete_jobs.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/pages/pages.h"
@@ -96,7 +97,7 @@ bool erase_tap(Context& c) {
     case PageId::Chop: return erase_slice(c);
     case PageId::LayersPage: c.layer_clear(); return true;
     case PageId::ModPage: mod_remove(c); return true;
-    case PageId::Motion: return motion_point_erase(c);
+    case PageId::Motion: return motion_point_erase(c); // the point under the cursor (shell/motion_cursor.h), drawing or not
     case PageId::Project: return project_erase(c);
     case PageId::Samples: // the trim sheet up: both its ends back; else the file goes from the card
         if (c.ui.browse.up()) { c.browse_erase(-1); return true; }
@@ -228,7 +229,7 @@ void Context::live_erase_press(unsigned pad, unsigned kit) {
 // passes them (Motion pick 2026-11-29, as held pads' notes go). Let go, it stops: one undo.
 bool Context::live_motion_erase_press() {
     if (!host.playing()) return false;
-    const int lane = motion_hand_lane(ui, pattern());
+    const int lane = motion_hand_lane(project, ui, pattern());
     if (lane < 0) return false;
     const unsigned t = ui.track % track_count, p = track().pattern % pattern_count;
     if (live_erase.pads || live_erase.motion >= 0) live_erase_end();
