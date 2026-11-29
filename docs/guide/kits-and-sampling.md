@@ -372,7 +372,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **SHIFT** + encoder | Move that cut to the next or previous hit. |
 | **−** / **+** | The slice before / after. |
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
-| **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to D). **SHIFT** + **PAD BANK**: the 16 before. |
+| **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
 | **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
@@ -536,7 +536,7 @@ Sample. The kit's pads stay as they are: no pad is taken for a slice.
 2. Press **SEQ RECORD**, then **PLAY**.
 3. Tap the slice pads. Each slice plays with the pad's own sound (tune,
    envelope, filter, effects) and is recorded as a note of that pad. A note is
-   as long as you hold its pad. **PAD BANK** reaches slices 17–64.
+   as long as you hold its pad. **PAD BANK** reaches slices 17–128.
 4. Press **SEQ RECORD** again to stop recording.
 
 While Seq Record is off or the transport is stopped, the pads only play the
