@@ -6905,6 +6905,12 @@ void zero_snap() {
         CHECK(fresh.slice_pattern && !back.slice_pattern);
         back.read(fresh.text());
         CHECK(back.slice_pattern);
+        // Chop's B2 PREVIEW: on at first, off kept.
+        Settings quiet; quiet.chop_preview = false;
+        back.read(quiet.text());
+        CHECK(fresh.chop_preview && !back.chop_preview);
+        back.read(fresh.text());
+        CHECK(back.chop_preview);
     }
     // Chop's K3: the type picked last is kept with the settings, Threshold at first; a sample with no chop opens on it.
     {

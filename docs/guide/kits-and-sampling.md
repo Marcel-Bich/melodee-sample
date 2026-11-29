@@ -374,6 +374,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. On the **TO PADS** sheet: the bank the slices start in. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
+| **B2** (**PREVIEW**) | Turn on or off hearing a cut after you move it. The LED shows on. Not on Auto, where **B2** is **CLEAN**. |
 | **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
@@ -395,7 +396,8 @@ bank lights and the header (**BANK B**) show which. Selecting a slice with
 1. Tap the slice's pad. It plays once and its start is selected: the wider
    line, with **START** at the bottom left.
 2. Turn the encoder to move the start. The screen zooms in on the cut. When
-   you stop, you hear the cut once, from just before it into the slice.
+   you stop, you hear the cut once, from just before it into the slice
+   (with **B2** **PREVIEW** on).
 3. To jump the cut from hit to hit, hold **SHIFT** and turn the encoder. The
    hits are the small marks along the bottom of the waveform.
 

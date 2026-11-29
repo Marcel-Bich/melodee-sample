@@ -189,11 +189,12 @@ void Context::end_take(uint32_t ms) {
 // MIDI thread, from the lights' pass. A take that has played out (or whose page was left) ends: one undo step (the
 // red kept on the next pad only when it stopped short of the end). A cut moved by the wheel or K1 / K2 is heard once it has been still for chop_heard_ms,
 // with what leads into it: its start from 300 ms before, into the slice to its end; its end, the slice's last second.
-// Once (each move puts it off again; nothing repeats).
+// Once (each move puts it off again; nothing repeats). B2 PREVIEW off: nothing heard.
 void Context::chop_tick(uint32_t ms) {
     if (ui.chop_take_at && (ui.page != PageId::Chop || !chop_take_playing(project, ui, ms))) end_take(ms);
     if (!ui.chop_heard_at || int32_t(ms - ui.chop_heard_at) < 0) return;
     ui.chop_heard_at = 0;
+    if (!ui.settings.chop_preview) return;
     const auto& sl = ui.slices;
     const uint32_t frames = chop_frames(project, ui);
     if (ui.page != PageId::Chop || !frames || ui.chop_slice >= sl.count) return;

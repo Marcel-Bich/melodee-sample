@@ -54,6 +54,7 @@ struct Settings {
     uint8_t slice_play = 0;   // Chop's TO PADS: the last playback picked, 0 Poly, 1 Mono, 2 Thru, 3 Kit (shell/chop.h SlicePlay)
     bool slice_pattern = true; // and whether it writes a pattern of the slices too (Live's Slice to New MIDI Track)
     uint8_t chop_mode = 0;    // Chop's K3: the type picked last, which a sample with no chop of its own opens on (model/chop_slices.h ChopMode)
+    bool chop_preview = true; // Chop's B2 PREVIEW: a cut moved by the wheel or K1 / K2 plays its slice once it is still (Context::chop_tick)
     bool stems_best = true;   // STEMS' B2 BEST: up to 16 kHz in two passes, about three times as long (shell/stems.h)
     bool preview = false;     // the sample browser's B3 PREVIEW: each file plays as the cursor lands on it
     uint8_t preview_level = 100; // and how loud: the fader while Samples is in view, 0..127, 100 as the file is (+6 dB at 127)
@@ -447,7 +448,7 @@ struct Settings {
             << "\npickup=" << int(knob_takeover != Takeover::Instant) << "\nknob_takeover=" << int(knob_takeover)
             << "\nknob_fx_takeover=" << int(knob_fx_takeover) << "\nfader_takeover=" << int(fader_takeover) << "\nfader_lock=" << int(fader_lock)
             << "\nscreen=" << int(screen) << "\npalette=" << int(palette) << "\nfont=" << int(font) << "\nplace_bar=" << int(place_bottom) << "\ncount_in=" << int(count_in) << "\nrec_quantize=" << int(rec_quantize)
-            << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_pattern=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\nstems_best=" << int(stems_best) << "\npreview=" << int(preview) << "\npreview_level=" << int(preview_level) << "\ndouble_copies=" << int(double_copies) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level)
+            << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_pattern=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\nchop_preview=" << int(chop_preview) << "\nstems_best=" << int(stems_best) << "\npreview=" << int(preview) << "\npreview_level=" << int(preview_level) << "\ndouble_copies=" << int(double_copies) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level)
             << "\ncapture_bars=" << int(capture_bars) << "\ncapture_quantize=" << int(capture_quantise)
             << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nseq_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nmute_quantize=" << int(mute_quantize) << "\nseq_pads=" << int(seq_pads_sequences) << "\nplugin_skins=" << int(plugin_skins)
             << "\ninput_source=" << int(input.source) << "\nmonitor=" << int(input.monitor) << "\nmonitor_before_mic=" << int(input.before_mic) << "\nthreshold=" << int(input.threshold)
@@ -515,6 +516,7 @@ struct Settings {
             else if (key == "slice_play") slice_play = uint8_t(std::clamp(value, 0, 3));
             else if (key == "slice_pattern") slice_pattern = value != 0;
             else if (key == "chop_mode") chop_mode = uint8_t(std::clamp(value, 0, 4));
+            else if (key == "chop_preview") chop_preview = value != 0;
             else if (key == "stems_best") stems_best = value != 0;
             else if (key == "preview") preview = value != 0;
             else if (key == "preview_level") preview_level = uint8_t(std::clamp(value, 0, 127));

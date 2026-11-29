@@ -14,7 +14,7 @@
 // unless Shift + K set a zoom, the view closes in on it as it turns (about
 // 120 ms across, eased) and opens out again on the next pad, Minus / Plus or
 // K1 / K2; once the cut has been still for 150 ms the slice plays once
-// (Context::chop_tick), from 300 ms before a start (its last second for an
+// (Context::chop_tick; B2 PREVIEW on), from 300 ms before a start (its last second for an
 // end). SHIFT + the wheel jumps that cut from hit to hit (Threshold's hits,
 // marked at the waveform's foot). Bottom left: what the wheel moves, and zoomed in, the
 // view's place in the region and how many times closer. A cut
@@ -42,8 +42,9 @@
 // skipped; none free from there, the cards stay and say so. The PATTERN card (Push turns it on or off, the cards stay)
 // writes a pattern of the slices too, as Live's Slice to New MIDI Track
 // (Context::chop_to_pads; one undo step with the pads); B1
-// drops the chop; B2 is free: Zero Snap is always on (every cut onto a zero
-// crossing, shell/chop.h). Erase + Chop takes every cut out (one slice
+// drops the chop; B2 PREVIEW (CLEAN on Auto) turns off the slice heard once a
+// moved cut is still, its LED lit while on, kept with the settings; Zero Snap is
+// always on (every cut onto a zero crossing, shell/chop.h). Erase + Chop takes every cut out (one slice
 // again; on Manual pad 1 red for a new take); Push only lays TO PADS' cards.
 // The picture: the slices as bands, the one in hand lit with
 // the pad it lands on as a chip above it, their numbers under them; the
@@ -133,11 +134,15 @@ void draw(Paint& p, const Snapshot& s) {
     if (s.ui.sheet_open && slices.count) frame(p, s, {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h); // TO PADS' cards
     else if (s.ui.shift) frame(p, s, {{"EXTRACT", "SPLIT", "MERGE"}, -1, c}, h);
     else {
-        const bool clean = s.ui.chop_mode == ChopMode::Auto && !s.ui.chop_cleaning; // B2 CLEAN, its LED lit while on
-        SoftKeys keys {{"CANCEL", clean ? "CLEAN" : "", "TO PADS"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
+        // B2 CLEAN on Auto, PREVIEW on the other types; each a toggle, its LED lit while on.
+        const bool auto_type = s.ui.chop_mode == ChopMode::Auto, clean = auto_type && !s.ui.chop_cleaning;
+        SoftKeys keys {{"CANCEL", clean ? "CLEAN" : auto_type ? "" : "PREVIEW", "TO PADS"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
         if (clean) {
             keys.toggles = 2;
             keys.lit = s.ui.chop_clean && s.ui.chop_clean_for == s.ui.chop_sample && s.ui.chop_clean_slot >= 0 ? 2 : 0;
+        } else if (!auto_type) {
+            keys.toggles = 2;
+            keys.lit = s.ui.settings.chop_preview ? 2 : 0;
         }
         frame(p, s, keys, h);
     }
@@ -432,6 +437,11 @@ void soft(Context& c, int key) {
     if (key == 0 && ui.chop_cleaning) { if (c.library) c.library->stop_stems(); return; } // CANCEL: CLEAN's stems called off
     if (key == 0) c.back();
     if (key == 1 && ui.chop_mode == ChopMode::Auto) c.chop_clean_key();
+    else if (key == 1) { // PREVIEW: a moved cut heard once it is still, or not; kept with the settings
+        ui.settings.chop_preview = !ui.settings.chop_preview;
+        if (c.store) c.store->save_settings(ui.settings.text());
+        if (!ui.settings.chop_preview) ui.chop_heard_at = 0; // one due goes too
+    }
     if (key == 2 && ui.slices.count) { // asks: POLY, MONO, THRU or KIT, from the bank of the kit's first free pad
         ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count));
         ui.to_pads_bank = slices_start_bank(c.track().pads);

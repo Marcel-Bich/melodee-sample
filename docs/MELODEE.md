@@ -1909,7 +1909,8 @@ the file holds, to the bit.
   `shell/zoom_view.h`), and the next pad, Minus / Plus or K1 / K2 open it
   again; every view change eases over 180 ms. A cut moved by the wheel or K1 /
   K2 plays its slice once when it has been still for 150 ms
-  (`Context::chop_tick`): a start from 300 ms before it into the slice, an
+  (`Context::chop_tick`; B2 PREVIEW, on at first and kept with the settings as
+  `chop_preview`, turns it off; on Auto B2 stays CLEAN): a start from 300 ms before it into the slice, an
   end the slice's last second; Shift + the wheel jumps that cut from hit to hit
   (`next_hit_within`, inside the cut's room 20 ms clear of its neighbours; hits as strong as Threshold's amount or 25%, `mark_floor`, marked at the waveform's
   foot); bottom left the wheel's job (START / END in its K's colour) and,
