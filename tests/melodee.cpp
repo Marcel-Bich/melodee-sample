@@ -1684,6 +1684,8 @@ void button_remap() {
         with->tracks[0].levels = true; with->tracks[0].levels_kind = uint8_t(LevelsKind::Chords);
         CHECK(std::string(pad_job(*with, j)) == "CHORDS");
         with->tracks[0].levels_kind = uint8_t(LevelsKind::Scale); CHECK(std::string(pad_job(*with, j)) == "LEVELS");
+        j.page = PageId::Mixer; CHECK(std::string(pad_job(*with, j)).empty()); // the mixer's pads select: its own SELECT chip
+        j.pad_bank = true; CHECK(std::string(pad_job(*with, j)) == "TRACKS"); j.pad_bank = false;
         // FILE's rows: the row in hand two from the top where the list allows.
         CHECK(prog_rows_first(0, 3) == 0 && prog_rows_first(2, 20) == 0 && prog_rows_first(5, 20) == 3 && prog_rows_first(19, 20) == 14 && prog_rows_first(4, 6) == 0);
         // SET: D minor 7 as the cards give it, named as progression files name chords; inverted, a slash bass.

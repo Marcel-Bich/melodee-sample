@@ -45,7 +45,8 @@ mixer. It is also pad 9 (**MIXER**) on the Menu's **GO**.
 
 The mixer opens on the strips: every channel of the row side by side, each
 with its number, a stereo meter, its fader and **M** or **S** when on. The
-selected channel's strip is lit.
+selected channel's strip is lit. Its name shows in its colour next to
+**SELECT**.
 
 Hold **+** to open the selected channel's card. Hold **−** to go back to the
 strips. The mixer stays on the view you left it on until Melodee restarts.
@@ -71,9 +72,9 @@ when you pick another channel.
 
 | Control | Does |
 | --- | --- |
-| Pads | Select a channel. No sound. An empty track opens its [new track cards](tracks.md#make-a-new-track). |
+| Pads | Select a channel. No sound. An empty track is only selected: push the encoder for its [new track cards](tracks.md#make-a-new-track). **B1** (**CANCEL**) there comes back to the mixer. |
 | Encoder | Turn: select the next channel. |
-| Encoder push | EQ or COMP: on or off. FX: edit the lit effect on its FX page; on the **+**, the effect picker. |
+| Encoder push | EQ or COMP: on or off. FX: edit the lit effect on its FX page; on the **+**, the effect picker. An empty track: its new track cards. |
 | **SHIFT** + encoder push | Name the selected track (see [Naming](projects-and-files.md#naming)). |
 | **−** / **+** | Move through the lit block: SENDS and COMP their first and second row, EQ its three groups, FX its effects and the **+**. Acts when you let go. |
 | Hold **+** | The card. |

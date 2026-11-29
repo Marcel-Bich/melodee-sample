@@ -28,6 +28,7 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     case PageId::StepEdit: if (ui.step_pads) return "STEPS"; break;
     case PageId::Punch: return "PAD FX";
     case PageId::Looper: return "LOOPS";
+    case PageId::Mixer: return ""; // the pads select channels: the mixer's own SELECT chip says so
     default: break;
     }
     const auto& t = project.tracks[ui.track % track_count];

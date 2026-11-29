@@ -168,8 +168,10 @@ void header(Paint& p, const Header& h) {
     if (!fits())
         for (auto& it : right_items) if (it.kind == HeaderItem::Kind::Tag) it.text = {};
     total = right_width();
-    // Still too wide (a long folder or sample name): an item its page marked spare is left out, last first,
-    // rather than run under the tag; what is shown is never cut.
+    // Still too wide (a long folder, sample or track name): an item its page marked spare is left out, the right
+    // side's first, then the left's, last first, rather than run under the tag; what is shown is never cut.
+    for (size_t n = right_items.size(); n-- > 0 && !fits();)
+        if (right_items[n].spare) { right_items.erase(right_items.begin() + std::ptrdiff_t(n)); total = right_width(); }
     for (size_t n = left.size(); n-- > 0 && !fits();)
         if (left[n].spare) left.erase(left.begin() + std::ptrdiff_t(n));
     // A notice still too long: it takes the room of the transport sign and the tempo, then breaks onto more lines.
