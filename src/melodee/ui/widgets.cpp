@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/widgets.h"
+#include "melodee/ui/covers.h"
 #include <algorithm>
 #include <cmath>
 
@@ -83,9 +84,10 @@ void list_row(Paint& p, float x, float y, float w, const ListRow& row) {
         right -= tw + 8;
     }
     float name_x = nx + (nw > 0 ? nw + 6 : 0);
-    if (row.icon != Icon::None) {
+    if (!row.picture.empty() && draw_cover(p, row.picture, name_x - 1, cy - 9, 18, 18, 2)) name_x += 23;
+    else if (row.icon != Icon::None) {
         icon(p, row.icon, name_x, cy - 6, 12, row.current ? row.accent : row.dim ? colour::dim : colour::mid, 1.4f);
-        name_x += 18;
+        name_x += row.picture.empty() ? 18 : 23; // a row with a cover to come keeps its name where it will be
     }
     auto name = plain(row.current ? colour::text : row.dim ? colour::dim : colour::sec, type::list, row.current ? Weight::Medium : Weight::Regular);
     p.text(row.name, name_x, y, right - name_x, list_row_h, p.fit(row.name, name, right - name_x, type::floor));
@@ -252,6 +254,7 @@ void card_sheet(Paint& p, const CardSheet& m) {
         p.text(m.chip, x, mid_y - 7.5f, cw, 15, chip, juce::Justification::centred);
         x += cw + 6;
     }
+    if (!m.picture.empty() && draw_cover(p, m.picture, x, mid_y - 9, 18, 18, 2)) x += 24;
     auto detail = caps_text(m.detail_colour);
     float dw = m.detail.isEmpty() ? 0 : p.width(m.detail, detail);
     float room = zone::width - zone::pad - x - (dw > 0 ? dw + 6 : 0);

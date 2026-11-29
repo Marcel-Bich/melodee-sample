@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#pragma once
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+// Cover art and what an MPC expansion holds, for the sample browser (the Expansions folder a cover at a time, a
+// folder's cover band, an .xpn's sheet, RECENT's and STARRED's rows), LOAD KIT, a keygroup's ZONES and the
+// screensaver. ui/covers.h reads and scales the pictures; this finds them.
+//
+// Where a cover comes from, the first found:
+//   1 an expansion's Expansion.xml <img>, in any case;
+//   2 any picture at an expansion's top (Vintage Organs' MPC2 demo names a file it does not ship);
+//   3 a plain folder's cover, folder or artwork picture;
+//   4 a DecentSampler preset's <ui bgImage>: the preset's own, and the first preset's by name for its folder;
+//   5 the folder above's, up to the card's Samples folder (a kit's samples in an expansion take the expansion's).
+// An .xpn is read as the zip it is: its Expansion.xml and its picture inside. Kit or keygroup comes from each
+// program's own type (an .xpm's <Program type>, an .xty's JSON "program" "type", an .xtd always a kit), never from
+// Expansion.xml's <type>, which says "drum" on the keygroup packs too.
+//
+// The pure parts are here, for the tests; packs.cpp reads the card (juce_core's zip and gzip) on the service thread
+// and ui/covers.cpp's, and keeps what it found for the screen thread, which never reads the card.
+namespace melodee::packs {
+
+inline std::string lowered(std::string s) {
+    for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+inline bool ends_with(const std::string& s, const std::string& tail) {
+    return s.size() >= tail.size() && lowered(s.substr(s.size() - tail.size())) == tail;
+}
+// A picture's file: JPEG, PNG or GIF (what JUCE reads); anything else gets the monogram.
+inline bool picture_name(const std::string& name) {
+    return ends_with(name, ".jpg") || ends_with(name, ".jpeg") || ends_with(name, ".png") || ends_with(name, ".gif");
+}
+inline std::string stem_of(const std::string& name) {
+    const auto slash = name.find_last_of("/\\");
+    std::string base = slash == std::string::npos ? name : name.substr(slash + 1);
+    const auto dot = base.rfind('.');
+    return dot == std::string::npos ? base : base.substr(0, dot);
+}
+// The MPC's own folder for expansions (Samples/Expansions, where Melodee installs them too).
+inline bool expansions_folder(const std::string& path) {
+    std::string p = path;
+    while (!p.empty() && p.back() == '/') p.pop_back();
+    const auto slash = p.rfind('/');
+    return lowered(slash == std::string::npos ? p : p.substr(slash + 1)) == "expansions";
+}
+
+// XML's five entities back to their characters.
+inline std::string unescaped(const std::string& s) {
+    std::string out;
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '&') {
+            static const char* names[][2] {{"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&apos;", "'"}};
+            bool done = false;
+            for (auto& n : names)
+                if (s.compare(i, std::char_traits<char>::length(n[0]), n[0]) == 0) { out += n[1]; i += std::char_traits<char>::length(n[0]) - 1; done = true; break; }
+            if (done) continue;
+        }
+        out += s[i];
+    }
+    return out;
+}
+inline std::string trimmed(std::string s) {
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+    size_t a = 0;
+    while (a < s.size() && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
+    return s.substr(a);
+}
+// The text of the first <tag>...</tag>.
+inline std::string tag_text(const std::string& xml, const std::string& tag) {
+    const auto open = xml.find("<" + tag + ">");
+    if (open == std::string::npos) return {};
+    const auto from = open + tag.size() + 2, close = xml.find("</" + tag + ">", from);
+    return close == std::string::npos ? std::string() : trimmed(unescaped(xml.substr(from, close - from)));
+}
+
+// What an Expansion.xml says of itself.
+struct ExpansionXml { std::string title, maker, img; };
+inline ExpansionXml expansion_xml(const std::string& text) {
+    return {tag_text(text, "title"), tag_text(text, "manufacturer"), tag_text(text, "img")};
+}
+
+enum class Kind : uint8_t { None, Kit, Keygroup };
+// An .xpm's kind from its start: <Program type="Drum"> or "Keygroup" (a clip or plug-in program is neither).
+inline Kind xpm_kind(const std::string& head) {
+    const auto at = head.find("<Program type=\"");
+    if (at == std::string::npos) return Kind::None;
+    const auto value = head.substr(at + 15, 8);
+    return value.rfind("Drum\"", 0) == 0 ? Kind::Kit : value.rfind("Keygroup", 0) == 0 ? Kind::Keygroup : Kind::None;
+}
+// An .xty's kind from the start of its JSON (gunzipped): the "program" object's "type", 0 a drum program, 1 a
+// keygroup. It sits a few hundred bytes in, before the pads, so 16 KB of the file tells.
+inline Kind xty_kind(const std::string& json) {
+    size_t at = 0;
+    while ((at = json.find("\"program\"", at)) != std::string::npos) {
+        size_t c = at + 9;
+        while (c < json.size() && std::isspace(static_cast<unsigned char>(json[c]))) ++c;
+        if (c < json.size() && json[c] == ':') break;
+        at = c;
+    }
+    if (at == std::string::npos) return Kind::None;
+    auto type = json.find("\"type\"", at);
+    if (type == std::string::npos || type - at > 4096) return Kind::None;
+    size_t c = type + 6;
+    while (c < json.size() && (std::isspace(static_cast<unsigned char>(json[c])) || json[c] == ':')) ++c;
+    if (c >= json.size()) return Kind::None;
+    return json[c] == '0' ? Kind::Kit : json[c] == '1' ? Kind::Keygroup : Kind::None;
+}
+// A program's kind by its name alone, where that is enough (an .xtd is an MPC 3 kit); None: read it.
+inline bool program_name(const std::string& name) { return ends_with(name, ".xpm") || ends_with(name, ".xty") || ends_with(name, ".xtd"); }
+
+// The picture among a folder's files (names only): the one Expansion.xml names when it is there, in any case;
+// else in an expansion any picture, a cover, folder or artwork one first; in a plain folder only those. "" none.
+inline std::string pick_picture(std::vector<std::string> names, const std::string& named, bool pack) {
+    std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) { return lowered(a) < lowered(b); });
+    if (!named.empty())
+        for (const auto& n : names)
+            if (lowered(n) == lowered(named) && picture_name(n)) return n;
+    for (const auto& n : names) {
+        const auto s = lowered(stem_of(n));
+        if (picture_name(n) && (s == "cover" || s == "folder" || s == "artwork")) return n;
+    }
+    if (pack)
+        for (const auto& n : names)
+            if (picture_name(n)) return n;
+    return {};
+}
+
+// A DecentSampler preset's background picture: <ui ... bgImage="Images/x.jpg">, relative to the preset.
+inline std::string dspreset_picture(const std::string& text) {
+    const auto ui = text.find("<ui");
+    if (ui == std::string::npos) return {};
+    const auto end = text.find('>', ui);
+    const auto at = text.find("bgImage=\"", ui);
+    if (at == std::string::npos || (end != std::string::npos && at > end)) return {};
+    const auto close = text.find('"', at + 9);
+    return close == std::string::npos ? std::string() : unescaped(text.substr(at + 9, close - at - 9));
+}
+
+// A monogram for what has no picture: the first letters of its first two words ("Test Drums" TD), else its first
+// two letters ("Organs" OR), in capitals.
+inline std::string monogram(const std::string& name) {
+    std::string words[2];
+    unsigned n = 0;
+    bool in = false;
+    for (char c : name) {
+        const bool letter = std::isalnum(static_cast<unsigned char>(c));
+        if (letter && !in && n < 2) words[n++] += c;
+        else if (letter && in && n) words[n - 1] += c;
+        in = letter;
+    }
+    std::string out;
+    if (n >= 2) out = {words[0][0], words[1][0]};
+    else if (n == 1) out = words[0].substr(0, 2);
+    for (auto& c : out) c = char(std::toupper(static_cast<unsigned char>(c)));
+    return out;
+}
+
+// Where a picture is: a file on the card, or `entry` inside the .xpn `file`.
+struct Art {
+    std::string file, entry;
+    bool empty() const { return file.empty(); }
+    std::string key() const { return entry.empty() ? file : file + "#" + entry; }
+};
+
+// What an expansion (a folder with an Expansion.xml, or an .xpn) says and holds; for a plain folder only its art.
+struct Pack {
+    bool pack = false;                // an Expansion.xml was found
+    std::string title, maker;         // its <title> and <manufacturer>
+    unsigned kits = 0, keygroups = 0; // its programs, at its top and a folder down, by their own type
+    Art art;                          // its own picture, or the folder above's
+};
+
+// Service thread and ui/covers.cpp's thread (they read the card).
+void set_card(const std::string& card_top, const std::string& samples_root); // where looking up stops
+Pack folder(const std::string& path);    // a folder: read once, again when it changes
+Pack xpn(const std::string& path);       // an .xpn's zip
+Art art_for(const std::string& path);    // any file or folder (an instrument's "file#pad" too)
+Kind program_kind(const std::string& path);
+// Screen thread: what was read, without reading.
+std::optional<Pack> known(const std::string& path);   // a folder's or an .xpn's
+std::optional<Art> known_art(const std::string& path); // art_for's answer once asked (empty: none)
+// The preview tool: a made-up folder, .xpn or file and what it would read as.
+void put(const std::string& path, const Pack& pack);
+// The browser on a KEYGROUP track lists keygroups first, on any other kits first (the library's sort reads it).
+void prefer_keygroups(bool keygroups);
+bool keygroups_first();
+
+} // namespace melodee::packs

@@ -9,6 +9,7 @@
 #include "melodee/shell/sample_decode.h"
 #include "melodee/shell/sample_memory.h"
 #include "melodee/shell/sample_lists.h"
+#include "melodee/shell/packs.h"
 #include "drivers/mixer.h"
 #include "drivers/platform.h"
 #include "runtime/app.h"
@@ -22,6 +23,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <iterator>
+#include <map>
 #include <fstream>
 
 namespace melodee {
@@ -617,14 +619,35 @@ void SampleLibrary::scan() {
     else if (drive == Drive::Internal && folder.empty()) for (const auto& t : tops) list_into(t, files);
     else if (is_sf2(folder)) list_presets(folder, files); // inside an .sf2: its presets
     else list_into(folder, files, drive == Drive::Card && folder == card_top);
+    // Covers and packs (shell/packs.h), read here so the screen finds them without reading the card: the folder's own
+    // (its cover band), each .xpn's, the Expansions folder's packs (what each holds, by kind), STARRED's and RECENT's
+    // files' covers.
+    packs::set_card(card_top, root_seen);
+    const bool shelf = !in_list && packs::expansions_folder(folder);
+    const bool keygroups = packs::keygroups_first();
+    std::map<std::string, int> rank; // the Expansions folder: packs with the track's kind first, then the others
+    if (!in_list && !folder.empty() && !is_sf2(folder)) packs::folder(folder);
+    for (const auto& f : files) {
+        if (in_list) { packs::art_for(f.path); continue; }
+        packs::Pack pack;
+        if (f.expansion) pack = packs::xpn(f.path);
+        else if (shelf && f.folder && !f.presets) pack = packs::folder(f.path);
+        else continue;
+        if (shelf) rank[f.path] = !pack.pack ? 2 : (keygroups ? pack.keygroups : pack.kits) ? 0 : 1;
+    }
+    auto rank_of = [&](const SampleFile& f) { auto it = rank.find(f.path); return it == rank.end() ? 2 : it->second; };
     // MPC drum programs (kits) first, then instruments (keygroup programs, SFZ), as an expansion's folder holds
-    // them among its samples; then folders, then files. STARRED by name; RECENT newest first, as kept.
+    // them among its samples (on a KEYGROUP track instruments first, then kits); then folders, then files. STARRED by
+    // name; RECENT newest first, as kept.
     if (folder == starred_list)
         std::sort(files.begin(), files.end(), [](const SampleFile& a, const SampleFile& b) { return a.name != b.name ? a.name < b.name : a.path < b.path; });
     else if (!in_list)
-        std::sort(files.begin(), files.end(), [](const SampleFile& a, const SampleFile& b) {
-            if (a.kit != b.kit) return a.kit;
-            if (a.instrument != b.instrument) return a.instrument;
+        std::sort(files.begin(), files.end(), [&](const SampleFile& a, const SampleFile& b) {
+            const bool a_first = keygroups ? a.instrument : a.kit, b_first = keygroups ? b.instrument : b.kit;
+            const bool a_next = keygroups ? a.kit : a.instrument, b_next = keygroups ? b.kit : b.instrument;
+            if (a_first != b_first) return a_first;
+            if (a_next != b_next) return a_next;
+            if (shelf && rank_of(a) != rank_of(b)) return rank_of(a) < rank_of(b);
             return a.folder != b.folder ? a.folder : a.name != b.name ? a.name < b.name : a.path < b.path;
         });
     for (auto& f : files) f.starred = !f.folder && std::find(starred_paths.begin(), starred_paths.end(), f.path) != starred_paths.end();

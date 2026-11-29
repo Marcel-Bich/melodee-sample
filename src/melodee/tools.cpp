@@ -27,6 +27,8 @@
 #include "melodee/model/project_file.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/packs.h"
+#include "melodee/ui/covers.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/engine/auto_probe.h"
@@ -949,6 +951,70 @@ void on_stage(Snapshot& s, unsigned track, StageKind kind) {
 }
 // Track 4 as a KEYGROUP track on Stage's `kind`: the .exs choir (or the break as one WAV across the keys) on its one
 // sound, pad 1.
+// Covers for the previews (ui/covers.h): made-up packs on a made-up card, each cover drawn here (rings and a word),
+// so no real expansion's art is in the guide's pictures.
+constexpr const char* demo_expansions = "/media/card/Samples/Expansions";
+juce::Image made_cover(uint32_t ground, uint32_t ink, const char* word) {
+    juce::Image image(juce::Image::ARGB, 512, 512, true);
+    juce::Graphics g(image);
+    g.fillAll(juce::Colour(ground));
+    g.setColour(juce::Colour(ink));
+    for (int r = 0; r < 7; ++r) {
+        const float radius = 40.0f + float(r) * 30.0f;
+        g.drawEllipse(330 - radius, 200 - radius, 2 * radius, 2 * radius, 9);
+    }
+    g.setColour(juce::Colour(0xfff6f2ea));
+    g.setFont(juce::FontOptions(88.0f, juce::Font::bold));
+    g.drawText(word, 36, 330, 450, 150, juce::Justification::bottomLeft);
+    return image;
+}
+std::string demo_pack(const char* name) { return std::string(demo_expansions) + "/" + name; }
+void demo_covers() {
+    using packs::Pack;
+    auto pack = [](const char* name, const char* maker, unsigned kits, unsigned keygroups, bool art) {
+        Pack p;
+        p.pack = true; p.title = name; p.maker = maker; p.kits = kits; p.keygroups = keygroups;
+        if (art) p.art = {demo_pack(name) + "/cover.jpg", {}};
+        packs::put(demo_pack(name), p);
+        return p;
+    };
+    pack("Dust Kits", "Demo Sounds", 3, 0, true);
+    pack("Field Drums", "", 2, 0, false);
+    const Pack organs = pack("Velvet Organs Vol. 2", "Demo Sounds", 0, 6, true);
+    pack("Tape Keys", "Demo Sounds", 1, 4, true);
+    ui::put_cover(demo_pack("Dust Kits"), made_cover(0xff2b2420, 0xffe0703c, "DUST"));
+    ui::put_cover(demo_pack("Velvet Organs Vol. 2"), made_cover(0xff1f2a3a, 0xff6fb3c9, "VELVET"));
+    ui::put_cover(demo_pack("Tape Keys"), made_cover(0xff332a3d, 0xffd9b24a, "TAPE"));
+    // An .xpn not installed yet, on the card's Samples folder.
+    Pack zip = organs;
+    zip.art = {"/media/card/Samples/Velvet Organs Vol 2.xpn", "cover.jpg"};
+    packs::put("/media/card/Samples/Velvet Organs Vol 2.xpn", zip);
+    ui::put_cover("/media/card/Samples/Velvet Organs Vol 2.xpn", made_cover(0xff1f2a3a, 0xff6fb3c9, "VELVET"));
+    // Files from them (RECENT, LOAD KIT, ZONES): each takes its pack's cover.
+    auto file = [](const std::string& path, const char* pack_name, uint32_t ground, uint32_t ink, const char* word) {
+        Pack p;
+        p.art = {demo_pack(pack_name) + "/cover.jpg", {}};
+        packs::put(path, p);
+        ui::put_cover(path, made_cover(ground, ink, word));
+    };
+    file(demo_pack("Dust Kits") + "/Kit-Dust Heavy.xpm", "Dust Kits", 0xff2b2420, 0xffe0703c, "DUST");
+    file(demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty", "Velvet Organs Vol. 2", 0xff1f2a3a, 0xff6fb3c9, "VELVET");
+    file(demo_pack("Tape Keys") + "/Keys-Tape Rhodes.xpm", "Tape Keys", 0xff332a3d, 0xffd9b24a, "TAPE");
+}
+// The Samples browser in the Expansions folder (mock 1C): Dust Kits, Field Drums (no art: its monogram), Velvet
+// Organs, Tape Keys; the cursor on `at`.
+void expansions_scene(Snapshot& s, unsigned at) {
+    s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+    s.files_folder = demo_expansions; s.files_top = false;
+    for (auto name : {"Dust Kits", "Field Drums", "Velvet Organs Vol. 2", "Tape Keys"}) {
+        SampleFile f;
+        f.path = demo_pack(name); f.name = juce::String(name).toUpperCase().toStdString(); f.folder = true;
+        s.files.push_back(f);
+    }
+    s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = uint16_t(at);
+    s.ui.turning = 0; s.ui.turned_at = s.now;
+}
+
 void keygroup_scene(Snapshot& s, StageKind kind, bool wav = false) {
     auto& t = s.project.tracks[3];
     t.engine = EngineKind::Keygroup;
@@ -1926,6 +1992,57 @@ const Preview previews[] {
          }
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
+    {"samplesexpansions", [](Shell&, Snapshot& s) { expansions_scene(s, 2); }}, // 1C: a cover at a time
+    {"samplesexpansionsnoart", [](Shell&, Snapshot& s) { expansions_scene(s, 1); }}, // 6A: no picture, its monogram
+    {"samplesexpansion", [](Shell&, Snapshot& s) { // 2B: inside an expansion, its cover's band over the list
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = demo_pack("Velvet Organs Vol. 2"); s.files_top = false;
+         for (auto name : {"Organ-Velvet Combo", "Organ-Velvet Drawbar", "Organ-Velvet Gospel", "Organ-Velvet Jazz", "Organ-Velvet Percussive", "Organ-Velvet Tonewheel"}) {
+             SampleFile f;
+             f.path = s.files_folder + "/" + name + ".xty"; f.name = juce::String(name).toUpperCase().toStdString(); f.instrument = true;
+             s.files.push_back(f);
+         }
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 1;
+     }},
+    {"samplesxpn", [](Shell&, Snapshot& s) { // 3A: an .xpn under the cursor, what Push installs on a sheet under its row
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = s.sample_root; s.files_top = false;
+         for (auto name : {"EXPANSIONS", "LOOPS"}) s.files.push_back({s.sample_root + "/" + juce::String(name).toLowerCase().toStdString(), name, 0, true});
+         SampleFile f;
+         f.path = "/media/card/Samples/Velvet Organs Vol 2.xpn"; f.name = "VELVET ORGANS VOL 2"; f.expansion = true; f.bytes = 23434459;
+         s.files.push_back(f);
+         s.files.push_back({s.sample_root + "/Break.wav", "BREAK", 0, false});
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 2;
+     }},
+    {"samplesrecentcovers", [](Shell&, Snapshot& s) { // 5C: RECENT, each file from an expansion with its cover
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = recent_list; s.files_top = false;
+         struct Row { std::string path; const char* name; const char* where; bool kit, instrument; };
+         const Row rows[] {{demo_pack("Dust Kits") + "/Kit-Dust Heavy.xpm", "KIT-DUST HEAVY", "Dust Kits", true, false},
+                           {demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty", "ORGAN-VELVET COMBO", "Velvet Organs Vol. 2", false, true},
+                           {"/media/card/Samples/Loops/Bass Loop.wav", "BASS LOOP", "Loops", false, false},
+                           {demo_pack("Tape Keys") + "/Keys-Tape Rhodes.xpm", "KEYS-TAPE RHODES", "Tape Keys", false, true},
+                           {"/media/card/Samples/Break.wav", "BREAK", "Samples", false, false}};
+         for (const auto& r : rows) {
+             SampleFile f;
+             f.path = r.path; f.name = r.name; f.where = r.where; f.kit = r.kit; f.instrument = r.instrument;
+             s.files.push_back(f);
+         }
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 0;
+     }},
+    {"samplesloadkitcover", [](Shell&, Snapshot& s) { // 5A: LOAD KIT on an expansion's kit, its cover by its name
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = demo_pack("Dust Kits"); s.files_top = false;
+         SampleFile f;
+         f.path = s.files_folder + "/Kit-Dust Heavy.xpm"; f.name = "KIT-DUST HEAVY"; f.kit = true;
+         s.files.push_back(f);
+         s.ui.files_count = 1; s.ui.files_cursor = 0;
+         s.ui.sheet_open = true; s.ui.sheet_row = 4; // BANK C
+         auto& k = s.ui.kit_sheet;
+         std::snprintf(k.name, sizeof(k.name), "Kit-Dust Heavy");
+         k.pads[0] = 16; k.pads[1] = 1;
+         k.into[2] = 0;
+     }},
     {"samplesloadkit", [](Shell&, Snapshot& s) { // Push on an MPC kit: LOAD KIT, its bank A (16 pads) into bank C, B (1 pad) left out
          s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples";
          s.files_folder = s.sample_root + "/Drums"; s.files_top = false;
@@ -2015,6 +2132,15 @@ const Preview previews[] {
     // Keygroup tracks: Stage on the one sound, B1 ZONES (or TRIM on a WAV), TUNE, AMP ENV, FILTER, FILT ENV; B2 PLAY,
     // ARP, CHORD; B3 the track's MIX, SENDS, FX.
     {"kgzones", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim); }},
+    {"kgzonescover", [](Shell&, Snapshot& s) { // 5B: a keygroup from an expansion, its cover before the facts
+         keygroup_scene(s, StageKind::Trim);
+         const std::string path = demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty";
+         auto& ref = s.project.samples.edit(s.project.tracks[3].pads[0].sample % sample_slots);
+         std::snprintf(ref.path, sizeof(ref.path), "%s", path.c_str());
+         std::snprintf(ref.name, sizeof(ref.name), "ORGAN-VELVET COMBO");
+         s.project.tracks[3].set_name("ORGAN-VELVET COMBO");
+         s.sample.path = path; s.sample.name = ref.name;
+     }},
     {"kgtrim", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim, true); }},
     {"kgtune", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune); }},
     {"kgampenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::AmpEnv); }},
@@ -3139,6 +3265,8 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
     EngineHost host;
     Shell shell(host);
     board_project(shell);
+    ui::covers_at_once(true); // each frame drawn once: its covers decoded as it asks
+    demo_covers();
     unsigned written = 0, text_issues = 0, control_breaks = 0;
     // The controls audit (shell/controls_rules.h): every preview's B1-B3 and K1-K3, as a table beside the PNGs.
     std::string table = "preview\tpage\tover\tB1\tB2\tB3\tK1\tK2\tK3\tbreaks\n";

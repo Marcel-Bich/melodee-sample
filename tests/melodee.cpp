@@ -31,6 +31,7 @@
 #include "melodee/engine/sf2.h"
 #include "melodee/engine/dspreset.h"
 #include "melodee/shell/expansion_install.h"
+#include "melodee/shell/packs.h"
 #include "melodee/engine/stream_pager.h"
 #include "melodee/shell/sample_cache.h"
 #include "melodee/engine/take_recorder.h"
@@ -13790,7 +13791,44 @@ void step_sound_cards() {
     std::puts("step sound cards ok");
 }
 
+// Covers and what an expansion holds (shell/packs.h): the real demo packs' Expansion.xml, an .xty's JSON start, the
+// picture picked, a DecentSampler preset's background, monograms.
+void expansion_covers() {
+    using namespace melodee::packs;
+    // Vintage Organs' MPC2 demo: <type>drum</type> on a keygroup pack, an <img> it does not ship.
+    const auto xml = expansion_xml("<?xml version=\"1.0\"?>\n<expansion version=\"2.0.0.0\">\n  <local/>\n  <title>Vintage Organs Demo - MPC2 Edition</title>\n"
+                                   "  <manufacturer>Pad Pimps</manufacturer>\n  <type>drum</type>\n  <img>Vintage-Organs-Demo-mpc2.jpg</img>\n"
+                                   "  <description>Tone wheel &amp; combo organs.</description>\n</expansion>");
+    CHECK(xml.title == "Vintage Organs Demo - MPC2 Edition" && xml.maker == "Pad Pimps" && xml.img == "Vintage-Organs-Demo-mpc2.jpg");
+    CHECK(tag_text("<d> A &amp; B </d>", "d") == "A & B");
+    CHECK(expansion_xml("<expansion><title>Test Drums</title></expansion>").maker.empty());
+    // The named picture is missing: any picture at the pack's top; a plain folder takes only cover, folder or artwork.
+    const std::vector<std::string> names {"Expansion.xml", "Organ-Combo F-VO Banded.xpm", "Organs-Demo-mpc2.jpg"};
+    CHECK(pick_picture(names, "Vintage-Organs-Demo-mpc2.jpg", true) == "Organs-Demo-mpc2.jpg");
+    CHECK(pick_picture(names, "", false).empty());
+    CHECK(pick_picture({"a.png", "COVER.JPG", "b.wav"}, "", false) == "COVER.JPG");
+    CHECK(pick_picture({"z.jpg", "art.PNG"}, "ART.png", true) == "art.PNG"); // named, in any case
+    CHECK(pick_picture({"z.jpg", "Folder.gif"}, "", true) == "Folder.gif"); // a cover name before any other picture
+    CHECK(pick_picture({"x.webp", "y.bmp"}, "", true).empty());              // pictures JUCE cannot read
+    // Kinds: an .xpm's Program type; an .xty's "program" "type" (not "programPads", not an earlier "type").
+    CHECK(xpm_kind("<?xml?><MPCVObject><Program type=\"Drum\"><Name>Kit</Name>") == Kind::Kit);
+    CHECK(xpm_kind("<MPCVObject><Program type=\"Keygroup\">") == Kind::Keygroup);
+    CHECK(xpm_kind("<MPCVObject><Program type=\"Clip\">") == Kind::None);
+    CHECK(xty_kind("{\"data\": {\"type\": 7, \"programPads\": [], \"program\": {\n \"version\": 6,\n \"name\": \"Organ\",\n \"type\": 1,") == Kind::Keygroup);
+    CHECK(xty_kind("{\"program\" : {\"name\": \"Kit\", \"type\":0}") == Kind::Kit);
+    CHECK(xty_kind("{\"name\": \"x\"}") == Kind::None);
+    CHECK(program_name("Kit.XTD") && program_name("a.xpm") && !program_name("a.xpj"));
+    // DecentSampler: <ui bgImage> only, relative to the preset.
+    CHECK(dspreset_picture("<DecentSampler><ui width=\"812\" bgImage=\"UI/HP-UI_L.jpg\" bgColor=\"FF202020\"><tab/></ui>") == "UI/HP-UI_L.jpg");
+    CHECK(dspreset_picture("<DecentSampler><groups bgImage=\"x.jpg\"/></DecentSampler>").empty());
+    CHECK(monogram("Test Drums") == "TD" && monogram("HomePercussions") == "HO" && monogram("dirty drummer demo kit") == "DD" && monogram("").empty());
+    CHECK(expansions_folder("/media/card/Samples/Expansions") && expansions_folder("/media/card/MPC-Sample/expansions/") && !expansions_folder("/media/card/Samples/Expansions/Organs"));
+    CHECK(picture_name("a.JPEG") && !picture_name("a.jpg.wav"));
+    CHECK((Art {"/a/b.xpn", "c.jpg"}).key() == "/a/b.xpn#c.jpg");
+}
+
 int main() {
+    expansion_covers();
     step_sound_cards();
     browse_trim_sheet();
     audio_monitor_choice();

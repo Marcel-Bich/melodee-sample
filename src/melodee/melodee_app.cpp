@@ -484,7 +484,17 @@ void MelodeeApp::draw(juce::Graphics& g) {
         saver_shows.store(shows, std::memory_order_relaxed); // the service thread dims the backlight
         if (shows) {
             ui::use_palette(frame->ui.settings.palette);
-            saver.draw(g, now);
+            // Screensaver art on Cover: the selected track's cover, found from its first sample or instrument.
+            std::string cover;
+            if (frame->ui.settings.saver_cover) {
+                const auto& track = frame->project.tracks[frame->ui.track % track_count];
+                for (unsigned k = 0; k < sampler_pads && cover.empty() && (track.engine == EngineKind::Sampler || track.engine == EngineKind::Keygroup); ++k)
+                    for (unsigned l = 0; l < pad_layers && cover.empty(); ++l) {
+                        const PadLayer layer = track.pads[k].layer(l);
+                        if (layer.used() && layer.sample < frame->project.samples.size()) cover = frame->project.samples[layer.sample].path;
+                    }
+            }
+            saver.draw(g, now, cover);
             return;
         }
     }

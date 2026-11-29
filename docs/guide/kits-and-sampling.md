@@ -289,6 +289,49 @@ A project saved before keygroup tracks opens each kit's instrument pad as a
 keygroup track of its own, with its notes. A pad of an MPC drum program stays
 on its kit.
 
+## Expansions and covers
+
+The browser shows the cover art of MPC expansions, and of other sound
+libraries that have a picture.
+
+In `Melodee/Samples/Expansions` it shows one expansion at a time: its cover,
+its name, its maker, and how many kits (pads icon) and keygroups (keyboard
+icon) it holds. The dots show where you are in the folder. Turn the **Data**
+wheel to go through them, and press **Push** to open one. An expansion
+without a picture shows its initials. An `.xpn` that is not installed yet
+shows its cover with a down arrow: **Push** installs it.
+
+![The Expansions folder](../images/screens/samplesexpansions.png)
+
+On a keygroup track, expansions with keygroups come first, and in a folder
+keygroup programs come before kits. On any other track, kits come first.
+Melodee reads each program to tell a kit from a keygroup, so it does not
+matter what the expansion calls itself.
+
+Inside an expansion, a band of its cover runs over the list. Folders inside
+it show the same band.
+
+![Inside an expansion](../images/screens/samplesexpansion.png)
+
+With the cursor on an `.xpn` in any other folder, a sheet under its row shows
+its cover, name, maker, programs and size before you install it.
+
+![An expansion before it is installed](../images/screens/samplesxpn.png)
+
+The cover also shows on **LOAD KIT**, beside a keygroup's facts on
+**ZONES**, and on the rows of **STARRED** and **RECENT**, where it takes the
+place of the folder's name. Settings' **Screensaver art** can bounce it
+around the screen (see [Settings](settings.md#screensaver)).
+
+Where a cover comes from:
+
+| What | Its cover |
+| --- | --- |
+| An expansion | The picture its `Expansion.xml` names, else any JPEG, PNG or GIF in its top folder |
+| Any other folder | A picture named `cover`, `folder` or `artwork` (`.jpg`, `.png` or `.gif`) |
+| A DecentSampler preset | Its background picture; a folder of presets takes the first one's |
+| A file | Its folder's cover, or that of a folder above it inside `Melodee/Samples` |
+
 ## Banks
 
 A bank file saves banks of your kit, with their pads' settings and effects:

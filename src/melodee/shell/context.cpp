@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/note_jobs.h"
+#include "melodee/shell/packs.h"
 #include "melodee/shell/motion_points.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/mod_jobs.h"
@@ -315,6 +316,8 @@ unsigned Context::browse_kind() const {
 void Context::browse_for_track() {
     if (!library) return;
     const unsigned kind = browse_kind();
+    // A KEYGROUP track's browser lists keygroups first, and the expansions holding them (shell/packs.h).
+    if (packs::keygroups_first() != (kind == 1)) { packs::prefer_keygroups(kind == 1); library->rescan(); }
     if (files_kind == int(kind)) return;
     if (files_kind >= 0) {
         files_places[unsigned(files_kind)][ui.files_drive % 2] = {library->folder(), ui.files_cursor, true};
