@@ -38,6 +38,11 @@ round every track's clip plays its pattern from where the song is, so a
 loop inside a longer clip stays in time. A clip you change while it plays
 is heard from the next bar.
 
+A clip that ends part way through its pattern stops its sounds at its end:
+one-shot samples and held notes do not play on into the next bar. A clip
+that ends at the end of its pattern lets them ring out. A muted clip after
+it stops them.
+
 **Tempo lane**: **SHIFT** + **K1** (**BAR TEMPO**) sets the tempo from the
 cursor's bar. Turn it below 30 (**Off**) to remove that point. **SHIFT** +
 **K2** (**SHAPE**) makes the change a **Step** at its bar or a **Ramp**
