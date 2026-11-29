@@ -2200,8 +2200,13 @@ page still take it while pinned. The **Fader page** (Shift + Pad 9) shows what i
 follows: that pot's knob in its shade, its name and value, a dashed arrow
 to the fader (the pin on it while PIN holds), and while the fader waits to
 pick a value up, where the hand has it and the way to move. K1–K3 there are
-the track's favourites, the one it follows ringed; B1 back, B2 PIN, B3 off /
-on with its LED. The wheel or −/+ walks the stock targets instead (a dot
+the track's favourites, the one it follows ringed; B1 LOCK, B2 PIN, B3 off /
+on with its LED. **LOCK** (`Settings::fader_lock`, also Settings' KNOBS row
+Fader lock, Off by default) puts the fader on the last pad hit's volume on
+every page but the mixer, which keeps the level of the channel in hand; a
+track with no pads gets its Track Level. Pots turned, the wheel and the
+track's target and B3 do not change it; PIN and FADER are not shown while
+it holds, and the lock sits on the arrow in place of the pin. The wheel or −/+ walks the stock targets instead (a dot
 each): the MPC's Pad Volume, Pad Pan, Pad Tune, Pad Attack, Pad Decay /
 Release, Pad Cutoff (the last pad's) and Kit Volume on a kit, then on every
 track Mod Wheel, then Pitch Bend on a plug-in or MIDI track (a MIDI track's
@@ -2371,7 +2376,7 @@ while following.
   pad's flare fades after its sound stops or it is let go), Tap Tempo light
   (On, Off: its flash on the beat while playing).
   **KNOBS**: Knob / Knob FX / Fader takeover (Pickup, Scaled, Instant;
-  Scaled, Scaled, Pickup by default). **SCREEN**: palette, brightness,
+  Scaled, Scaled, Pickup by default), Fader lock (Off, On; the Fader page's B1). **SCREEN**: palette, brightness,
   Screensaver (Off, 1, 2, 5, 10, 30 min; Off by default: the boot logo at two
   thirds, bouncing off the edges in a new track colour each time, once the
   controls and MIDI notes have rested that long while nothing plays, records

@@ -4336,6 +4336,33 @@ void fader_and_takeover() {
     CHECK(fader_job(*project, ui).source == FaderJob::Source::None && fader_light_level(fader_job(*project, ui)) == 0);
     ui.page = PageId::Mixer; CHECK(fader_job(*project, ui).source == FaderJob::Source::Page);
     kit.fader_on = true; ui.page = PageId::Stage;
+    { // Fader lock: the last pad's volume on every page but the mixer, over the learned pot, the target and B3 off.
+        UiState at = ui; at.settings.fader_lock = true;
+        kit.fader_target = uint8_t(FaderTarget::PadCutoff); kit.fader_on = false;
+        kit.fader_learned = fader_learnable(kit, 3, Binding {Kind::PadPan, 0, -50, 50, 0});
+        CHECK(kit.fader_learned.learned());
+        for (auto page : {PageId::Stage, PageId::Compressor, PageId::FlexBeat, PageId::Samples, PageId::KnobFx, PageId::FaderPage}) {
+            at.page = page;
+            auto j = fader_job(*project, at);
+            CHECK(j.source == FaderJob::Source::Target && j.locked && j.pad && !j.learned && j.binding.kind == Kind::PadLevel && j.binding.value == 90);
+        }
+        at.page = PageId::Mixer; // the mixer keeps the level of the channel in hand
+        CHECK(fader_job(*project, at).source == FaderJob::Source::Page && !fader_job(*project, at).locked
+              && fader_job(*project, at).binding.kind == Kind::Level);
+        at.page = PageId::Stage; at.track = 2; // a track with no pads: its level
+        auto j = fader_job(*project, at);
+        CHECK(j.locked && !j.pad && j.binding.kind == Kind::Level);
+        at.track = 5; CHECK(fader_job(*project, at).source == FaderJob::Source::None); // an empty track
+        at.track = 3; kit.last_pad = 9; // an empty last pad: nothing to drive
+        CHECK(fader_job(*project, at).locked && !fader_job(*project, at).binding.bound());
+        kit.last_pad = 8; kit.fader_target = fader_by_engine; kit.fader_on = true; kit.fader_learned = {};
+        at.settings.fader_lock = false; // off: the track's target again
+        CHECK(!fader_job(*project, at).locked && fader_job(*project, at).binding.kind == Kind::PadLevel);
+        Settings saved; saved.step(Settings::FaderLock, 1); // kept with the settings, Off by default
+        Settings back; back.read(saved.text());
+        CHECK(back.fader_lock && !Settings {}.fader_lock && back.value_text(Settings::FaderLock) == "On"
+              && std::string(Settings::row_name(Settings::FaderLock)) == "Fader lock");
+    }
     // Decay / Release swaps with the pad's play mode; an empty last pad has nothing to drive.
     kit.fader_target = uint8_t(FaderTarget::PadDecay); kit.pads[8].play = PadPlay::OneShot;
     CHECK(fader_job(*project, ui).binding.kind == Kind::PadDecay);

@@ -123,7 +123,7 @@ void set_fader_target(Context& c, unsigned target) {
 
 void learn_fader(Context& c, const Binding& b, unsigned pot) {
     auto& t = c.track();
-    if (!t.used()) return;
+    if (!t.used() || c.ui.settings.fader_lock) return; // Fader lock: a pot turned leaves the fader where it is
     auto learned = fader_follow(t, c.ui.track, b, c.ui.page == PageId::FaderPage);
     if (!learned.learned()) return; // not one of the track's values (a tempo, a pattern's length, a bus's effect): it keeps what it has
     learned.pot = uint8_t(pot % 3);
@@ -133,11 +133,17 @@ void learn_fader(Context& c, const Binding& b, unsigned pot) {
 void step_fader_target(Context& c, int delta) { // over the targets the track can take, in fader_order, from the one it has
     auto& t = c.track();
     if (!t.used() || delta == 0) return;
+    if (c.ui.settings.fader_lock) { c.notice("Fader lock on"); return; }
     int at = int(fader_place(fader_target(t))), step = delta > 0 ? 1 : -1;
     for (int left = std::abs(delta); left > 0; --left)
         for (int n = at + step; n >= 0 && n < int(fader_targets); n += step)
             if (fader_takes(t.engine, fader_order[n])) { at = n; break; }
     set_fader_target(c, unsigned(fader_order[at]));
+}
+
+void toggle_fader_lock(Context& c) {
+    c.change_setting(Settings::FaderLock, 1); // kept on the card with Melodee's settings
+    c.notice(c.ui.settings.fader_lock ? "Fader lock on" : "Fader lock off");
 }
 
 void toggle_fader_pin(Context& c) {

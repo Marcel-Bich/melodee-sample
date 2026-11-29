@@ -429,6 +429,11 @@ to close it.
 - **K1**–**K3** are the track's favourite values. Turn one and the fader
   takes it. Any knob on any page does the same while the fader is not
   pinned.
+- **B1** (**LOCK**) locks the fader to the volume of the last pad you
+  played, on every page except the mixer, where it still controls the
+  selected channel's level. Knobs and fader targets do not change it. On a
+  track without pads it controls the track level. The lock applies to all
+  tracks and is also in Settings, **KNOBS**, Fader lock.
 - **B2** (**PIN**) keeps the fader on its current target.
 - **B3** (**FADER**) turns the fader on or off.
 - Turn the encoder to choose a fader target. The target you choose is
