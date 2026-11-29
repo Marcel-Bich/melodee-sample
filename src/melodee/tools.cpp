@@ -487,7 +487,7 @@ void roll_bass(Shell& shell, Snapshot& s, unsigned step, uint8_t key) {
 }
 
 // Motion on the kit: pad A09's level and tune recorded over pattern 1, and
-// A01's level (not shown: A09 is the last pad hit).
+// A01's level (listed first: every pad's lanes show, pad by pad).
 void pad_motion_kit(Shell& shell, Snapshot& s) {
     s.ui.page = PageId::Motion; s.ui.track = 3; s.playing = true; s.position = 9 * sixteenth_ticks; s.ui.recording = true;
     auto& t = s.project.tracks[3];
@@ -2925,9 +2925,16 @@ const Preview previews[] {
          pad_motion_kit(shell, s);
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"eraselane", [](Shell& shell, Snapshot& s) { // Erase + K1 on Motion: the pad lane goes once B3 says so
+    {"eraselane", [](Shell& shell, Snapshot& s) { // Erase + fader on its lane asks first (Motion's Erase + K clears at once)
          pad_motion_kit(shell, s);
          s.ui.ask = UiState::Ask::EraseLane; s.ui.ask_target = motion_lane(motion_pad_param(PadParam::Level), 8);
+     }},
+    {"motionerase", [](Shell& shell, Snapshot& s) { // Erase held on Motion while playing: A01 LEVEL's points go as the playhead passes
+         pad_motion_kit(shell, s);
+         s.ui.erase = true; s.ui.erase_used = true; s.ui.motion_erase_from = int32_t(4 * sixteenth_ticks);
+     }},
+    {"motionempty", [](Shell&, Snapshot& s) { // Motion on a pattern with none: "No motion", no cards
+         s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 9;
      }},
     // Roll R1 (shell/roll.h): track 1's pattern rewritten, so last of all.
     {"roll", [](Shell& shell, Snapshot& s) { // the chord at 2.2.3, C4 in focus, K2 turning

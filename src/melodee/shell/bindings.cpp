@@ -190,9 +190,30 @@ MotionParam motion_param(const Track& track, int lane, const Project* project) {
     return {&pi, s.params[q]};
 }
 
+namespace {
+// A lane whose parameter is gone (an effect slot emptied, an engine changed, a kit's lane on a track that is no kit):
+// named by its place, so its points can still be found on Motion and erased.
+std::string orphan_name(int lane) {
+    const unsigned p = lane_param(lane);
+    auto n = [](unsigned v) { return std::to_string(v + 1); };
+    if (p == motion_cc) return "CC " + std::to_string(lane_pad(lane));
+    if (p == motion_bend) return "PITCH BEND";
+    if (p == motion_pad_mute || pad_param_of(p) >= 0) {
+        char label[4];
+        pad_label(lane_pad(lane), label);
+        return std::string(label) + " " + (p == motion_pad_mute ? "MUTE" : pad_infos[pad_param_of(p)].label);
+    }
+    if (p < motion_fx_base) return "PARAM " + n(p);
+    if (p < motion_pad_base) return "FX " + n((p - motion_fx_base) / effect_params) + " PARAM " + n((p - motion_fx_base) % effect_params);
+    if (p >= motion_master_fx_base && p < motion_return_base)
+        return "MASTER FX " + n((p - motion_master_fx_base) / effect_params) + " PARAM " + n((p - motion_master_fx_base) % effect_params);
+    return "LANE " + n(p);
+}
+} // namespace
+
 std::string lane_name(const Track& track, int lane, const Project* project) {
     auto m = motion_param(track, lane, project);
-    if (!m.info) return "lane";
+    if (!m.info) return orphan_name(lane);
     if (is_master_lane(lane_param(lane)) && lane_param(lane) < motion_return_base) return std::string("MASTER ") + m.info->label; // roadmap P4
     if (lane_param(lane) == motion_cc) return "CC " + std::to_string(lane_pad(lane)); // issue 66
     if (!is_pad_lane(lane_param(lane))) return m.info->label;
@@ -201,7 +222,7 @@ std::string lane_name(const Track& track, int lane, const Project* project) {
     return std::string(label) + " " + m.info->label;
 }
 
-Binding lane_binding(const Track& track, unsigned t, int lane, const Project* project) {
+Binding lane_binding(const Track& track, unsigned t, int lane, const Project* project, bool any_pad) {
     int param = int(lane_param(lane));
     if (unsigned(param) == motion_wheel) return {Kind::ModWheel, 0, 0, 127, track.wheel};
     if (unsigned(param) == motion_bend) return track.engine == EngineKind::Plugin || track.sampled() ? Binding {Kind::PitchBend, 0, -64, 63, track.bend} : Binding {};
@@ -222,7 +243,7 @@ Binding lane_binding(const Track& track, unsigned t, int lane, const Project* pr
     }
     if (int which = pad_param_of(unsigned(param)); which >= 0) { // the pad's card, as on the sampler pages (they edit the last pad hit)
         auto m = motion_param(track, lane);
-        if (!m.info || lane_pad(lane) != track.last_pad % sampler_pads) return {};
+        if (!m.info || (!any_pad && lane_pad(lane) != track.last_pad % sampler_pads)) return {};
         int id = which >= int(PadParam::CloudPosition) ? cloud_id(PadParam(which)) // a cloud card names its value
                : which >= int(PadParam::SendA) ? which - int(PadParam::SendA) : 0; // a send's its bus
         return {pad_kind(PadParam(which)), id, m.info->min, m.info->max, m.value};
@@ -239,7 +260,7 @@ Binding lane_binding(const Track& track, unsigned t, int lane, const Project* pr
 std::array<Binding, 3> lock_cards(const Project& project, const UiState& ui, const Pattern& pattern, uint32_t tick) {
     unsigned t = ui.track % track_count;
     const auto& track = project.tracks[t];
-    auto lanes = motion_lanes(project, ui, pattern);
+    auto lanes = lock_lanes(project, ui, pattern);
     std::array<Binding, 3> out;
     for (unsigned k = 0; k < 3; ++k) {
         if (lanes[k] < 0) continue;
@@ -397,7 +418,61 @@ std::array<Binding, 3> mixer_cards(const Project& project, const UiState& ui, bo
     }
 }
 
-std::array<int, 3> motion_lanes(const Project& project, const UiState& ui, const Pattern& pattern) {
+namespace {
+// Where a lane sits in Motion's list: the track's own lanes by parameter (a CC lane by its number), then each kit
+// pad's lanes, pad by pad, in model/pad_params.h's order with its mute last.
+uint32_t lane_order(int lane) {
+    const unsigned p = lane_param(lane), pad = lane_pad(lane);
+    return is_pad_lane(p) ? 1u << 20 | pad << 8 | p : p << 8 | pad;
+}
+} // namespace
+
+std::vector<int> motion_lane_list(const Pattern& pattern) {
+    std::vector<int> lanes;
+    for (const auto& m : pattern.motion) {
+        const int lane = motion_lane(m.param, m.pad);
+        if (std::find(lanes.begin(), lanes.end(), lane) == lanes.end()) lanes.push_back(lane);
+    }
+    std::sort(lanes.begin(), lanes.end(), [](int a, int b) { return lane_order(a) < lane_order(b); });
+    return lanes;
+}
+
+unsigned motion_hand_at(const UiState& ui, const std::vector<int>& lanes) {
+    if (lanes.empty()) return 0;
+    if (ui.motion_hand >= 0)
+        if (auto it = std::find(lanes.begin(), lanes.end(), ui.motion_hand); it != lanes.end()) return unsigned(it - lanes.begin());
+    return ui.motion_hand < 0 ? 0 : std::min<unsigned>(ui.motion_hand_at, unsigned(lanes.size()) - 1);
+}
+
+int motion_hand_lane(const UiState& ui, const Pattern& pattern) {
+    auto lanes = motion_lane_list(pattern);
+    return lanes.empty() ? -1 : lanes[motion_hand_at(ui, lanes)];
+}
+
+void motion_take(UiState& ui, const std::vector<int>& lanes, unsigned at) {
+    if (at >= lanes.size()) return;
+    ui.motion_hand = lanes[at];
+    ui.motion_hand_at = uint16_t(at);
+}
+
+std::array<int, 3> motion_lanes(const Project&, const UiState& ui, const Pattern& pattern) {
+    std::array<int, 3> row {-1, -1, -1};
+    auto lanes = motion_lane_list(pattern);
+    if (lanes.empty()) return row;
+    const unsigned first = motion_hand_at(ui, lanes) / 3 * 3;
+    for (unsigned k = 0; k < 3 && first + k < lanes.size(); ++k) row[k] = lanes[first + k];
+    return row;
+}
+
+Binding motion_card(const Track& track, unsigned t, int lane, const Project* project) {
+    Binding own = lane_binding(track, t, lane, project, true);
+    if (own.bound()) return {Kind::MotionLane, lane, own.min, own.max, own.value};
+    auto m = motion_param(track, lane, project);
+    if (m.info && m.info->max > m.info->min) return {Kind::MotionLane, lane, m.info->min, m.info->max, m.value}; // a CC: no card of its own
+    return {Kind::MotionLane, lane, 0, 127, 0}; // its parameter is gone: 0..127, nothing to turn
+}
+
+std::array<int, 3> lock_lanes(const Project& project, const UiState& ui, const Pattern& pattern) {
     const auto& track = project.tracks[ui.track % track_count];
     const auto& info = engine_info(track.engine);
     std::array<int, 3> lanes {-1, -1, -1};
@@ -998,9 +1073,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {param(track, row[0]), param(track, row[1]), param(track, row[2])};
     }
     case PageId::Motion: {
-        auto lanes = motion_lanes(project, ui, pattern);
+        auto lanes = motion_lanes(project, ui, pattern); // the row of three the lane in hand is in
         unsigned t = ui.track % track_count;
-        return {lane_binding(track, t, lanes[0]), lane_binding(track, t, lanes[1]), lane_binding(track, t, lanes[2])};
+        std::array<Binding, 3> out;
+        for (unsigned k = 0; k < 3; ++k)
+            if (lanes[k] >= 0) out[k] = motion_card(track, t, lanes[k], &project);
+        return out;
     }
     case PageId::Patterns: { // the pattern's cards; SEQUENCE: the sequence in hand's tempo and colour; FOLLOW: the pattern's follow action
         if (ui.sheet_open) return {Binding {Kind::VaryAmount, 0, 0, 100, ui.vary_amount}, Binding {}, Binding {}}; // the VARY sheet

@@ -264,6 +264,13 @@ struct UiState {
     uint16_t roll_new = 0;
     // Motion (shell/motion_cursor.h): the point under the encoder's cursor, by its lane (-1 none) and tick.
     int32_t motion_lane = -1, motion_tick = -1;
+    // Motion's lane in hand (shell/bindings.h motion_lane_list()): the lane (-1: the first) and its place in the list
+    // when last taken, which holds the place once that lane is gone.
+    int32_t motion_hand = -1;
+    uint16_t motion_hand_at = 0;
+    // Erase held on Motion while playing (Context::live_motion_erase_press): the tick it went down at, -1 none; the
+    // page draws what went from there to the playhead.
+    int32_t motion_erase_from = -1;
     // Roll's selection (shell/roll.h): Shift + wheel marks notes one by one (roll_marking while Shift is held); let
     // go, the marked notes take the wheel, Shift + wheel, Erase, Mute, Note Repeat and K1-K3; a Shift tap clears
     // them. Each mark is a note's tick, key and pitch on one track's pattern (roll_mark_track, roll_mark_pattern).

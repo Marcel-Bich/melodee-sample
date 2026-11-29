@@ -251,7 +251,7 @@ grammar (`shell/pad_light.h`):
 | Step Edit, STEPS mode | The bar's steps by velocity (accent Full, 90 and up Mid, softer Dim, empty Faint), past the pattern's end Faint while a step there would make it longer (else dark), the playhead white (red while recording); on a kit the last pad's lane |
 | Step Edit, PLAY mode | The step's events by velocity, the chosen one white |
 | Roll | The note in focus white, the cursor's step Full, notes elsewhere Dim, none Faint |
-| Motion on a kit | The last pad Full, pads with recorded motion Mid |
+| Motion on a kit | Pads with recorded motion Full, other pads Dim, the lane in hand's pad white |
 | Chop | The slices, the one in hand Full, flaring as they play; Manual armed: pad 1 flashing red; cutting: the slices so far (the newest Full) and the next slice's pad flashing red, in its bank; + Erase the slices that would go Faint red |
 | Record, Resample | The take's pad red (flashing while it waits), cuts white; Resample's empty pads pulse |
 | Punch | A held punch white as deep as it is pressed, latched Full, waiting blinking; Erase held: the punches the pattern keeps Dim red, the rest dark |
@@ -789,7 +789,8 @@ hold to steer, Shift + Seq to zoom in**.
     them, Time Correct moves them round the lane's own length, and a
     note past the lane's end stays unheard with a feel on too. Files
     keep lanes in LANE. **Held, a step is locked**: while a pad is down
-    the cards are the Motion page's three lanes, each showing its lock on
+    the cards are three lanes (`lock_lanes()`: those holding motion, a kit's
+    the last pad's, then its tune, level and pan or the favourites), each showing its lock on
     that step (else the track's own value), and a turn writes a lock
     there, for as long as the step's longest note on its lane (a step at
     least); a locked step has a square at its top; Erase + that pot takes
@@ -917,17 +918,38 @@ hold to steer, Shift + Seq to zoom in**.
   filter and more are lanes of that pad, and so is its mute, issue 32:
   Seq Record + Mute + pad writes the pad's MUTE lane, 1 or 0 with no glide,
   `motion_pad_mute`; the pattern's start and Stop put the pads' mutes back
-  as set, and in mute mode the pads light the mute heard now; Erase + pot
-  asks, then clears the lane, locks too), all three on one large graph in their knobs' colours,
-  the one in hand heavy, each lock a short raised bar at its value for as
-  long as it holds; the cards are its legend. The wheel walks the points
-  of the lane in hand, a lock's too (shell/motion_cursor.h; the cursor is a
-  lane and a tick, UiState::motion_lane / motion_tick): the one under it is
-  white with a line down the graph, its place (bar.beat.step) and value in
-  the header in place of the point count, LOCK before a lock's. Minus / Plus put the lane on the next
-  knob in hand, its card lit a moment. Erase on its own takes the point out
+  as set, and in mute mode the pads light the mute heard now). Layout B
+  (picked 2026-11-29): every lane holding points is listed, nothing picked
+  for the player (`motion_lane_list()`, shell/bindings.h), in one fixed
+  order: the track's own lanes by parameter (engine, effects, mix, strip,
+  CC, bend, wheel), then the kit pads' lanes pad by pad; a lane whose
+  parameter is gone (an emptied effect slot) is listed by its place,
+  "FX 2 PARAM 1", over 0..127 from its first point. One row a lane: its
+  name on the left, its line across the pattern on the right, each lock a
+  short raised bar at its value for as long as it holds. Seven rows show;
+  more scroll with the lane in hand, "↓ n" under them counting the rest.
+  The header holds the lane count (the point cursor's chip in its place).
+  The lane in hand (UiState::motion_hand, and its place motion_hand_at,
+  which holds once the lane is gone) has the tall row; K1-K3 are its row of
+  three (lanes 1-3, 4-6, ...; `motion_lanes()`), each with a tab in its
+  knob's shade, the rest grey. Their cards are Binding::Kind::MotionLane:
+  the lane's own card under its name (a kit pad's lane of any pad: turned,
+  it selects that pad first); a lane with nothing to turn reads Empty.
+  Minus / Plus step the lane in hand through the list, the next row coming
+  onto K1-K3 past either end; a K turn takes its card's lane; a kit pad hit
+  plays and takes its pad's first lane. The wheel walks the points of the
+  lane in hand, a lock's too (shell/motion_cursor.h; the cursor is a lane
+  and a tick, UiState::motion_lane / motion_tick): the one under it is
+  white with a line down its row, its place (bar.beat.step) and value in
+  the header, LOCK before a lock's. Erase on its own takes the point out
   (one undo, "Erase A05 MUTE point") and the cursor goes on to the next,
-  past the last to the one before. Motion is each pattern's own
+  past the last to the one before. Erase + pot clears that card's lane at
+  once (one undo, no question). Erase held while playing takes the lane in
+  hand's points out as the playhead passes them (Context::live_motion_erase_press,
+  as Erase + pad does notes; one undo when it is let go), the stretch drawn
+  red; an Erase + pot meanwhile puts back what the pass took first. On a
+  kit the pads holding motion are lit Full, the lane in hand's pad white.
+  An empty pattern shows "No motion" and no cards. Motion is each pattern's own
   (up to 8192 points, at tick resolution): it goes with the pattern when it
   is copied, doubled, halved or sped up, and a lock's lane goes back to what
   it holds as recorded (else the track's value) when the lock ends.
@@ -2512,7 +2534,8 @@ while following.
   plug-in's or MIDI track's keys asks, then erases that key's notes. With
   Seq held + pad asks, then clears that pattern; on Step Edit and Roll asks.
   On Tracks + pad asks, then clears that track. + pot sets the initial
-  value (on Motion: asks to clear the lane). + fader asks to clear its lane.
+  value (on Motion: clears the lane at once; held alone while playing, the
+  lane in hand's points go as the playhead passes). + fader asks to clear its lane.
   Tapped on its own (nothing else pressed or turned while it is down) it
   erases the page's selection (shell/erase_copy.h): Roll's note in focus,
   Step Edit's event (STEPS mode: the caret's step; a kit: the lane's

@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/model/pad_params.h"
 #include "melodee/model/pattern.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/ui_state.h"
 #include <algorithm>
 #include <vector>
 
-// The Motion page's point cursor: the encoder walks the points of the lane in hand (the heavy line: the knob turned
-// last, or the one Minus / Plus picked), and Erase on its own takes out the point under it (one undo). The cursor is
-// a lane and a tick (UiState::motion_lane, motion_tick): a lane holds one point a tick (Pattern::write_motion), so the
-// pair names one point, and it names none once that point is gone or another lane is in hand.
+// The Motion page's lane in hand and point cursor. Every lane holding points is listed (motion_lane_list()); one is in
+// hand (UiState::motion_hand): Minus / Plus step it through the list, a K1-K3 turn takes that card's lane, a kit pad
+// hit its pad's first lane. K1-K3 are the row of three it is in. The encoder walks the points of the lane in hand,
+// and Erase on its own takes out the point under it (one undo). The cursor is a lane and a tick
+// (UiState::motion_lane, motion_tick): a lane holds one point a tick (Pattern::write_motion), so the pair names one
+// point, and it names none once that point is gone or another lane is in hand.
 namespace melodee {
 
-constexpr uint32_t motion_turn_ms = 1500; // a knob turned this recently is the lane in hand
+// Which of K1-K3 holds the lane in hand.
+inline unsigned motion_hand_card(const UiState& ui, const Pattern& p) { return motion_hand_at(ui, motion_lane_list(p)) % 3; }
 
-// Which of K1-K3 is the lane in hand.
-inline unsigned motion_hand(const UiState& ui, uint32_t now) {
-    if (ui.turning >= 0 && now - ui.turned_at < motion_turn_ms) return unsigned(ui.turning) % 3;
-    return ui.last_pot >= 0 ? unsigned(ui.last_pot) % 3 : 0;
+// A K1-K3 turn on Motion: that card's lane in hand (none there: as it was).
+inline void motion_knob_take(UiState& ui, const Pattern& p, unsigned knob) {
+    auto lanes = motion_lane_list(p);
+    const unsigned at = motion_hand_at(ui, lanes) / 3 * 3 + knob % 3;
+    if (at < lanes.size()) motion_take(ui, lanes, at);
+}
+
+// A kit pad hit on Motion (pick Q3 a): that pad's first lane in hand, when it has one. False: none.
+inline bool motion_pad_take(UiState& ui, const Pattern& p, unsigned kit) {
+    auto lanes = motion_lane_list(p);
+    for (unsigned n = 0; n < lanes.size(); ++n)
+        if (is_pad_lane(lane_param(lanes[n])) && lane_pad(lanes[n]) == kit) { motion_take(ui, lanes, n); return true; }
+    return false;
 }
 
 // The index in pattern.motion of `lane`'s point at `tick` (a lock or not), -1 none.
@@ -56,8 +69,10 @@ inline int32_t motion_walk(const Pattern& p, int lane, int32_t at, int way) {
 class Context;
 // The encoder on Motion: the cursor `way` points along the lane in hand.
 void motion_point_wheel(Context& c, int way);
-// Minus / Plus on Motion: the lane in hand one knob left or right (a knob with no lane passed over).
+// Minus / Plus on Motion: the lane in hand one up or down the list (K1-K3 move on by a row past either end).
 void motion_lane_nudge(Context& c, int way);
+// A pad on Motion: it plays, and on a kit its first lane comes into hand.
+void motion_pad(Context& c, unsigned pad, uint8_t velocity, bool down);
 // Erase on its own on Motion: the point under the cursor out (one undo), the cursor on to the next.
 bool motion_point_erase(Context& c);
 

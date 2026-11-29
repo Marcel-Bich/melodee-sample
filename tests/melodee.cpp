@@ -2228,8 +2228,8 @@ void parity_1c() {
     CHECK(kit.pad_muted(100) && !kit.pad_muted(3) && kit.any_pad_muted() && pad_soloed(kit, 3) && !pad_soloed(kit, 100));
     kit.set_pad_muted(100, false);
     CHECK(!kit.any_pad_muted() && !pad_soloed(kit, 3));
-    { // Issue 32: a kit pad's mute lane. Motion lists it for the last pad hit and names it for its pad; its card is the
-      // pad's mute; while the pattern plays, the mute heard follows the lane (before its first point, as set).
+    { // Issue 32: a kit pad's mute lane. Motion lists it, whichever pad was hit last, and names it for its pad; its card
+      // turns the pad's mute; while the pattern plays, the mute heard follows the lane (before its first point, as set).
         auto lanes_project = std::make_unique<Project>();
         auto& drums = lanes_project->tracks[0];
         drums.engine = EngineKind::Sampler; drums.pads[4].sample = 0; drums.pads[5].sample = 0; drums.last_pad = 4;
@@ -2241,11 +2241,12 @@ void parity_1c() {
         auto lanes = motion_lanes(*lanes_project, mui, p);
         CHECK(lanes[0] == motion_lane(motion_pad_mute, 4) && lane_name(drums, lanes[0]) == "A05 MUTE");
         auto cards = page_bindings(*lanes_project, mui, p);
-        CHECK(cards[0].kind == Binding::Kind::PadMute && cards[0].id == 4 && cards[0].min == 0 && cards[0].max == 1 && cards[0].value == 0);
+        CHECK(cards[0].kind == Binding::Kind::MotionLane && cards[0].id == lanes[0] && cards[0].min == 0 && cards[0].max == 1 && cards[0].value == 0);
+        CHECK(lane_binding(drums, 0, lanes[0], lanes_project.get(), true).kind == Binding::Kind::PadMute); // what the card turns
         drums.set_pad_muted(4, true);
         CHECK(page_bindings(*lanes_project, mui, p)[0].value == 1 && motion_param(drums, lanes[0]).value == 1);
-        drums.last_pad = 5; // another pad's lane waits for that pad
-        CHECK(motion_lanes(*lanes_project, mui, p)[0] != lanes[0]);
+        drums.last_pad = 5; // another pad's lane stays listed (Motion layout B, 2026-11-29)
+        CHECK(motion_lanes(*lanes_project, mui, p)[0] == lanes[0]);
         drums.set_pad_muted(4, false);
         CHECK(!pad_muted_now(drums, p, -1, 4) && !pad_muted_now(drums, p, 0, 4) && pad_muted_now(drums, p, 5 * sixteenth_ticks, 4));
         CHECK(!pad_muted_now(drums, p, 9 * sixteenth_ticks, 4) && !pad_muted_now(drums, p, 5 * sixteenth_ticks, 5));
@@ -2265,9 +2266,12 @@ void parity_1c() {
         CHECK(p.write_motion(on) && p.write_motion(off) && p.write_motion(lock) && p.write_motion(other));
         const int lane = motion_lane(motion_pad_mute, 4), q = int(sixteenth_ticks);
         UiState mui; mui.page = PageId::Motion;
-        CHECK(motion_hand(mui, 5000) == 0);
-        mui.last_pot = 2; CHECK(motion_hand(mui, 5000) == 2);
-        mui.turning = 1; mui.turned_at = 4000; CHECK(motion_hand(mui, 5000) == 1 && motion_hand(mui, 6000) == 2); // a turn, a moment
+        CHECK(motion_hand_lane(mui, p) == lane && motion_hand_card(mui, p) == 0); // none taken yet: the first lane
+        motion_knob_take(mui, p, 1);
+        CHECK(motion_hand_lane(mui, p) == motion_lane(motion_pad_mute, 5) && motion_hand_card(mui, p) == 1); // K2 turned: its lane
+        motion_knob_take(mui, p, 2);
+        CHECK(motion_hand_lane(mui, p) == motion_lane(motion_pad_mute, 5)); // K3 holds no lane: as it was
+        CHECK(motion_pad_take(mui, p, 4) && motion_hand_lane(mui, p) == lane && !motion_pad_take(mui, p, 9)); // a pad: its first lane
         CHECK(motion_walk(p, lane, -1, 1) == 4 * q && motion_walk(p, lane, -1, -1) == 12 * q); // no cursor: the first, or the last
         CHECK(motion_walk(p, lane, 4 * q, 1) == 8 * q && motion_walk(p, lane, 8 * q, 1) == 12 * q && motion_walk(p, lane, 8 * q, 5) == 12 * q);
         CHECK(motion_walk(p, lane, 4 * q, -1) == 4 * q && motion_walk(p, lane, 12 * q, -2) == 4 * q);
@@ -2282,6 +2286,53 @@ void parity_1c() {
         p.motion.erase(p.motion.begin() + motion_point(p, lane, 12 * q)); // the last: the cursor goes back
         CHECK(motion_walk(p, lane, 12 * q, 1) == 8 * q);
         CHECK(p.lane_points(motion_pad_mute, 5) == 1); // the other lane kept
+    }
+
+    { // Motion, layout B (2026-11-29): every lane holding points is listed in one fixed order, the track's own first
+      // (effects, mix), then the kit's pads one by one; an emptied effect slot's lane too, named by its place. K1-K3
+      // are the row of three the lane in hand is in; Minus / Plus step it through the list; a lane gone leaves its
+      // place held; an empty pattern lists nothing and has no cards.
+        auto mp = std::make_unique<Project>();
+        auto& kit = mp->tracks[3];
+        kit.engine = EngineKind::Sampler; kit.pads[0].sample = 0; kit.pads[2].sample = 0; kit.pads[4].sample = 0; kit.last_pad = 0;
+        auto& slot = kit.fx.slots[0];
+        slot.kind = uint8_t(EffectKind::Filter);
+        const auto& info = effect_info(EffectKind::Filter);
+        for (unsigned q = 0; q < effect_params; ++q) slot.params[q] = info.params[q].label ? info.params[q].initial : 0;
+        const int cutoff = int(motion_fx_param(0, 0)), orphan = int(motion_fx_param(1, 0)), pan = int(motion_pan), send_a = int(motion_send(0));
+        const int pitch = motion_lane(motion_pad_param(PadParam::Pitch), 0), level = motion_lane(motion_pad_param(PadParam::Level), 2);
+        const int mute = motion_lane(motion_pad_mute, 4);
+        Pattern p;
+        for (int lane : {mute, level, send_a, pitch, pan, orphan, cutoff}) CHECK(p.write_motion(point(3, lane_param(lane), 1, lane_pad(lane))));
+        auto all = motion_lane_list(p);
+        CHECK(all == std::vector<int>({cutoff, orphan, pan, send_a, pitch, level, mute}));
+        CHECK(lane_name(kit, orphan, mp.get()) == "FX 2 PARAM 1" && lane_name(kit, pitch) == "A01 PITCH" && lane_name(kit, send_a, mp.get()) == "SEND A");
+        UiState ui; ui.track = 3; ui.page = PageId::Motion;
+        auto row = motion_lanes(*mp, ui, p);
+        CHECK(row[0] == cutoff && row[1] == orphan && row[2] == pan && motion_hand_lane(ui, p) == cutoff);
+        auto cards = page_bindings(*mp, ui, p);
+        CHECK(cards[0].kind == Binding::Kind::MotionLane && cards[0].id == cutoff && cards[0].bound());
+        CHECK(cards[1].kind == Binding::Kind::MotionLane && cards[1].min == 0 && cards[1].max == 127 && cards[1].value == 0); // the emptied slot's
+        CHECK(!lane_binding(kit, 3, orphan, mp.get(), true).bound() && cards[2].id == pan && cards[2].bound());
+        for (unsigned n = 0; n < 3; ++n) motion_take(ui, all, motion_hand_at(ui, all) + 1); // Plus three times: the next row
+        row = motion_lanes(*mp, ui, p);
+        CHECK(motion_hand_lane(ui, p) == send_a && row[0] == send_a && row[1] == pitch && row[2] == level && motion_hand_card(ui, p) == 0);
+        cards = page_bindings(*mp, ui, p); // A03 LEVEL has a card while A01 is the last pad (turned, it selects A03 first)
+        CHECK(cards[2].kind == Binding::Kind::MotionLane && cards[2].id == level && cards[2].max == 127 && cards[2].bound());
+        CHECK(!lane_binding(kit, 3, level, mp.get()).bound() && lane_binding(kit, 3, level, mp.get(), true).bound());
+        motion_knob_take(ui, p, 2);
+        CHECK(motion_hand_lane(ui, p) == level && motion_hand_card(ui, p) == 2);
+        CHECK(motion_pad_take(ui, p, 4) && motion_hand_lane(ui, p) == mute); // a pad hit: its first lane, the last row
+        row = motion_lanes(*mp, ui, p);
+        cards = page_bindings(*mp, ui, p);
+        CHECK(row[0] == mute && row[1] == -1 && row[2] == -1 && cards[0].bound() && !cards[1].bound() && !cards[2].bound());
+        motion_take(ui, all, 4); // A01 PITCH in hand; Erase + its K clears it: A03 LEVEL takes its place in hand
+        CHECK(p.clear_lane(lane_param(pitch), lane_pad(pitch)));
+        all = motion_lane_list(p);
+        CHECK(all.size() == 6 && motion_hand_lane(ui, p) == level && motion_lanes(*mp, ui, p)[1] == level);
+        Pattern none;
+        CHECK(motion_lane_list(none).empty() && motion_hand_lane(ui, none) == -1 && motion_lanes(*mp, ui, none)[0] == -1);
+        CHECK(!page_bindings(*mp, ui, none)[0].bound() && !page_bindings(*mp, ui, none)[1].bound());
     }
 
     // Pad Bank held or a track copy: the pads are the tracks; Shift + Erase there copies.
@@ -2670,7 +2721,8 @@ void step_edit_and_pad_motion() {
     m.clear_lane(level, 9);
     CHECK(m.motion.size() == 1 && m.motion[0].pad == 2);
 
-    // The kit's lanes on Motion: the last pad's recorded ones first, then its tune, level and pan.
+    // The kit's lanes on Motion: every pad's, pad by pad, and nothing more; the lock cards keep the old pick (the last
+    // pad's recorded lanes first, then its tune, level and pan).
     auto project = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();
     load_sound(project->tracks[4], EngineKind::Sampler, 0);
@@ -2682,9 +2734,11 @@ void step_edit_and_pad_motion() {
     UiState kit_ui;
     kit_ui.track = 4;
     auto lanes = motion_lanes(*project, kit_ui, bank->at[4][0]);
-    CHECK(lanes[0] == motion_lane(level, 9) && lanes[1] == motion_lane(tune, 9) && lanes[2] == motion_lane(motion_pad_param(PadParam::Pan), 9));
-    CHECK(lane_name(kit, lanes[0]) == "A10 LEVEL" && motion_param(kit, lanes[0]).value == 100);
-    auto card = lane_binding(kit, 4, lanes[0]);
+    CHECK(lanes[0] == motion_lane(motion_pad_param(PadParam::Attack), 2) && lanes[1] == motion_lane(level, 9) && lanes[2] == -1);
+    auto locks = lock_lanes(*project, kit_ui, bank->at[4][0]);
+    CHECK(locks[0] == motion_lane(level, 9) && locks[1] == motion_lane(tune, 9) && locks[2] == motion_lane(motion_pad_param(PadParam::Pan), 9));
+    CHECK(lane_name(kit, lanes[1]) == "A10 LEVEL" && motion_param(kit, lanes[1]).value == 100);
+    auto card = lane_binding(kit, 4, lanes[1]);
     CHECK(card.kind == Binding::Kind::PadLevel && card.max == 127 && card.value == 100);
     CHECK(motion_param(kit, motion_lane(motion_pad_param(PadParam::VelocitySense), 9)).info); // parity phase 4 gave pads it
     CHECK(!motion_param(project->tracks[0], motion_lane(level, 9)).info);                      // not a kit
@@ -4237,7 +4291,7 @@ void fader_and_takeover() {
         CHECK(b.kind == Kind::PitchBend && b.value == 12 && b.min == -64 && b.max == 63 && b.at(64) == 0); // the fader's middle: no bend
         CHECK(binding_lane(plug, b) == motion_lane(motion_bend) && lane_name(plug, motion_lane(motion_bend)) == "PITCH BEND"
               && lane_binding(plug, 0, motion_lane(motion_bend)).kind == Kind::PitchBend);
-        CHECK(lane_name(synth, motion_lane(motion_bend)) == "lane"); // a MIDI track bends by its BEND lane
+        CHECK(!motion_param(synth, motion_lane(motion_bend)).info && lane_name(synth, motion_lane(motion_bend)) == "PITCH BEND"); // a MIDI track bends by its BEND lane; this one is named by its place
         auto learned = fader_learnable(plug, 0, b); // fader C: learned as its lane, the card back from it
         CHECK(learned.what == FaderLearn::Lane && learned.lane == motion_bend);
         plug.fader_learned = learned;

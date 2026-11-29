@@ -456,24 +456,42 @@ an arrow show at the right edge. The pattern can grow.
 
 **Motion**
 
-Motion shows the pattern's recorded knob movements as lanes. To record
-Motion, turn a knob while **SEQ RECORD** is on. To clear a lane, hold
-**ERASE** and turn its knob (asks first).
+Motion lists every lane of the pattern that holds recorded knob
+movements, one row each: the lane's name on the left, its line across
+the pattern on the right. The header shows how many lanes the pattern
+holds. A lane whose effect slot has since been emptied is listed too,
+by its slot and parameter (**FX 2 PARAM 1**), so its points can be
+erased. To record Motion, turn a knob while **SEQ RECORD** is on, on any
+page. A pattern with none shows **No motion**.
+
+The lane in hand has the tall row. **K1**–**K3** are its group of three
+lanes (lanes 1–3, 4–6 and so on), each marked in its knob's colour; the
+other rows are grey. Seven rows show at a time. With more, the list
+follows the lane in hand, and an arrow with a number shows how many
+lanes are below.
+
+| Control | What it does |
+|---|---|
+| **−** / **+** | The lane before or after. Past **K3** the next three lanes come onto the knobs. |
+| **K1**–**K3** | Turn: that lane in hand. With **SEQ RECORD** on, the move is recorded into it. A kit pad's lane selects that pad. |
+| Pad (kit) | Plays the pad and puts its first lane in hand. Pads with Motion are lit, the pad of the lane in hand white. |
+| Encoder | Walks through the points of the lane in hand. The header shows where the point under the cursor is and its value. |
+| **ERASE** (stopped) | Erases the point under the cursor. |
+| **ERASE** held (playing) | Erases the points of the lane in hand as the playhead passes them, shown in red. Let go to stop. One undo. |
+| **ERASE** + **K1**–**K3** | Erases that knob's lane at once. **SHIFT** + **−** brings it back. |
 
 To erase one point:
 
-1. Pick the lane: turn its knob, or press **−** / **+**. The lane in hand
-   is drawn heavy.
-2. Turn the encoder to walk through the lane's points. The point under the
-   cursor is white, and the header shows where it is and its value.
+1. Pick the lane with **−** / **+**, its knob or its pad.
+2. Turn the encoder to walk through the lane's points. The point under
+   the cursor is white.
 3. Press **ERASE**. The point goes, and the cursor moves to the next one.
 
 On a kit, pad mutes are recorded too. With **SEQ RECORD** on, hold **MUTE**
 and press a pad: the mute goes into the pattern on the pad's **MUTE** lane,
 on or off, with no steps between. Each pass of the pattern starts with the
 mutes as you set them, and **STOP** puts them back. The lane shows on
-Motion when its pad was hit last (**A05 MUTE**); turn its knob to mute or
-unmute the pad there.
+Motion as **A05 MUTE**; turn its knob to mute or unmute the pad there.
 
 ![Motion](../images/screens/motion.png)
 

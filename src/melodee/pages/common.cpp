@@ -170,6 +170,7 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (s.ui.page == PageId::Stage) c.focus = int(n) == stage_focus(s.ui, s.track()); // the wheel's card
         if (s.ui.page == PageId::Samples && s.ui.browse.up()) c.focus = int(n) == 1 + s.ui.browse.focus; // the trim sheet: the wheel's end
         if (s.ui.page == PageId::FaderPage) c.focus = followed.bound() && followed.kind == b.kind && followed.id == b.id;
+        if (s.ui.page == PageId::Motion) c.focus = b.kind == Binding::Kind::MotionLane && int(b.id) == motion_hand_lane(s.ui, s.pattern); // the lane in hand
         // A bus or the master belongs to no track: its cards are neutral.
         bool neutral = s.ui.page == PageId::Bus || s.ui.page == PageId::Master;
         bool loop = s.ui.page == PageId::Looper || (s.ui.page == PageId::Rack && s.ui.fx_loop >= 0); // L1-L4: their own colours
@@ -361,6 +362,16 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::LaneLength: // a kit lane's own length (roadmap P1); as long as the pattern: none of its own
         c.label = "LANE"; c.value = b.value >= int(s.pattern.steps()) ? juce::String("All") : juce::String(b.value); c.unit = b.value >= int(s.pattern.steps()) ? "" : "steps";
         break;
+    case Kind::MotionLane: { // Motion's K1-K3: the lane's own card under the lane's name ("A03 LEVEL")
+        const int lane = int(b.id);
+        Binding own = lane_binding(track, s.ui.track % track_count, lane, &s.project, true);
+        auto m = motion_param(track, lane, &s.project);
+        if (own.bound()) describe_card(s, own, c);
+        else if (m.info) { auto shown = show(*m.info, b.value); c.value = shown.value; c.unit = shown.unit; c.bipolar = bipolar(*m.info); c.fill = gauge_of(*m.info, b.value); }
+        else { c.value = "Empty"; c.fill = 0; } // its parameter is gone (an emptied effect slot): Erase + this K clears it
+        c.label = juce::String(lane_name(track, lane, &s.project));
+        break;
+    }
     case Kind::Lock: { // a lane locked on the step or note held (roadmap P1): as the lane's own card
         auto m = motion_param(track, int(b.id), &s.project);
         if (!m.info) break;

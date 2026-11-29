@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/context.h"
+#include <algorithm>
 
 namespace melodee {
 
 namespace {
-int lane_in_hand(Context& c) { return motion_lanes(c.project, c.ui, c.pattern())[motion_hand(c.ui, c.now)]; }
+int lane_in_hand(Context& c) { return motion_hand_lane(c.ui, c.pattern()); }
 } // namespace
 
 void motion_point_wheel(Context& c, int way) {
@@ -25,13 +26,19 @@ void motion_point_wheel(Context& c, int way) {
 
 void motion_lane_nudge(Context& c, int way) {
     auto& ui = c.ui;
-    const auto lanes = motion_lanes(c.project, ui, c.pattern());
-    for (int n = int(motion_hand(ui, c.now)) + way; n >= 0 && n < int(lanes.size()); n += way) {
-        if (lanes[size_t(n)] < 0) continue;
-        ui.last_pot = int8_t(n); ui.last_pot_shift = false; // in hand, as if its knob had turned (its card lit a moment)
-        ui.turning = int8_t(n); ui.turned_at = c.now;
-        return;
-    }
+    const auto lanes = motion_lane_list(c.pattern());
+    if (lanes.empty()) { c.notice("No motion"); return; }
+    const int at = std::clamp(int(motion_hand_at(ui, lanes)) + way, 0, int(lanes.size()) - 1);
+    motion_take(ui, lanes, unsigned(at));
+    const auto knob = int8_t(at % 3);
+    ui.last_pot = knob; ui.last_pot_shift = false; // as if its knob had turned: its card lit a moment
+    ui.turning = knob; ui.turned_at = c.now;
+}
+
+void motion_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
+    c.play_pad(pad, velocity, down);
+    const auto& t = c.track();
+    if (down && t.engine == EngineKind::Sampler && !t.levels) motion_pad_take(c.ui, c.pattern(), t.last_pad % sampler_pads);
 }
 
 bool motion_point_erase(Context& c) {

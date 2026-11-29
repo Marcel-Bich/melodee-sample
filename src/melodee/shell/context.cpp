@@ -654,6 +654,15 @@ void Context::audition(int sound) {
 void Context::apply(const Binding& b, int value) {
     using Kind = Binding::Kind;
     value = std::clamp(value, b.min, b.max);
+    if (b.kind == Kind::MotionLane) { // Motion's card: the lane's own card turns (a kit pad's lane: that pad selected first)
+        auto& t = track();
+        const int lane = int(b.id);
+        if (t.engine == EngineKind::Sampler && is_pad_lane(lane_param(lane)) && lane_param(lane) != motion_pad_mute)
+            t.last_pad = uint8_t(lane_pad(lane) % sampler_pads);
+        Binding own = lane_binding(t, ui.track % track_count, lane, &project, true);
+        if (own.bound()) apply(own, value); // none: the lane's parameter is gone (or a CC): nothing to turn
+        return;
+    }
     if (frozen_edit(freeze_scope(project, ui, b))) return; // freeze plan F2c: what a frozen track's prints hold asks "Unfreeze track N?" first
     touch_gesture(b); // one undo step per control's turns (shell/undo_scope.cpp)
     learn_lane(*this, b); // roadmap P4: what ADD on the MOD page takes
@@ -1053,6 +1062,7 @@ void Context::apply(const Binding& b, int value) {
         if (previewing >= 0) send({Type::AuditionLevel, uint8_t(previewing), 0, 0, int16_t(value)});
         settings_save_at = std::max<uint32_t>(now, 1) + 1000; // the fader moves in many steps: the file gets the last
         break;
+    case Kind::MotionLane: break; // turned above, through the lane's own card
     case Kind::ArpMode: t.arp_mode = uint8_t(value); send({Type::Arp, ui.track, 0, 1, int16_t(value)}); break;
     case Kind::ArpRate: t.arp_rate = uint8_t(value); send({Type::Arp, ui.track, 0, 2, int16_t(value)}); break;
     case Kind::ArpOctaves: t.arp_octaves = uint8_t(value); send({Type::Arp, ui.track, 0, 3, int16_t(value)}); break;

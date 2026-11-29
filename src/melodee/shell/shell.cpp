@@ -4,6 +4,7 @@
 #include "melodee/shell/features.h"
 #include "melodee/crash_log.h"
 #include "melodee/shell/erase_copy.h"
+#include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/key_pick.h"
 #include "melodee/shell/p4_status.h"
 #include "melodee/plugin/plugin_rack.h"
@@ -447,6 +448,8 @@ void Shell::press(Button b, bool pressed) {
         } else if (song_buttons()) {
             ui.erase_used = true; // the clip goes as Erase goes down; its release erases nothing more
             song_erase(context_); // the clip under the cursor, one undo
+        } else if (ui.page == PageId::Motion && context_.live_motion_erase_press()) {
+            ui.erase_used = true; // playing: the lane in hand's points go as the playhead passes; let go, nothing more
         }
         return;
     }
@@ -656,12 +659,19 @@ void Shell::pot(unsigned n, int position, bool syncing) {
         pot.engaged = false; pot.bound = 0;
         return;
     }
-    if (ui_.erase && ui_.page == PageId::Motion) { // Erase + pot on Motion: clear the lane, once B3 says so (as on the MPC)
-        int lane = motion_lanes(*project_, ui_, context_.pattern())[n];
-        if (lane >= 0 && context_.pattern().has_lane(lane_param(lane), lane_pad(lane) % sampler_pads)) ask(context_, UiState::Ask::EraseLane, lane);
-        else context_.notice("No motion on " + lane_name(context_.track(), lane, project_.get()));
+    if (ui_.erase && ui_.page == PageId::Motion) { // Erase + pot on Motion: that card's lane gone at once, one undo (no question)
+        const auto bit = uint8_t(1u << n);
+        if (ui_.erase_cleared & bit) return; // the rest of the turn: the lane moving up into its place stays
+        context_.live_motion_erase_cancel(); // playing: Erase was held for this, not to erase the lane in hand
+        const int lane = motion_lanes(*project_, ui_, context_.pattern())[n];
+        if (lane >= 0 && context_.pattern().has_lane(lane_param(lane), lane_pad(lane) % sampler_pads)) {
+            context_.clear_lane(lane);
+            ui_.erase_cleared |= bit;
+        }
+        pot.engaged = false; pot.bound = 0;
         return;
     }
+    if (ui_.page == PageId::Motion) motion_knob_take(ui_, context_.pattern(), n); // the card turned: its lane in hand
     if (ui_.erase && b.kind == Binding::Kind::Lock) { // Erase + pot on a lock card: that lane's lock out, the notes kept
         const auto bit = uint8_t(1u << n);
         if (context_.clear_lock(b, !(ui_.erase_cleared & bit))) ui_.erase_cleared |= bit; // the rest of the turn: quiet
