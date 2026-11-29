@@ -450,7 +450,7 @@ void list_presets(const std::string& file, std::vector<SampleFile>& out) {
         f.path = file + "#" + std::to_string(p.index);
         char number[16];
         std::snprintf(number, sizeof(number), p.bank ? "%d:%03d " : "%03d ", p.bank ? p.bank : p.program, p.program);
-        f.name = upper(p.bank ? number + p.name : std::string(number, 4) + p.name).substr(0, 26);
+        f.name = upper(p.bank ? number + p.name : std::string(number, 4) + p.name);
         f.instrument = true;
         out.push_back(std::move(f));
     }
@@ -492,7 +492,7 @@ bool entry_of(const fs::directory_entry& it, SampleFile& f, bool card_top) {
     f.midi = midi;
     f.presets = presets;
     if (instrument && is_drum_program(f.path)) { f.kit = true; f.instrument = false; }
-    f.name = upper(folder_here ? name : it.path().stem().string()).substr(0, 26);
+    f.name = upper(folder_here ? name : it.path().stem().string()); // whole: a row shrinks it to fit, never cuts it
     if (!folder_here) f.bytes = it.file_size(error);
     return true;
 }

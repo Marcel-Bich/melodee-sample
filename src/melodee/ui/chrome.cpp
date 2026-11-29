@@ -174,6 +174,8 @@ void header(Paint& p, const Header& h) {
         if (right_items[n].spare) { right_items.erase(right_items.begin() + std::ptrdiff_t(n)); total = right_width(); }
     for (size_t n = left.size(); n-- > 0 && !fits();)
         if (left[n].spare) left.erase(left.begin() + std::ptrdiff_t(n));
+    for (auto& it : left) // and a pill with a shorter way to say it says that ("Velvet Organs" without its count)
+        if (!fits() && it.shorter.isNotEmpty()) it.text = it.shorter;
     // A notice still too long: it takes the room of the transport sign and the tempo, then breaks onto more lines.
     const bool wraps = !left.empty() && left.back().wraps && left.back().kind == HeaderItem::Kind::Chip && left.back().icon == Icon::None;
     const bool wide = wraps && !fits();

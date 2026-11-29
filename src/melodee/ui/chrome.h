@@ -51,6 +51,7 @@ struct HeaderItem {
     Glyph glyph = Glyph::Led;          // Sign: which, in `colour`
     Icon icon = Icon::None;            // Pill, Chip: a glyph before the text (or alone)
     bool spare = false;                // a page's item that is left out when a long name leaves it no room
+    juce::String shorter {};           // Pill: what it says when the row is still too long with the spare ones out
     bool wraps = false;                // Chip, last on the left (a notice): see Header
 };
 inline HeaderItem pill(juce::String text, juce::Colour c = colour::mid) { return {HeaderItem::Kind::Pill, text, c, 0, {}}; }

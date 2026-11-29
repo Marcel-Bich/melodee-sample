@@ -181,11 +181,15 @@ void draw_list(Paint& p, const Snapshot& s) {
     auto drive_chip = chip(drive_name(drive), c);
     drive_chip.spare = true; // a long folder name keeps its room: B2 names the other drive
     h.left.push_back(drive_chip);
-    h.left.push_back(pill(folder_title(s) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(s.files.size()), c));
+    auto place = pill(folder_title(s) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(s.files.size()), c);
+    place.shorter = folder_title(s); // a long name keeps its room: JUMP counts the rows too
+    h.left.push_back(place);
     if (track.engine == EngineKind::Sampler) { // a kit: the pad Push loads onto, the last one hit
         char label[8];
         pad_label(track.last_pad % sampler_pads, label);
-        h.right.push_back(pill(Icon::ArrowRight, juce::String(label), c)); // an arrow: the rows' pad glyph marks files already on a pad
+        auto target = pill(Icon::ArrowRight, juce::String(label), c); // an arrow: the rows' pad glyph marks files already on a pad
+        target.spare = true; // a long folder name keeps its room (an expansion's): the pad shows again in a shorter one
+        h.right.push_back(target);
     }
     h.right.push_back(tag_of(s, s.ui.track));
     juce::String other = drive == Drive::Card ? "INTERNAL" : "CARD";

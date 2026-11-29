@@ -2004,6 +2004,16 @@ const Preview previews[] {
          }
          s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 1;
      }},
+    {"sampleslongnames", [](Shell&, Snapshot& s) { // a long folder name on a kit track (the pad chip makes room) and long file names, whole
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = demo_pack("Velvet Organs Demo - Studio Edition"); s.files_top = false;
+         for (auto name : {"Organ-Velvet Grit Split", "Organ-Velvet Tonewheel Percussive Click", "Organ-Velvet Old Jazz Leslie Slow"}) {
+             SampleFile f;
+             f.path = s.files_folder + "/" + name + ".xty"; f.name = juce::String(name).toUpperCase().toStdString(); f.instrument = true;
+             s.files.push_back(f);
+         }
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 1;
+     }},
     {"samplesxpn", [](Shell&, Snapshot& s) { // 3A: an .xpn under the cursor, what Push installs on a sheet under its row
          s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
