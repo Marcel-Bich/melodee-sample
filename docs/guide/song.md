@@ -205,11 +205,13 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
   track of its own. Its notes go with it.
 - A keygroup track becomes an MPC keygroup track.
 - An audio track becomes an MPC audio track. Each pattern's take becomes an
-  audio region in its sequence.
+  audio region in each sequence that plays it.
 - A plug-in track becomes an audio track of its prints. The export prints
   each pattern with notes first, skipping prints that are up to date. The
   project needs a file for its prints: save it first.
-- Each pattern number becomes a sequence. The song becomes one sequence,
+- Each sequence becomes a sequence. Each track plays the pattern the
+  sequence keeps for it, nothing where it keeps the track off, and pattern 3
+  in sequence 3 where it keeps nothing. The song becomes one sequence,
   **Song**, in the first free number, and MPC 3 opens on it.
 - A MIDI track becomes an MPC MIDI track on its channel, with its bank and
   program. Pick its output port on the MPC.
@@ -226,9 +228,9 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
 it and a copy of every sample in `Samples/Imported/`. Copy the whole folder
 to a computer and open the `.als` in Ableton Live 12.1 or later.
 
-- Each pattern becomes a clip in Session View, in the scene of its number:
-  A1 is the first scene, B1 the seventeenth. Scenes keep their names and
-  tempos.
+- Each sequence becomes a scene in Session View, with its name and tempo.
+  A track's clip in it is the pattern the sequence keeps for it, none where
+  it keeps the track off, and pattern 3 in scene 3 where it keeps nothing.
 - The song is laid out in Arrangement View. Its markers become locators,
   its loop becomes Live's loop and its tempo changes become tempo
   automation.
