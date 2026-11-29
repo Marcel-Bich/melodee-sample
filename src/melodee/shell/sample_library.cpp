@@ -522,6 +522,7 @@ void SampleLibrary::service(Hardware& hardware) {
     const Platform& platform = hardware.platform;
     take_service(); // Sample Record's take: drained to the card as it comes, or copied out once done
     drain_render(); // a render's frames, as they come, every pass
+    keep_recall(); // the ring for Settings' Recall length
     RecallJob recall_job;
     if (recalls.pop(recall_job)) save_recall(recall_job);
     stems_service(platform); // a sample's stems asked for, and the job that ended (shell/sample_library_stems.cpp)

@@ -18,9 +18,11 @@
 // - A Track source (or Resample) on Record: the tapped pad is the take's;
 //   from then until it ends the pads play the instrument (record_key), and
 //   a Free take ends on its own after the Settings page's quiet stretch.
-// - Audio Recall (Shift + Sample Record): the ring's last 25 s onto the next
-//   empty pad, cut as the Settings page says (recall_bounds), written by the
-//   service thread.
+// - Audio Recall (Shift + Sample Record): the ring's last stretch (Settings'
+//   Recall length, 25 s to 4 min) onto the next empty pad, cut as the
+//   Settings page says (recall_bounds), written by the service thread. With
+//   Resample chosen the ring keeps the mix, also while an audio track's input
+//   takes the engine's source (its Monitor puts that input in the mix).
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/audio_monitor.h"
@@ -247,6 +249,12 @@ void Context::record_tick(uint32_t at) {
         send({Type::Monitor, 0, 0, 0, int16_t(monitoring)});
         monitor_sent = monitoring; monitor_known = true;
     }
+    // Audio Recall's ring: the mix while Input Config says Resample, whatever source an audio track's input takes; the
+    // source itself while the auto sampler has it (it reads the ring, so its length is not changed under it then).
+    // The ring for a new length is made by the service thread.
+    const bool recall_mix = ui.settings.input.source == InputSource::Resample && autosample_source < 0;
+    if (recall_mix_sent != int(recall_mix)) { send({Type::RecallMix, 0, 0, 0, int16_t(recall_mix)}); recall_mix_sent = int(recall_mix); }
+    if (library && autosample_source < 0) library->recall_length(ui.settings.sampling.recall_seconds());
     // Loops on a hardware input of their own: routed too, heard as Monitor says (the mic quiets the speaker then).
     if (loop_monitor_sent != int(in.monitor)) { send({Type::LoopMonitor, 0, 0, 0, int16_t(in.monitor)}); loop_monitor_sent = int(in.monitor); }
     unsigned loops = loop_input_needs(project.looper), midi_needs = midi_input_needs(project); // roadmap P4 (M5): MIDI tracks' inputs too

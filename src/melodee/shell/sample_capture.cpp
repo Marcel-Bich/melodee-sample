@@ -7,6 +7,7 @@
 // allocation and file write is here.
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/sample_memory.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -16,16 +17,18 @@ namespace fs = std::filesystem;
 
 std::string SampleLibrary::card() const { std::lock_guard<std::mutex> guard(lock); return card_top; }
 
-// Shift + Sample Record: the last 25 s of the source, cut as the Settings
-// page's Recall rows say (recall_bounds: the last phrase, from the first
-// sound, or all of it; the quiet after the last sound left out or kept).
-// Kept at the ring's rate, the device's.
+// Shift + Sample Record: the ring's last stretch of the source (Recall
+// length: 25 s to 4 min), cut as the Settings page's Recall rows say
+// (recall_bounds: the last phrase, from the first sound, or all of it; the
+// quiet after the last sound left out or kept). Kept at the ring's rate, the
+// device's.
 void SampleLibrary::save_recall(const RecallJob& job) {
     int slot = int(job.slot);
     const auto& ring = host.recall();
     const unsigned rate = ring.rate();
     uint32_t frames = ring.filled();
     if (frames < rate / 100) { finish("Audio Recall: nothing yet", slot); return; }
+    if (!memory_for(uint64_t(frames) * 2 * sizeof(float))) { finish("Audio Recall: not enough memory", slot); return; }
     auto data = std::make_unique<SampleData>();
     data->left.resize(frames); data->right.resize(frames);
     if (!ring.copy_last(frames, data->left.data(), data->right.data())) { finish("Audio Recall: try again", slot); return; }
@@ -40,6 +43,20 @@ void SampleLibrary::save_recall(const RecallJob& job) {
     data->right.erase(data->right.begin(), data->right.begin() + first);
     data->frames = end - first;
     land(unsigned(slot), std::move(data), rate, "Recorded", "RECALL", "Audio Recall");
+}
+
+// Settings' Recall length: the ring for it made here, never on the audio
+// thread, while memory leaves its headroom (said once a length when it does
+// not); the one the audio thread let go freed once no copy reads it.
+void SampleLibrary::keep_recall() {
+    auto& ring = host.recall();
+    ring.tidy();
+    const uint32_t seconds = recall_seconds.load(std::memory_order_relaxed);
+    const uint64_t bytes = ring.wants(seconds);
+    if (!bytes) { recall_refused = 0; return; }
+    if (recall_refused == seconds) return;
+    if (!memory_for(bytes)) { recall_refused = seconds; finish("Recall length: not enough memory"); return; }
+    ring.make(seconds); // false while the last one is still on its way: made on a later pass
 }
 
 // A render: its job first (the MIDI thread queues it before it presses

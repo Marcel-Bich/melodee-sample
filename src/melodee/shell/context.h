@@ -735,7 +735,7 @@ public:
     void record_pad(unsigned kit);                        // a pad on Record: record onto it; during a take, cut it there
     void record_press();                                  // Push on Record: arm onto the next empty pad, start now, stop
     void record_button();                                 // Sample Record on Record: a take ends; back to the pad's page
-    void audio_recall();                                  // Shift + Sample Record: the ring's last 25 s onto the next empty pad
+    void audio_recall();                                  // Shift + Sample Record: the ring's last stretch (Recall length) onto the next empty pad
     void record_tick(uint32_t at);                        // often (ms): monitor and route wishes, settings kept, renders followed
     bool input_free(InputSource source);                  // false, with a notice, while a loop or MIDI track has its ADC side
     uint32_t settings_save_at = 0;                        // ms; 0 nothing waiting
@@ -744,6 +744,7 @@ public:
     bool monitor_sent = false, monitor_known = false;
     int taken_sent = -1;                                  // InputTaken as last sent; -1 not yet
     int loop_monitor_sent = -1;
+    int recall_mix_sent = -1; // RecallMix as last sent
     int gain_sent = 0;
     uint16_t record_key_pads = 0;                         // pads playing through record_key()
     // Renders of the mix (parity phase 6, shell/render.cpp): Resample (Shift + Pad 11, then a pad) and the song's mixdown.

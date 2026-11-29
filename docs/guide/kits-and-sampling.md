@@ -633,8 +633,17 @@ the pads play that track.
 ## Audio Recall and Resample
 
 - **Audio Recall** (**SHIFT** + **SAMPLE RECORD**): the input is always
-  recorded into a 25-second buffer. Audio Recall puts the last phrase onto
-  the next empty pad.
+  recorded into a buffer. Audio Recall puts the last phrase onto the next
+  empty pad. The buffer is 25 seconds long; set **Recall length** in
+  Settings (**SAMPLING**) to 1, 2 or 4 minutes for more. A longer buffer
+  takes more memory (4 minutes at 48 kHz: about 92 MB), and a new length
+  starts the buffer empty.
+- With **Resample** as the Input Config source, the buffer records the mix
+  before **MAIN VOLUME**: the patterns playing, effect and sample changes as
+  you make them, and an input you monitor through an audio track, a loop or
+  a MIDI track's **AUDIO** input. A computer's sound over USB-C is in it
+  only with **USB-C in** set to **Tracks** (Settings, **AUDIO**): **Direct**
+  plays it straight to the jacks.
 - **Resample** (**SHIFT** + **Pad 11**, then a pad): records the selected
   pattern with every track playing onto the pad you press. On the Song page,
   it records the song. On a plug-in or MIDI track, **SHIFT** + **Pad 11**

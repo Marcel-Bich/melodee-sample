@@ -517,7 +517,7 @@ void Shell::press(Button b, bool pressed) {
         }
         break;
     case Button::SampleRecord: // a sampler track: the Record page; there, a take ends and Sample Mode has its pad
-        if (ui.shift) { context_.audio_recall(); break; } // Audio Recall: the input ring's last 25 s
+        if (ui.shift) { context_.audio_recall(); break; } // Audio Recall: the input ring's last stretch (Recall length)
         if (ui.page == PageId::AutoSample && ui.auto_sheet.sampling) break; // AUTO SAMPLE (Shift + Pad 11) runs: B1 calls it off
         if (ui.page == PageId::Print) { context_.print_sheet_cancel(); break; } // again: the sheet closes, calling off its prints
         if (context_.track().is_audio()) { // freeze plan F3: an audio track's input, on Stage's INPUT (Seq Record records)
@@ -1321,6 +1321,7 @@ std::string Shell::input_summary() const {
          + " melodee_monitor=" + std::to_string((r >> 4) & 3) + " melodee_monitoring=" + std::to_string(int(host.monitoring()))
          + " melodee_threshold=" + std::to_string(int8_t(r >> 24)) + " melodee_speaker=" + std::to_string(input_ ? int(input_->speaker_on()) : -1)
          + " melodee_recall_frames=" + std::to_string(uint64_t(host.recall().filled()) * 44100 / std::max(1u, host.recall().rate()))
+         + " melodee_recall_seconds=" + std::to_string(host.recall().seconds())
          + " melodee_render=" + renders[unsigned(host.bounce().state()) % 7] + " melodee_render_frames=" + std::to_string(host.bounce().frames())
          + " melodee_rendering=" + std::to_string((r >> 21) & 3) + " melodee_resample_pick=" + std::to_string((r >> 23) & 1)
          // Stems (shell/stems.h): the job's percent done, or idle.

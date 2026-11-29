@@ -5959,6 +5959,13 @@ void track_source() {
         CHECK(a.value_text(Settings::RecallGrabRow) == "Last Phrase" && a.value_text(Settings::RecallGap) == "1 s"
               && a.value_text(Settings::TakeAutoEnd) == "Synths & Resample" && a.value_text(Settings::AutoEndAfter) == "1.5 s"
               && a.value_text(Settings::SilenceBelow) == "-60 dB" && a.value_text(Settings::RecallTrimEnd) == "On");
+        // Recall length: 25 s to 4 min, kept with the settings.
+        CHECK(a.value_text(Settings::RecallLength) == "25 s" && a.choices(Settings::RecallLength) == 4
+              && std::string(Settings::row_name(Settings::RecallLength)) == "Recall length");
+        a.step(Settings::RecallLength, 1);
+        CHECK(a.value_text(Settings::RecallLength) == "1 min" && a.sampling.recall_seconds() == 60);
+        a.step(Settings::RecallLength, 1); a.step(Settings::RecallLength, 1);
+        CHECK(a.value_text(Settings::RecallLength) == "4 min");
         CHECK(a.sampling.auto_ends(InputSource::Track) && !a.sampling.auto_ends(InputSource::Mic));
         a.input.source = InputSource::Track; a.input.track = 5; a.input.post = false;
         a.step(Settings::RecallGrabRow, 1); a.step(Settings::RecallGap, -1); a.step(Settings::RecallTrimEnd, 1);
@@ -5969,9 +5976,9 @@ void track_source() {
         CHECK(b.input.source == InputSource::Track && b.input.track == 5 && !b.input.post);
         CHECK(b.sampling.grab == RecallGrab::FirstSound && b.sampling.gap == 0 && !b.sampling.trim_end && b.sampling.auto_end == AutoEnd::All
               && b.sampling.end_after == 3 && b.sampling.silence_db() == -72 && b.value_text(Settings::RecallGap) == "0.5 s");
-        CHECK(b.sampling.auto_ends(InputSource::Mic));
-        b.read("recall_grab=9\nrecall_gap=-3\nauto_end_after=40\nsilence_db=-50\ninput_track=99\n");
-        CHECK(b.sampling.grab == RecallGrab::Whole && b.sampling.gap == 0 && b.sampling.end_after == 3 && b.sampling.silence_db() == -48
+        CHECK(b.sampling.auto_ends(InputSource::Mic) && b.sampling.recall_seconds() == 240);
+        b.read("recall_grab=9\nrecall_gap=-3\nauto_end_after=40\nsilence_db=-50\ninput_track=99\nrecall_length=7\n");
+        CHECK(b.sampling.length == 3 && b.sampling.grab == RecallGrab::Whole && b.sampling.gap == 0 && b.sampling.end_after == 3 && b.sampling.silence_db() == -48
               && b.input.track == 15);
     }
 }

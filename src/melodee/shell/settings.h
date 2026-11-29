@@ -39,7 +39,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -181,7 +181,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -210,6 +210,7 @@ struct Settings {
             std::snprintf(text, sizeof(text), "%u  %.1f ms", frames, 1000.0 * frames / audio_rate);
             return text;
         }
+        case RecallLength: { uint32_t at = sampling.recall_seconds(); return at < 60 ? std::to_string(at) + " s" : std::to_string(at / 60) + " min"; }
         case RecallGrabRow: return recall_grab_name(sampling.grab);
         case RecallGap: return seconds_text(SamplingPrefs::gap_seconds[sampling.gap % SamplingPrefs::gap_count]);
         case RecallTrimEnd: return sampling.trim_end ? "On" : "Off";
@@ -261,6 +262,7 @@ struct Settings {
         case Screen: screen = uint8_t(std::clamp(int(screen) + way * 10, 20, 100)); break;
         case SampleRate: audio_rate = rates[size_t(std::clamp(rate_index() + (way < 0 ? -1 : 1), 0, int(rates.size()) - 1))]; break;
         case AudioBuffer: audio_periods = buffers[size_t(std::clamp(buffer_index() + (way < 0 ? -1 : 1), 0, int(buffers.size()) - 1))]; break;
+        case RecallLength: sampling.length = uint8_t(step_in(sampling.length % SamplingPrefs::length_count, SamplingPrefs::length_count, way)); break;
         case RecallGrabRow: sampling.grab = RecallGrab(step_in(unsigned(sampling.grab), unsigned(RecallGrab::Count), way)); break;
         case RecallGap: sampling.gap = uint8_t(step_in(sampling.gap, SamplingPrefs::gap_count, way)); break;
         case RecallTrimEnd: sampling.trim_end = !sampling.trim_end; break;
@@ -305,6 +307,7 @@ struct Settings {
         case ScreensaverRow: return unsigned(screensaver::minutes.size());
         case SampleRate: return unsigned(rates.size());
         case AudioBuffer: return unsigned(buffers.size());
+        case RecallLength: return SamplingPrefs::length_count;
         case RecallGrabRow: return unsigned(RecallGrab::Count);
         case RecallGap: return SamplingPrefs::gap_count;
         case TakeAutoEnd: return unsigned(AutoEnd::Count);
@@ -333,6 +336,7 @@ struct Settings {
         case PlaceBarRow: return place_bottom;
         case SampleRate: return unsigned(rate_index());
         case AudioBuffer: return unsigned(buffer_index());
+        case RecallLength: return sampling.length % SamplingPrefs::length_count;
         case RecallGrabRow: return unsigned(sampling.grab);
         case RecallGap: return sampling.gap;
         case RecallTrimEnd: return sampling.trim_end;
@@ -381,6 +385,7 @@ struct Settings {
         case PlaceBarRow: place_bottom = n; break;
         case SampleRate: audio_rate = rates[n]; break;
         case AudioBuffer: audio_periods = buffers[n]; break;
+        case RecallLength: sampling.length = uint8_t(n); break;
         case RecallGrabRow: sampling.grab = RecallGrab(n); break;
         case RecallGap: sampling.gap = uint8_t(n); break;
         case RecallTrimEnd: sampling.trim_end = n; break;
@@ -454,7 +459,7 @@ struct Settings {
             << "\ninput_source=" << int(input.source) << "\nmonitor=" << int(input.monitor) << "\nmonitor_before_mic=" << int(input.before_mic) << "\nthreshold=" << int(input.threshold)
             << "\nrec_length=" << int(input.length) << "\nrec_fx=" << int(input.fx) << "\nrec_gain=" << int(input.gain)
             << "\ninput_track=" << int(input.track) << "\ninput_tap=" << int(input.post)
-            << "\nrecall_grab=" << int(sampling.grab) << "\nrecall_gap=" << int(sampling.gap) << "\nrecall_trim=" << int(sampling.trim_end)
+            << "\nrecall_length=" << int(sampling.length) << "\nrecall_grab=" << int(sampling.grab) << "\nrecall_gap=" << int(sampling.gap) << "\nrecall_trim=" << int(sampling.trim_end)
             << "\nauto_end=" << int(sampling.auto_end) << "\nauto_end_after=" << int(sampling.end_after)
             << "\nsilence_db=" << sampling.silence_db()
             << "\naudio_rate=" << audio_rate << "\naudio_periods=" << int(audio_periods) << "\nusb_volume=" << int(usb_full) << "\nusb_direct=" << int(usb_direct) << "\nusb_out=" << int(usb_submixes) << "\ndirect_level=" << int(direct_level)
@@ -535,6 +540,7 @@ struct Settings {
             else if (key == "rec_gain") input.gain = int8_t(std::clamp(value, -12, 24));
             else if (key == "input_track") input.track = uint8_t(std::clamp(value, 0, 15));
             else if (key == "input_tap") input.post = value != 0;
+            else if (key == "recall_length") sampling.length = uint8_t(std::clamp(value, 0, int(SamplingPrefs::length_count) - 1));
             else if (key == "recall_grab") sampling.grab = RecallGrab(std::clamp(value, 0, int(RecallGrab::Count) - 1));
             else if (key == "recall_gap") sampling.gap = uint8_t(std::clamp(value, 0, int(SamplingPrefs::gap_count) - 1));
             else if (key == "recall_trim") sampling.trim_end = value != 0;

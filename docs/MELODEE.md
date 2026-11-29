@@ -142,7 +142,7 @@ cards.
 | Wheel | Moves the cursor or the value; turned while a pot was touched last with Shift, fine edit (on Roll: marks notes; the wheel alone walks each chord's notes, then the next step) | |
 | Push | Opens or confirms | Back along the page stack (16 deep; on Song a marker, on Project up a folder) |
 | − / + | Lists move as the wheel does; on play pages the octave (16 Levels held: its octave or Zones' page; on Roll the pitch: the chord in the step, then a semitone); Settings and Tempo the value; Song markers; Patterns the track; sampler pages and Punch the bank | Undo / redo, on every page; Shift + − undoes as it is let go, and held 0.4 s opens the undo list |
-| Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 PRINT the PRINT sheet); the PRINT sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the pattern pads freeze or thaw | Audio Recall: the last 25 s onto the next empty pad |
+| Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 PRINT the PRINT sheet); the PRINT sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the pattern pads freeze or thaw | Audio Recall: the ring's last stretch (Recall length) onto the next empty pad |
 | Seq Record | Stopped: arms (flashing), Play starts; playing: records at once; recording: stops recording, playback goes on | Recall (Capture): what every track played last into the pattern it plays when empty, else its next empty pattern, no page |
 | Stop | Stop (on Record, ends the take) | All notes off |
 | Play | Play from the start (on Song from the cursor); held while playing, Fill (FILL trig conditions play) | Continue from where it stopped or the wheel put it |
@@ -1470,7 +1470,7 @@ same job runs in real time: the instrument is played over the track's
 port and channel and heard at the track's INPUT (the AUDIO page's: Rear,
 Rear L, Rear R, Mic, USB). The print thread posts each note with the
 input frame it is due at (`PrintEngine::post()`); the MIDI thread sends
-it once the input's ring (`RecallRing`, Audio Recall's 25 s) has written
+it once the input's ring (`RecallRing`, Audio Recall's) has written
 that frame (`autosample_tick()`), and the print thread copies the note's
 frames from the ring as they come. While the sheet is open on a MIDI
 track or the job runs, the engine's record source is the track's INPUT:
@@ -2059,12 +2059,21 @@ the file holds, to the bit.
   held. With a threshold, the first note starts the take. With rec length
   Free, the take ends on its own after a quiet stretch (Settings: Take auto
   end), cut 10 ms after the last sound; Push or Stop end it sooner.
-- **Audio Recall** (Shift + Sample Record): the source always fills a 25 s
-  ring; this copies it out as `Melodee/Samples/Recorded/RECALL n.wav` onto the next
-  empty pad, cut as Settings says: the last phrase (after the last quiet gap
-  of Recall gap, the default), from the first sound, or the whole 25 s;
-  the quiet after the last sound left out unless Recall trim end is off.
-  One undo.
+- **Audio Recall** (Shift + Sample Record): the source always fills a
+  ring of Settings' Recall length (25 s, 1, 2 or 4 min; a longer one is made
+  by the service thread at the device's rate, `RecallRing::make()`, taken by
+  the audio thread at its next block, empty, and refused with a notice when
+  memory would be left short); this copies it out as
+  `Melodee/Samples/Recorded/RECALL n.wav` onto the next empty pad, cut as
+  Settings says: the last phrase (after the last quiet gap of Recall gap,
+  the default), from the first sound, or the whole ring; the quiet after
+  the last sound left out unless Recall trim end is off. One undo. With
+  Input Config's source Resample the ring keeps the mix after the master's
+  chain and Compressor, before main volume (`RecallMix`), also while an
+  audio track's input takes the engine's source: that input is in the mix
+  through Monitor (USB-C in with Direct monitoring is heard at the jacks
+  only, so not in it), and the ring is not started again. While the auto
+  sampler has the source the ring holds that source and keeps its length.
 - **Resample** (Shift + Pad 11, then a pad): the selected track's pattern
   with every track playing, rendered in real time onto that pad
   (`Melodee/Samples/Recorded/RESAMPLE n.wav`, written there as it plays, up to 6 hours,
@@ -2465,7 +2474,7 @@ while following.
   tracks 1-16 mono, or submixes 1-8 as stereo pairs as they join the
   master, `EngineHost::set_usb_submixes`; the gadget stays at 18 channels;
   kept as `usb_out=`); the header says what the device runs at now and, in
-  amber, its dropouts since start. **SAMPLING**: Recall grab (Last Phrase, First Sound, Whole 25 s), Recall
+  amber, its dropouts since start. **SAMPLING**: Recall length (25 s, 1, 2, 4 min), Recall grab (Last Phrase, First Sound, Whole), Recall
   gap (0.5, 1, 2, 4 s), Recall trim end (On, Off), Take auto end (Off,
   Synths & Resample, All Sources: a Free take ends on its own), Auto end
   after (0.5, 1, 1.5, 3 s) and Silence below (−48, −60, −72 dB: what

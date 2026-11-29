@@ -73,7 +73,7 @@ void Context::send(const Command& command) {
     // again for them. PunchDepth still counts: K1's depth is the project's. The Pad FX bank and target mark the
     // project themselves (shell/pad_fx.cpp).
     case Type::MidiAudio: case Type::Monitor: case Type::LoopMonitor: case Type::InputTaken: case Type::RecordGain:
-    case Type::RecordSource: case Type::KeyedRoot: case Type::ExtSync: case Type::MtcIn: case Type::RepeatKey: case Type::ArpKey:
+    case Type::RecordSource: case Type::RecallMix: case Type::KeyedRoot: case Type::ExtSync: case Type::MtcIn: case Type::RepeatKey: case Type::ArpKey:
     case Type::PunchOn: case Type::PunchOff: break;
     default: dirty = true; ++heavy_serial;
     }
