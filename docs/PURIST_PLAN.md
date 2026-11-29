@@ -48,10 +48,18 @@ the bottom.
   something else.
 - **Pots.** Pages bind K1-K3 through Melodee's `Binding` kinds
   (`shell/bindings.h`). Purist draws the cards its own way.
-- **Profile.** `shell/features.h` already has Basic, which cuts a kit pad
-  down to stock's seven pages (Trim, Tune, Amp Env, Play, Mix, Filter, Filt
-  Env). Purist adds a profile that also hides every page, key and sheet stock
-  doesn't have.
+- **Profile.** `shell/features.h` hides pages through small checks that the
+  shell and the screen both read (`stage_skip`, `menu_tile_shown`,
+  `motion_shown`, `looper_shown`). Purist adds its own profile through the
+  same checks and hides every page, key and sheet stock doesn't have.
+- **Sample mode pages.** Basic leaves a kit track with stock's seven page
+  names (Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env), but on Melodee's
+  keys: B1 Trim / Tune / Amp Env, B2 Play, B3 Mix / Filter / Filt Env
+  (`engine/engine_info.cpp`, `shell/sampler_map.h`). Stock, per
+  `MELODEE_PARITY.md` from Akai's guide: B1 Trim / Mix / Amp Env, B2 Tune /
+  Play, B3 Filter / Filt Env. Purist reuses the seven handlers with its own
+  group table in `src/purist/`, so Melodee's grouping stays. Each page's
+  contents and K1-K3 are Melodee's and are checked against stock.
 - **Projects.** Melodee's model stays the working model. Load runs
   `mpc_project` import and keeps the opened JSON. Save writes that JSON back
   with only the changed fields patched, so keys Purist doesn't use stay as
@@ -65,7 +73,7 @@ the bottom.
 
 | Stock (guide page) | Melodee code reused | Purist work |
 | --- | --- | --- |
-| Sample mode: Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env (sample_mode) | `stage_page`, `sampler_pages`, `sampler_common`, `pad_mix_page`, `pad_filter_page`, `filter_env_page`, `shell/sampler_map` | New draws; B1-B3 groups as stock |
+| Sample mode: Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env (sample_mode) | `stage_page`, `sampler_pages`, `sampler_common`, `pad_mix_page`, `pad_filter_page`, `filter_env_page`, `shell/sampler_map` | Stock's B1-B3 groups; contents and K1-K3 checked against stock; new draws |
 | Chop (sample_mode) | `chop_page`, `shell/chop_mode`, `shell/slices_to_pads`, core `mpc_wav_slices` | New draw; stock's chop modes checked |
 | Resample Pad (1.4) | `shell/flatten_jobs`, core `engine/pad_flatten.h` | Stock's control and naming |
 | Pad play types (pad_play) | `shell/chop_mode`, `shell/loop_sheet`, `shell/mute_mode`, `shell/levels_keys`, `shell/note_repeat` | Mute and Note Repeat as stock; 16 Levels Tune (Scale) (1.4) checked against Melodee's SCALE |
@@ -184,6 +192,8 @@ release zip. Factory samples are never copied there.
 
 ### Phase 3: screen frame and Sample mode
 - [ ] Font picked (open question 4); header, lists, cards, pop-ups and warnings in stock's layout.
+- [ ] Sample mode's B1-B3 groups as stock (B1 Trim / Mix / Amp Env, B2 Tune / Play, B3 Filter / Filt Env), checked in a comparison session.
+- [ ] Each of the seven pages' contents and K1-K3 compared with session screenshots; differences fixed in Purist's handlers.
 - [ ] Sample mode's seven pages, Chop and Resample Pad drawn as stock.
 - [ ] Null tests of pad play types and filters against session audio.
 
@@ -221,3 +231,4 @@ release zip. Factory samples are never copied there.
 ## Log
 
 - 2026-11-30: plan written. Name, target 1.4.0.8, reference sessions, code in melodee-sample and stock layouts picked by Kerem.
+- 2026-11-30: Sample mode corrected: Basic matches stock's seven page names, not stock's B1-B3 grouping or page contents.
