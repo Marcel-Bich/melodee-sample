@@ -1983,6 +1983,16 @@ const Preview previews[] {
          s.project.tracks[3].bank = 1; s.sample = break_sample();
          s.ui.name.start(NameTarget::Bank, "KIT B", name_length - 1, true);
      }},
+    {"savebanks", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit of three filled banks: SAVE BANK, A and B picked
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = s.sample_root;
+         s.sample = break_sample();
+         s.ui.sheet_open = true; s.ui.sheet_row = 3; // BANK B
+         auto& k = s.ui.kit_sheet;
+         k.save = true;
+         std::snprintf(k.name, sizeof(k.name), "Drums");
+         k.pads[0] = 16; k.pads[1] = 12; k.pads[2] = 4;
+         k.into[0] = 0; k.into[1] = 1;
+     }},
     {"browserinternal", [](Shell&, Snapshot& s) { // B2: the internal drive's categories, preview on
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_drive = 1; s.ui.settings.preview = true; s.ui.files_cursor = 7;
          s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = ""; s.files_top = true;

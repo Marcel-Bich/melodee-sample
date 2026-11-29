@@ -291,12 +291,38 @@ on its kit.
 
 ## Banks
 
-A bank file saves one bank of 16 pads, with their settings and effects.
+A bank file saves banks of your kit, with their pads' settings and effects:
+one bank of 16 pads, several banks, or every filled bank. Bank files are
+saved in `Melodee/Samples/Banks`.
 
-- To save the bank in view: open the sample browser and press **SHIFT** +
-  **SAMPLE SELECT**. Name the bank. It is saved in `Melodee/Samples/Banks`.
-- To load a bank: select the bank with **PAD BANK**, then push the encoder
-  on a bank file (the stacked-layers icon) in the browser.
+### Saving banks
+
+1. Open the sample browser and press **SHIFT** + **SAMPLE SELECT**.
+   **SAVE BANK** opens with the bank in view picked.
+2. To add a bank, turn to its card and push. Push again to leave it out.
+3. Turn to **SAVE** and push. Name the file and press **B3** (**SAVE**).
+
+| Card | What it does |
+| --- | --- |
+| **SAVE** | Saves the banks picked below in one file. |
+| **WHOLE KIT** | Saves every filled bank of the kit in one file. |
+| **BANK A** to **BANK H** | Your kit's banks. Push picks a bank or leaves it out. An empty bank cannot be picked. |
+
+A kit with one filled bank goes straight to the name. **B1** (**BACK**)
+closes the sheet without saving.
+
+### Loading banks
+
+- A file of one bank: select the bank with **PAD BANK**, then push the
+  encoder on the bank file (the stacked-layers icon) in the browser. It
+  replaces the bank in view.
+- A file of several banks: push the encoder on it. **LOAD KIT** opens, each
+  bank of the file going into the bank it was saved from (`from A`, `from B`).
+  Change the cards as for an MPC kit (below), then turn to **LOAD** and push.
+  **WHOLE KIT** puts each bank of the file into its own bank and empties the
+  other banks of your kit.
+
+A bank from a file replaces all 16 pads of the bank it goes into.
 
 ![Bank files in the browser](../images/screens/banks.png)
 

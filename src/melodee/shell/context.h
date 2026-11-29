@@ -155,7 +155,12 @@ public:
     void name_marker(unsigned bar);                         // Shift + Push on a marker
     void save_sound();                                      // Shift + Sample Select away from Sounds, synth tracks
     void save_sample();                                     // Shift + Sample Select on a kit: the Name sheet for Save Sample
-    void save_bank();                                       // Shift + Sample Select on Samples: the Name sheet for Save Bank
+    // Shift + Sample Select on Samples: the SAVE BANK sheet (which of the kit's filled banks go in one bank file), or
+    // with one bank filled its Name sheet at once. save_bank_pick(): a bank's card, picked or not; save_bank_name():
+    // SAVE (the banks picked) or WHOLE KIT (every filled bank), then the Name sheet.
+    void save_bank();
+    void save_bank_pick(unsigned bank);
+    void save_bank_name(bool whole);
     std::string name_path;                                  // Rename: the file being renamed
     unsigned name_bar = 0;                                  // Marker: its bar
     // Sounds of one's own on the card, copied in by the shell; the k-th of an engine's.
@@ -620,12 +625,15 @@ public:
     // which of the track's banks (ui.kit_sheet); LOAD puts those in as one undo, WHOLE KIT loads it as Load Kit.
     bool kit_ask = false;                     // the kit Load Kit waits for opens the sheet
     std::unique_ptr<Project> kit_held;        // the kit read, while the sheet is open
-    void load_kit_banks();                    // LOAD: the banks picked
+    void load_kit_banks(bool whole = false);  // LOAD: the banks picked; whole: WHOLE KIT of a bank file (banks_held)
     void kit_sheet_step(unsigned bank);       // a bank's card: the kit's next filled bank into it, then none
     // Kit bank files (shell/project_jobs.cpp, model/project_file.h): Push on one in the Samples browser
-    // loads it into the selected kit's bank in view, once the service thread has read it.
+    // loads it into the selected kit's bank in view, once the service thread has read it; a file of several banks
+    // opens the LOAD KIT sheet, each of its banks into the bank it was saved from at first.
     void load_bank_file(const std::string& path, const std::string& name);
     void load_bank(const BankFile& bank, const std::string& name); // into the bank in view, one undo
+    void load_bank_set(std::unique_ptr<BankSet> set, const std::string& name); // several banks: the LOAD KIT sheet
+    std::unique_ptr<BankSet> banks_held;      // the bank file read, while the sheet is open (kit_held is then empty)
     std::string bank_from;                    // the file Load Bank waits for
     // Switches the whole app to `project`: the audio thread gets a copy, samples reload.
     // `plugin_states`: what its file kept of each plug-in (none: each opens at its defaults).

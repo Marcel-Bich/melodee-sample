@@ -9,7 +9,10 @@
 // banks go into which of the track's banks (LOAD), or all of it as the
 // track's kit, as Load Kit does (WHOLE KIT); or installs an MPC
 // expansion (.xpn, INSTALL) onto the card and opens its folder; Shift +
-// Sample Select here saves that bank as a bank file (Save Bank). B1
+// Sample Select here saves banks of the kit as a bank file (Save Bank): the
+// SAVE BANK sheet picks which of its filled banks (SAVE), or all of them
+// (WHOLE KIT), then the Name sheet names it. A bank file of several banks
+// opens the LOAD KIT sheet, each of its banks into its own bank at first. B1
 // goes back out, B2 picks the drive (the card, or the internal one: the
 // factory categories and the stock app's samples, read only), B3 hears each
 // file as the cursor lands on it. Shift + pad loads the file onto the
@@ -235,12 +238,40 @@ void draw_sheet(Paint& p, const Snapshot& s) {
 }
 
 // LOAD KIT's cards: LOAD (the banks picked), WHOLE KIT, then the track's banks A-H, each with the kit's bank going in.
+// SAVE BANK's: SAVE (the banks picked), WHOLE KIT (every filled bank), then the track's banks A-H, picked or not.
 constexpr unsigned kit_cards = 2 + sampler_banks;
 
 juce::String pads_text(unsigned n) { return juce::String(n) + (n == 1 ? " pad" : " pads"); }
 
+void draw_save_sheet(Paint& p, const Snapshot& s) {
+    const auto& sheet = s.ui.kit_sheet;
+    auto c = colour_of(s);
+    CardSheet m;
+    m.chip = "SAVE BANK"; m.chip_colour = c; m.accent = c;
+    m.title = sheet.name[0] ? name_case(juce::String(sheet.name)) : juce::String("Kit");
+    unsigned picked = 0, pads = 0, filled = 0;
+    juce::String banks;
+    for (unsigned b = 0; b < sampler_banks; ++b) {
+        filled += sheet.pads[b] > 0;
+        if (sheet.into[b] < 0) continue;
+        ++picked; pads += sheet.pads[b];
+        banks += juce::String::fromUTF8(" \xc2\xb7 ") + juce::String::charToString(juce::juce_wchar('A' + b));
+    }
+    m.detail = pads_text(pads) + banks;
+    m.items[0] = card_item(Icon::Save, "SAVE", picked == 1 ? "1 bank" : juce::String(picked) + " banks", false, false, !picked);
+    m.items[1] = card_item(Icon::Pads, "WHOLE KIT", juce::String(filled) + (filled == 1 ? " bank" : " banks"));
+    for (unsigned b = 0; b < sampler_banks; ++b) {
+        const juce::String bank = juce::String::charToString(juce::juce_wchar('A' + b));
+        m.items[2 + b] = card_item(Icon::Pads, "BANK " + bank, sheet.pads[b] ? pads_text(sheet.pads[b]) : juce::String("empty"),
+                                   sheet.into[b] >= 0, false, !sheet.pads[b]);
+    }
+    m.count = kit_cards; m.current = s.ui.sheet_row % kit_cards;
+    card_sheet(p, m);
+}
+
 void draw_kit_sheet(Paint& p, const Snapshot& s) {
     const auto& sheet = s.ui.kit_sheet;
+    if (sheet.save) { draw_save_sheet(p, s); return; }
     const auto& track = s.track();
     auto c = colour_of(s);
     const auto have = kit_bank_pads(track);
@@ -299,10 +330,17 @@ void wheel(Context& c, int delta) {
 }
 
 void push(Context& c) {
+    if (c.ui.sheet_open && c.ui.kit_sheet.save) { // SAVE BANK's cards
+        unsigned card = c.ui.sheet_row % kit_cards;
+        if (card < 2) c.save_bank_name(card == 1);
+        else c.save_bank_pick(card - 2);
+        return;
+    }
     if (c.ui.sheet_open) { // LOAD KIT's cards
         unsigned card = c.ui.sheet_row % kit_cards;
         if (card == 0) c.load_kit_banks();
         else if (card == 1) {
+            if (c.banks_held) { c.load_kit_banks(true); return; } // a bank file's banks, each into its own
             c.ui.sheet_open = false;
             if (auto from = std::move(c.kit_held)) c.load_kit(*from, c.ui.kit_sheet.name);
         } else c.kit_sheet_step(card - 2);
@@ -337,7 +375,7 @@ void soft_preview(Context& c) {
 
 void soft(Context& c, int key) {
     auto& ui = c.ui;
-    if (ui.sheet_open) { if (key == 0) { c.kit_held.reset(); c.back(); } return; } // LOAD KIT's cards: B1 BACK
+    if (ui.sheet_open) { if (key == 0) { c.kit_held.reset(); c.banks_held.reset(); c.back(); } return; } // LOAD KIT's or SAVE BANK's cards: B1 BACK
     if (!c.library) return;
     if (ui.browse.up() && !(ui.shift && key == 2)) { // the trim sheet: B1 lowers it, B2 waits, B3 PREVIEW (Shift + B3: STAR)
         if (!ui.shift && key == 0) c.browse_close();

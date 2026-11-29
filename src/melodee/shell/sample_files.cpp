@@ -268,14 +268,18 @@ void Context::files_landed() {
             }
     }
     SampleLibrary::BankBytes bank_bytes;
-    while (library->take_bank(bank_bytes)) { // Load Bank: the file asked for last, onto the bank in view
+    while (library->take_bank(bank_bytes)) { // Load Bank: the file asked for last, onto the bank in view; several banks: LOAD KIT
         if (bank_bytes.path != bank_from) continue;
         bank_from.clear();
         auto name = std::filesystem::path(bank_bytes.path).stem().string();
-        BankFile bank;
+        auto set = std::make_unique<BankSet>();
         if (!bank_bytes.error.empty()) notice("Load Bank: " + bank_bytes.error);
-        else if (!melodee::load_bank(bank_bytes.bytes, bank)) notice("Load Bank: not a bank file");
-        else { samples_on_card_now(bank, library->card()); load_bank(bank, name); } // saved on another card: this one's files
+        else if (!melodee::load_banks(bank_bytes.bytes, *set)) notice("Load Bank: not a bank file");
+        else {
+            for (auto& e : set->banks) samples_on_card_now(e.bank, library->card()); // saved on another card: this one's files
+            if (set->banks.size() == 1) load_bank(set->banks[0].bank, name);
+            else load_bank_set(std::move(set), name);
+        }
     }
     stems_landed(); // a sample's four stems together (shell/stems_jobs.cpp)
     flatten_landed(); // a flattened pad's file (shell/flatten_jobs.cpp)

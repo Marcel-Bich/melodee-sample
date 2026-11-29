@@ -1714,15 +1714,26 @@ the file holds, to the bit.
   program plays its own preview, `[Previews]/<program file>.mp3` or `.wav`,
   when the expansion has one; else a keygroup plays the zone
   nearest middle C and a kit stays quiet.
-- **Banks** (kit tracks only): one bank of a kit's sixteen pads as a file.
-  **Save Bank** is Shift + Sample Select on Samples: the Name sheet (the kit's
-  name and bank letter first), then `Melodee/Samples/Banks/<name>.mldb` with every
-  pad's values, its own chain and the paths of the files it plays (nothing
-  is copied). Bank files show in the browser tagged BANK; **Push** on one
+- **Banks** (kit tracks only): banks of a kit's sixteen pads as a file.
+  **Save Bank** is Shift + Sample Select on Samples: the SAVE BANK sheet (cards:
+  SAVE, WHOLE KIT, BANK A-H; the bank in view picked, or the first filled one;
+  Push on a bank card picks it or leaves it out, an empty one dim), then the
+  Name sheet (the kit's name and the banks' letters first), then
+  `Melodee/Samples/Banks/<name>.mldb` with every pad's values, its own chain and
+  the paths of the files it plays (nothing is copied). SAVE writes the banks
+  picked, WHOLE KIT every filled one; a kit with one filled bank skips the sheet.
+  One bank is written as before; several go in one file, the first at the top as
+  one bank's (BLET its letter; a build from before loads that one), each further
+  bank in a BANK section (model/project_file.h `BankSet`). Bank files show in
+  the browser tagged BANK; **Push** on a one-bank file
   loads it into the bank in view (Pad Bank picks it): its sixteen pads and
   their chains replace that bank's, their mutes cleared; the other banks,
   the kit's own values and the patterns stay. Each file takes a sample slot
   once; a pad without a free slot stays empty and is counted. One undo.
+  Push on a file of several banks opens the LOAD KIT sheet, each of its banks
+  into the bank it was saved from; LOAD puts the banks picked in as Load Bank
+  does, WHOLE KIT each into its own bank with the kit's other banks emptied
+  (shell/project_kits.h `import_banks`), one undo; the pads play the bank loaded last.
 - **The eleven sample pages**, in Stage's kit groups: **B1** Trim → Layers →
   Tune → Amp Env, **B2** Play → Follow → Cloud, **B3** Mix → Filter → Filt
   Env → Kit filter. A B key goes round its group, or opens its first page from

@@ -244,12 +244,16 @@ struct UiState {
     bool held_created = false, held_edited = false;
     bool sheet_open = false;  // a sheet behind Push: Roll's note, a chain's device, a project's file
     uint8_t sheet_row = 0;
-    // Samples' LOAD KIT sheet (Push on a KIT over a kit track, shell/project_jobs.cpp): the kit read, how many pads
-    // each of its banks fills, and which of its banks goes into each bank of the track (-1 none).
+    // Samples' LOAD KIT sheet (Push on a KIT, or a bank file of several banks, over a kit track,
+    // shell/project_jobs.cpp): the kit read, how many pads each of its banks fills, and which of its banks goes into
+    // each bank of the track (-1 none). `save`: the SAVE BANK sheet instead (Shift + Sample Select): `pads` the
+    // track's own, a bank picked to save when `into` holds its own letter, its Name sheet after.
     struct KitSheet {
         char name[32] {};
         std::array<uint8_t, sampler_banks> pads {};
         std::array<int8_t, sampler_banks> into {-1, -1, -1, -1, -1, -1, -1, -1};
+        bool save = false;
+        uint8_t picked() const { uint8_t bits = 0; for (unsigned b = 0; b < sampler_banks; ++b) if (into[b] >= 0) bits |= uint8_t(1u << b); return bits; }
     };
     KitSheet kit_sheet;
     // Roll (shell/roll.h): the cursor is step_cursor (a step of Q) and roll_key (a pitch), and the note

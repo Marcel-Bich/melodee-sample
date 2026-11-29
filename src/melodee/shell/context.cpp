@@ -1273,14 +1273,49 @@ void Context::save_sample() {
     open_name(NameTarget::Sample, ref.name, sizeof(project.name) - 1, false); // a file's name may run as long as a project's
 }
 
-// Shift + Sample Select on the Samples browser: the kit's bank in view as a
-// bank file, named on the Name sheet (finish_name()).
+// Shift + Sample Select on the Samples browser: the SAVE BANK sheet, the
+// kit's filled banks to pick for one bank file (the bank in view picked, or
+// the first filled one), named on the Name sheet (finish_name()). A kit with
+// one bank filled goes to the Name sheet at once.
 void Context::save_bank() {
     auto& t = track();
     if (t.engine != EngineKind::Sampler || !library) return;
-    char letter = char('A' + t.bank % sampler_banks);
-    if (!bank_of(project, ui.track, t.bank, "").used()) { notice(std::string("Save Bank: bank ") + letter + " is empty"); return; }
-    std::string name = t.name[0] ? std::string(t.name) + " " + letter : std::string("BANK ") + letter;
+    kit_held.reset(); banks_held.reset();
+    auto& sheet = ui.kit_sheet;
+    sheet = UiState::KitSheet {};
+    sheet.save = true;
+    std::snprintf(sheet.name, sizeof(sheet.name), "%s", t.name);
+    unsigned filled = 0;
+    for (unsigned b = 0; b < sampler_banks; ++b) {
+        sheet.pads[b] = uint8_t(bank_of(project, ui.track, b, "").used()); // what Save Bank would write
+        filled += sheet.pads[b] > 0;
+    }
+    if (!filled) { notice("Save Bank: the kit is empty"); return; }
+    unsigned first = t.bank % sampler_banks;
+    for (unsigned b = 0; !sheet.pads[first] && b < sampler_banks; ++b) if (sheet.pads[b]) first = b;
+    sheet.into[first] = int8_t(first);
+    if (filled == 1) { save_bank_name(false); return; }
+    ui.sheet_open = true;
+    ui.sheet_row = 0; // SAVE
+}
+
+// A bank's card on the SAVE BANK sheet: picked or not; an empty bank has nothing to save.
+void Context::save_bank_pick(unsigned bank) {
+    auto& sheet = ui.kit_sheet;
+    bank %= sampler_banks;
+    if (sheet.pads[bank]) sheet.into[bank] = sheet.into[bank] >= 0 ? int8_t(-1) : int8_t(bank);
+}
+
+// SAVE (the banks picked) or WHOLE KIT (every filled bank): the Name sheet, the track's name and the banks' letters.
+void Context::save_bank_name(bool whole) {
+    auto& sheet = ui.kit_sheet;
+    if (whole) for (unsigned b = 0; b < sampler_banks; ++b) sheet.into[b] = sheet.pads[b] ? int8_t(b) : int8_t(-1);
+    const uint8_t picked = sheet.picked();
+    if (!picked) return;
+    std::string letters;
+    for (unsigned b = 0; b < sampler_banks; ++b) if (picked >> b & 1) letters += char('A' + b);
+    const auto& t = track();
+    std::string name = t.name[0] ? std::string(t.name) + " " + letters : (letters.size() == 1 ? "BANK " : "BANKS ") + letters;
     open_name(NameTarget::Bank, name, name_length - 1, true);
 }
 
@@ -1325,10 +1360,13 @@ void Context::finish_name() {
         break;
     }
     case NameTarget::Sample: save_sample_as(text); break;
-    case NameTarget::Bank: {
+    case NameTarget::Bank: { // one bank as a build from before writes it; several in one file (model/project_file.h)
         auto& t = track();
         if (!library || t.engine != EngineKind::Sampler) break;
-        library->write_bank(text, melodee::save_bank(bank_of(project, ui.track, t.bank, text.c_str())));
+        const uint8_t picked = ui.kit_sheet.save ? ui.kit_sheet.picked() : uint8_t(1u << t.bank % sampler_banks);
+        auto set = banks_of(project, ui.track, picked, text.c_str());
+        if (set.banks.empty()) { notice("Save Bank: the banks are empty"); break; }
+        library->write_bank(text, set.banks.size() == 1 ? melodee::save_bank(set.banks[0].bank) : save_banks(set));
         break;
     }
     case NameTarget::Mixdown: mixdown(text); break;
