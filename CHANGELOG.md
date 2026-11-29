@@ -2,6 +2,18 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## 0.10.5 (2026-11-29)
+
+### New
+
+- **Save several banks in one file.** In the sample browser, **SHIFT** + **SAMPLE SELECT** opens **SAVE BANK** with the bank in view picked. Push a bank's card to add it or leave it out, or use **WHOLE KIT** for every filled bank, then push **SAVE** and name the file. A kit with one filled bank goes straight to the name. Push the encoder on a file of several banks and **LOAD KIT** opens, each bank going into the bank it was saved from. Earlier versions load the first bank of such a file. See [Banks](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#banks).
+- **Erase one Motion point.** On Motion, pick the lane by turning its knob or with **−** / **+**, then turn the encoder to walk through its points. The header shows where the point under the cursor is and its value. **ERASE** takes that point out; undo puts it back. See [The pattern editors](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#the-pattern-editors).
+- **Fader lock.** On the Fader page (**SHIFT** + **Pad 9**), **B1** (**LOCK**) locks the fader to the volume of the last pad you played, on every page except the mixer, where it still controls the selected channel's level. On a track without pads it controls the track level. Fader lock is also in Settings > **KNOBS**. See [Fader](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/mixer-and-effects.md#fader).
+
+### Fixed
+
+- **A song clip cut short stops its sounds** (#85). When a clip ends part way through its pattern, its one-shot samples and held notes stop at its end instead of playing on into the next clip. A clip that plays its whole pattern lets them ring out, and a muted clip after it stops them. See [Song](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/song.md).
+
 ## 0.10.4 (2026-11-28)
 
 ### Changed: read this first
