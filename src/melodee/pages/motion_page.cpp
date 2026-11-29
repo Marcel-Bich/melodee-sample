@@ -10,13 +10,18 @@
 // the one in hand heavy and the others thin; the cards are its legend. Motion
 // is the pattern's own (roadmap P1), at tick resolution; a lock (a pot turned
 // with a step held on Step Edit or a note on Roll) is drawn as a short raised bar
-// at its value for as long as it holds.
+// at its value for as long as it holds. The encoder walks the points of the lane
+// in hand (Minus / Plus: the lane on the next knob), the one under its cursor
+// white and placed in the header; Erase on its own takes it out
+// (shell/motion_cursor.h).
 #include "melodee/model/limits.h"
 #include "melodee/model/pad_params.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/features.h"
+#include "melodee/shell/motion_cursor.h"
+#include "melodee/shell/roll.h"
 #include <algorithm>
 
 namespace melodee {
@@ -27,9 +32,20 @@ void draw(Paint& p, const Snapshot& s) {
     const auto& track = s.track();
     const auto& motion = s.pattern.motion;
     auto c = colour_of(s);
+    auto lanes = motion_lanes(s.project, s.ui, s.pattern);
+    const int hand = int(motion_hand(s.ui, s.now));
+    const int cursor = motion_cursor_point(s.pattern, s.ui, lanes[size_t(hand)]); // the point under the encoder's cursor
     Header h = header_of(s);
     h.left.push_back(edit_pattern_chip(s));
     h.left.push_back(pill(Icon::Motion, juce::String(unsigned(motion.size()))));
+    if (cursor >= 0) // where it sits and what it holds
+        if (auto mp = motion_param(track, lanes[size_t(hand)], &s.project); mp.info) {
+            const auto& m = motion[size_t(cursor)];
+            auto v = show(*mp.info, m.value);
+            h.left.push_back(chip(juce::String(roll_position(m.tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q())) +
+                                      juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(v.value) + (v.unit.empty() ? "" : " " + juce::String(v.unit)), c));
+            if (m.lock()) h.left.push_back(pill("LOCK", c));
+        }
     h.right.push_back(tag_of(s, s.ui.track));
     SoftKeys keys {{"SEQUENCES", "ROLL", "MOTION"}, 2, c};
     if (mod_shown(s.ui)) { keys.dots[2] = 3; keys.dot_at[2] = 0; } // B3's cycle: MOTION, MOD, MACRO (pages/mod_page.cpp)
@@ -43,9 +59,7 @@ void draw(Paint& p, const Snapshot& s) {
     for (unsigned b = 1; b < beats && beats <= 64; ++b) // the beats, the bars bolder
         p.fill(x + w * float(b * beat) / length - 0.5f, y, b * beat % bar ? 1.0f : 1.5f, gh, colour::bg.withAlpha(b * beat % bar ? 0.5f : 1.0f));
     for (float q : {0.25f, 0.5f, 0.75f}) p.fill(x, y + gh * q - 0.5f, w, 1, colour::bg);
-    auto lanes = motion_lanes(s.project, s.ui, s.pattern);
     auto x_of = [&](uint32_t tick) { return x + w * float(std::min<uint32_t>(tick, length)) / float(length); };
-    int hand = s.ui.turning >= 0 && s.now - s.ui.turned_at < 1500 ? s.ui.turning : s.ui.last_pot >= 0 ? s.ui.last_pot % 3 : 0;
     float playhead_y = -1;
     for (unsigned order = 0; order < 3; ++order) { // the one in hand last, over the others
         unsigned lane = order == 2 ? unsigned(hand) : order < unsigned(hand) ? order : order + 1;
@@ -83,6 +97,13 @@ void draw(Paint& p, const Snapshot& s) {
             if (s.playing && play_at >= m.tick && play_at < m.tick + m.hold) value_now = m.value;
         }
         if (in_hand && s.playing) playhead_y = y_of(value_now);
+        if (in_hand && cursor >= 0) { // the point under the cursor: white, a line down through the graph
+            const auto& m = motion[size_t(cursor)];
+            float cx = x_of(m.tick);
+            p.fill(cx - 0.5f, y, 1, gh, colour::text.withAlpha(0.35f));
+            p.circle(cx, y_of(m.value), 5, colour::bg);
+            p.circle(cx, y_of(m.value), 4, colour::text);
+        }
     }
     if (s.playing) { // where it plays, the lane in hand's value there
         float px = x + w * float(s.position % length) / length;
@@ -100,6 +121,6 @@ void soft(Context& c, int key) {
 }
 } // namespace
 
-const PageSpec motion_page {draw, play_pad, no_wheel, no_push, soft, [](Context&, int) {}}; // octave only on play pages
+const PageSpec motion_page {draw, play_pad, motion_point_wheel, no_push, soft, motion_lane_nudge};
 
 } // namespace melodee

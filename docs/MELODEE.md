@@ -920,7 +920,14 @@ hold to steer, Shift + Seq to zoom in**.
   as set, and in mute mode the pads light the mute heard now; Erase + pot
   asks, then clears the lane, locks too), all three on one large graph in their knobs' colours,
   the one in hand heavy, each lock a short raised bar at its value for as
-  long as it holds; the cards are its legend. Motion is each pattern's own
+  long as it holds; the cards are its legend. The wheel walks the points
+  of the lane in hand, a lock's too (shell/motion_cursor.h; the cursor is a
+  lane and a tick, UiState::motion_lane / motion_tick): the one under it is
+  white with a line down the graph, its place (bar.beat.step) and value in
+  the header, LOCK beside a lock's. Minus / Plus put the lane on the next
+  knob in hand, its card lit a moment. Erase on its own takes the point out
+  (one undo, "Erase A05 MUTE point") and the cursor goes on to the next,
+  past the last to the one before. Motion is each pattern's own
   (up to 8192 points, at tick resolution): it goes with the pattern when it
   is copied, doubled, halved or sped up, and a lock's lane goes back to what
   it holds as recorded (else the track's value) when the lock ends.
@@ -2496,7 +2503,8 @@ while following.
   note), Patterns' pattern in hand (asks), Tracks' track (asks), the
   Looper's loop (asks), a chain's effect in
   focus, Chop's slice in hand (it joins the one before), LAYERS' layer in
-  hand, MOD's target in hand, and on Project the project under the cursor
+  hand, MOD's target in hand, Motion's point under the cursor, and on
+  Project the project under the cursor
   (the sheet opens on DELETE, armed; a second tap deletes). Song's Erase
   deletes the clip as it goes down. Each is one undo where its page keeps
   undo.

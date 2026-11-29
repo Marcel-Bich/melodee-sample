@@ -7,6 +7,7 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/mod_jobs.h"
+#include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/note_copy.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/record_place.h"
@@ -95,6 +96,7 @@ bool erase_tap(Context& c) {
     case PageId::Chop: return erase_slice(c);
     case PageId::LayersPage: c.layer_clear(); return true;
     case PageId::ModPage: mod_remove(c); return true;
+    case PageId::Motion: return motion_point_erase(c);
     case PageId::Project: return project_erase(c);
     case PageId::Samples: // the trim sheet up: both its ends back; else the file goes from the card
         if (c.ui.browse.up()) { c.browse_erase(-1); return true; }

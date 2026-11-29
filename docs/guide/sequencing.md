@@ -460,6 +460,14 @@ Motion shows the pattern's recorded knob movements as lanes. To record
 Motion, turn a knob while **SEQ RECORD** is on. To clear a lane, hold
 **ERASE** and turn its knob (asks first).
 
+To erase one point:
+
+1. Pick the lane: turn its knob, or press **−** / **+**. The lane in hand
+   is drawn heavy.
+2. Turn the encoder to walk through the lane's points. The point under the
+   cursor is white, and the header shows where it is and its value.
+3. Press **ERASE**. The point goes, and the cursor moves to the next one.
+
 On a kit, pad mutes are recorded too. With **SEQ RECORD** on, hold **MUTE**
 and press a pad: the mute goes into the pattern on the pad's **MUTE** lane,
 on or off, with no steps between. Each pass of the pattern starts with the

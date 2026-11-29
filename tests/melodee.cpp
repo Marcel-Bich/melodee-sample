@@ -37,6 +37,7 @@
 #include "melodee/shell/chop.h"
 #include "melodee/shell/usage_log.h"
 #include "melodee/shell/controls_rules.h"
+#include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/light_show.h"
 #include "melodee/shell/xpm_write.h"
 #include "melodee/engine/auto_probe.h"
@@ -2250,6 +2251,37 @@ void parity_1c() {
         CHECK(!pad_muted_now(drums, p, 9 * sixteenth_ticks, 4) && !pad_muted_now(drums, p, 5 * sixteenth_ticks, 5));
         drums.set_pad_muted(4, true);
         CHECK(pad_muted_now(drums, p, 0, 4) && pad_muted_now(drums, p, -1, 4) && !pad_muted_now(drums, p, 9 * sixteenth_ticks, 4));
+    }
+    { // Motion's point cursor: the encoder walks the lane in hand's points (locks too, other lanes passed over), held
+      // at either end; Erase takes out the point under it and the cursor goes on to the next, past the last the one before.
+        auto lanes_project = std::make_unique<Project>();
+        auto& drums = lanes_project->tracks[0];
+        drums.engine = EngineKind::Sampler; drums.pads[4].sample = 0; drums.pads[5].sample = 0; drums.last_pad = 4;
+        Pattern p;
+        MotionPoint on; on.tick = 4 * sixteenth_ticks; on.param = uint8_t(motion_pad_mute); on.pad = 4; on.value = 1;
+        MotionPoint off = on; off.tick = 8 * sixteenth_ticks; off.value = 0;
+        MotionPoint lock = on; lock.tick = 12 * sixteenth_ticks; lock.hold = sixteenth_ticks;
+        MotionPoint other = on; other.tick = 6 * sixteenth_ticks; other.pad = 5; // pad 6's lane
+        CHECK(p.write_motion(on) && p.write_motion(off) && p.write_motion(lock) && p.write_motion(other));
+        const int lane = motion_lane(motion_pad_mute, 4), q = int(sixteenth_ticks);
+        UiState mui; mui.page = PageId::Motion;
+        CHECK(motion_hand(mui, 5000) == 0);
+        mui.last_pot = 2; CHECK(motion_hand(mui, 5000) == 2);
+        mui.turning = 1; mui.turned_at = 4000; CHECK(motion_hand(mui, 5000) == 1 && motion_hand(mui, 6000) == 2); // a turn, a moment
+        CHECK(motion_walk(p, lane, -1, 1) == 4 * q && motion_walk(p, lane, -1, -1) == 12 * q); // no cursor: the first, or the last
+        CHECK(motion_walk(p, lane, 4 * q, 1) == 8 * q && motion_walk(p, lane, 8 * q, 1) == 12 * q && motion_walk(p, lane, 8 * q, 5) == 12 * q);
+        CHECK(motion_walk(p, lane, 4 * q, -1) == 4 * q && motion_walk(p, lane, 12 * q, -2) == 4 * q);
+        CHECK(motion_walk(p, lane, 6 * q, 1) == 8 * q && motion_walk(p, lane, 6 * q, -1) == 4 * q); // from a point gone
+        CHECK(motion_walk(p, motion_lane(motion_pad_mute, 5), -1, 1) == 6 * q && motion_walk(p, motion_lane(motion_pad_mute, 7), -1, 1) == -1);
+        CHECK(motion_point(p, lane, 6 * q) < 0 && motion_point(p, lane, 4 * q) >= 0 && p.motion[size_t(motion_point(p, lane, 12 * q))].lock());
+        mui.motion_lane = lane; mui.motion_tick = 4 * q;
+        CHECK(motion_cursor_point(p, mui, lane) == motion_point(p, lane, 4 * q) && motion_cursor_point(p, mui, motion_lane(motion_pad_mute, 5)) < 0);
+        CHECK(pad_muted_now(drums, p, 5 * q, 4));
+        p.motion.erase(p.motion.begin() + motion_point(p, lane, 4 * q)); // Erase: the mute point out
+        CHECK(!pad_muted_now(drums, p, 5 * q, 4) && motion_cursor_point(p, mui, lane) < 0 && motion_walk(p, lane, 4 * q, 1) == 8 * q);
+        p.motion.erase(p.motion.begin() + motion_point(p, lane, 12 * q)); // the last: the cursor goes back
+        CHECK(motion_walk(p, lane, 12 * q, 1) == 8 * q);
+        CHECK(p.lane_points(motion_pad_mute, 5) == 1); // the other lane kept
     }
 
     // Pad Bank held or a track copy: the pads are the tracks; Shift + Erase there copies.
@@ -9046,7 +9078,7 @@ void erase_copy_everywhere() {
     // Where a tap of Erase has a job.
     for (PageId page : {PageId::Roll, PageId::StepEdit, PageId::Patterns,
                         PageId::Looper, PageId::Rack, PageId::Bus, PageId::Master, PageId::PadFx, PageId::Chop,
-                        PageId::LayersPage, PageId::ModPage}) {
+                        PageId::LayersPage, PageId::ModPage, PageId::Motion}) {
         ui.page = page; CHECK(erase_tap_page(ui));
     }
     ui.page = PageId::Project; ui.project_list = false; CHECK(!erase_tap_page(ui));
