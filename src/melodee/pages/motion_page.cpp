@@ -21,6 +21,7 @@
 #include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/roll.h"
 #include <algorithm>
+#include <cmath>
 
 namespace melodee {
 namespace {
@@ -79,11 +80,14 @@ void draw(Paint& p, const Snapshot& s) {
     auto x_of = [&](uint32_t tick) { return x0 + w * float(std::min<uint32_t>(tick, length)) / float(length); };
     const uint32_t play_at = s.playing ? uint32_t(s.position % length) : 0;
 
+    // Fewer than seven lanes: the rows grow (up to twice) to fill the picture, the lane in hand still twice the rest.
+    const float rows = float(last - first), room = hand_h + (rows_shown - 1) * (row_h + row_gap);
+    const float grow = std::clamp((room - (rows - 1) * row_gap) / (hand_h + (rows - 1) * row_h), 1.0f, 2.0f);
     float y = zone::picture_y + 2, top = y, playhead_y = -1;
     for (unsigned n = first; n < last; ++n) {
         const int lane = lanes[size_t(n)];
         const bool in_hand = lane == hand;
-        const float rh = in_hand ? hand_h : row_h;
+        const float rh = std::floor((in_hand ? hand_h : row_h) * grow);
         const int k = knob_of(lane);
         p.fill(zone::pad, y, zone::width - 2 * zone::pad, rh, in_hand ? colour::surf : colour::quiet, 3);
         auto shade = k >= 0 ? knob_shade(s.ui.track, unsigned(k)) : colour::mid;

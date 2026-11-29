@@ -3008,7 +3008,8 @@ const Preview previews[] {
              m.tick = tick; m.param = uint8_t(motion_pad_param(PadParam::Pitch)); m.pad = 8; m.value = int16_t(value); m.hold = sixteenth_ticks;
              p.write_motion(m);
          }
-         s.ui.turning = 1; s.ui.turned_at = s.now;
+         s.ui.motion_hand = motion_lane(motion_pad_param(PadParam::Pitch), 8); // the locked lane in hand, on K3
+         s.ui.turning = 2; s.ui.turned_at = s.now;
      }},
     {"stepseuclid", [](Shell& shell, Snapshot& s) { // STEPS a third time on the kit: the hat's lane as E(5,8), K1 turning its hits
          step_edit_kit(shell, s);
