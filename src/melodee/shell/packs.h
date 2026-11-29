@@ -94,23 +94,44 @@ inline Kind xpm_kind(const std::string& head) {
     const auto value = head.substr(at + 15, 8);
     return value.rfind("Drum\"", 0) == 0 ? Kind::Kit : value.rfind("Keygroup", 0) == 0 ? Kind::Keygroup : Kind::None;
 }
-// An .xty's kind from the start of its JSON (gunzipped): the "program" object's "type", 0 a drum program, 1 a
-// keygroup. It sits a few hundred bytes in, before the pads, so 16 KB of the file tells.
-inline Kind xty_kind(const std::string& json) {
-    size_t at = 0;
-    while ((at = json.find("\"program\"", at)) != std::string::npos) {
-        size_t c = at + 9;
-        while (c < json.size() && std::isspace(static_cast<unsigned char>(json[c]))) ++c;
-        if (c < json.size() && json[c] == ':') break;
-        at = c;
+// An .xty's program type from the start of its JSON (gunzipped): the "program" object's own "type" (0 a drum
+// program, 1 a keygroup; mpc_project.cpp reads any but 1 as a drum program), -1 when the start given does not hold
+// it. It sits a few hundred bytes in, after "version" and "name", so 16 KB of a file of megabytes tells. Keys of the
+// objects inside the program ("mixable", "programPads") and strings that only look like keys are passed over.
+inline int xty_type(const std::string& json) {
+    const size_t n = json.size();
+    auto blank = [&](size_t c) { while (c < n && std::isspace(static_cast<unsigned char>(json[c]))) ++c; return c; };
+    size_t at = 0, open = std::string::npos;
+    while (open == std::string::npos && (at = json.find("\"program\"", at)) != std::string::npos) {
+        size_t c = blank(at + 9);
+        if (c < n && json[c] == ':' && (c = blank(c + 1)) < n && json[c] == '{') open = c;
+        at += 9;
     }
-    if (at == std::string::npos) return Kind::None;
-    auto type = json.find("\"type\"", at);
-    if (type == std::string::npos || type - at > 4096) return Kind::None;
-    size_t c = type + 6;
-    while (c < json.size() && (std::isspace(static_cast<unsigned char>(json[c])) || json[c] == ':')) ++c;
-    if (c >= json.size()) return Kind::None;
-    return json[c] == '0' ? Kind::Kit : json[c] == '1' ? Kind::Keygroup : Kind::None;
+    if (open == std::string::npos) return -1;
+    int depth = 0;
+    for (size_t i = open; i < n; ++i) {
+        const char ch = json[i];
+        if (ch == '"') {
+            const size_t from = ++i;
+            while (i < n && json[i] != '"') i += json[i] == '\\' ? 2 : 1;
+            if (i >= n) return -1;
+            if (depth != 1 || i - from != 4 || json.compare(from, 4, "type") != 0) continue;
+            size_t c = blank(i + 1);
+            if (c >= n || json[c] != ':') continue; // a value "type", not the key
+            c = blank(c + 1);
+            int value = 0;
+            const size_t digits = c;
+            while (c < n && std::isdigit(static_cast<unsigned char>(json[c])) && c - digits < 6) value = value * 10 + (json[c++] - '0');
+            return c > digits ? value : -1;
+        }
+        if (ch == '{' || ch == '[') ++depth;
+        else if ((ch == '}' || ch == ']') && --depth == 0) return -1; // the program closed without a type
+    }
+    return -1;
+}
+inline Kind xty_kind(const std::string& json) {
+    const int type = xty_type(json);
+    return type < 0 ? Kind::None : type == 1 ? Kind::Keygroup : Kind::Kit;
 }
 // A program's kind by its name alone, where that is enough (an .xtd is an MPC 3 kit); None: read it.
 inline bool program_name(const std::string& name) { return ends_with(name, ".xpm") || ends_with(name, ".xty") || ends_with(name, ".xtd"); }
@@ -183,6 +204,10 @@ Pack folder(const std::string& path);    // a folder: read once, again when it c
 Pack xpn(const std::string& path);       // an .xpn's zip
 Art art_for(const std::string& path);    // any file or folder (an instrument's "file#pad" too)
 Kind program_kind(const std::string& path);
+// Whether `path` is an MPC drum program, as is_drum_program (shell/mpc_program.h) answers, for the browser's rows:
+// an .xty whose start says keygroup is one without reading the megabytes of JSON after it; anything else is read as
+// it was. An answer is kept while the file's size and time stay, so a folder listed again reads nothing.
+bool drum_program(const std::string& path);
 // Screen thread: what was read, without reading.
 std::optional<Pack> known(const std::string& path);   // a folder's or an .xpn's
 std::optional<Art> known_art(const std::string& path); // art_for's answer once asked (empty: none)

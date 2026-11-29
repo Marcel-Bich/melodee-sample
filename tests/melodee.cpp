@@ -13817,6 +13817,13 @@ void expansion_covers() {
     CHECK(xty_kind("{\"data\": {\"type\": 7, \"programPads\": [], \"program\": {\n \"version\": 6,\n \"name\": \"Organ\",\n \"type\": 1,") == Kind::Keygroup);
     CHECK(xty_kind("{\"program\" : {\"name\": \"Kit\", \"type\":0}") == Kind::Kit);
     CHECK(xty_kind("{\"name\": \"x\"}") == Kind::None);
+    // The program's own "type", at its depth: not a nested object's, not a string that reads "type", not an escaped
+    // quote's; any type but 1 a drum program (mpc_project.cpp), a program closed without one unknown.
+    CHECK(xty_type("{\"program\": {\"mixable\": {\"type\": 3}, \"name\": \"type\", \"type\": 1}}") == 1);
+    CHECK(xty_type("{\"program\": {\"name\": \"a \\\"type\\\": 0\", \"type\": 6}}") == 6 && xty_kind("{\"program\": {\"type\": 6}}") == Kind::Kit);
+    CHECK(xty_type("{\"program\": {\"pads\": [{\"type\": 1}]}, \"type\": 1}") == -1);
+    CHECK(xty_type("{\"programPads\": {\"type\": 1}, \"program\":\r {\r \"version\": 6,\r \"type\": 1,") == 1); // MPC 3's \r lines
+    CHECK(xty_type("{\"program\": {\"version\": 6, \"na") == -1); // cut short before its type
     CHECK(program_name("Kit.XTD") && program_name("a.xpm") && !program_name("a.xpj"));
     // DecentSampler: <ui bgImage> only, relative to the preset.
     CHECK(dspreset_picture("<DecentSampler><ui width=\"812\" bgImage=\"UI/HP-UI_L.jpg\" bgColor=\"FF202020\"><tab/></ui>") == "UI/HP-UI_L.jpg");

@@ -491,7 +491,7 @@ bool entry_of(const fs::directory_entry& it, SampleFile& f, bool card_top) {
     f.path = it.path().string(); f.folder = folder_here || presets; f.bank = bank; f.instrument = instrument; f.expansion = expansion;
     f.midi = midi;
     f.presets = presets;
-    if (instrument && is_drum_program(f.path)) { f.kit = true; f.instrument = false; }
+    if (instrument && packs::drum_program(f.path)) { f.kit = true; f.instrument = false; } // a keygroup .xty told by its start
     f.name = upper(folder_here ? name : it.path().stem().string()); // whole: a row shrinks it to fit, never cuts it
     if (!folder_here) f.bytes = it.file_size(error);
     return true;
@@ -890,7 +890,7 @@ void SampleLibrary::hear(const std::string& path) {
     // An MPC program with a preview of its own (an expansion's [Previews]): that, as the MPC plays it.
     const std::string preview = is_mpc_program(path) ? program_preview(path) : std::string();
     if (preview.empty() && is_expansion(path)) return;
-    if (preview.empty() && is_drum_program(path)) return; // a kit with no preview: nothing to hear
+    if (preview.empty() && packs::drum_program(path)) return; // a kit with no preview: nothing to hear
     if (preview.empty() && is_instrument(path)) { hear_instrument(path); return; }
     auto h = std::make_unique<Hearing>();
     if (!h->file.open(preview.empty() ? path : preview, 30).empty()) return;

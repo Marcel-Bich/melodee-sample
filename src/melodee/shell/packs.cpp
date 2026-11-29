@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/packs.h"
+#include "melodee/shell/mpc_program.h"
 #include <juce_core/juce_core.h>
 #include <atomic>
 #include <filesystem>
@@ -24,6 +25,8 @@ std::mutex lock;
 std::map<std::string, Kept> folders, zips;
 std::map<std::string, Art> arts;           // art_for's answers
 std::map<std::string, Kind> kinds;         // program_kind's
+struct Drum { uintmax_t bytes = 0; fs::file_time_type when {}; bool drum = false; };
+std::map<std::string, Drum> drums;         // drum_program's
 std::string card, samples;
 std::atomic<bool> keygroups_wanted {false};
 
@@ -167,6 +170,26 @@ Kind program_kind(const std::string& path) {
     std::lock_guard<std::mutex> guard(lock);
     kinds[path] = kind;
     return kind;
+}
+
+bool drum_program(const std::string& path) {
+    std::error_code error;
+    const uintmax_t bytes = fs::file_size(path, error);
+    if (error) return false;
+    const auto when = changed(path);
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        if (auto it = drums.find(path); it != drums.end() && it->second.bytes == bytes && it->second.when == when) return it->second.drum;
+    }
+    bool drum;
+    const std::string start = read_head(path, 2);
+    const bool gzipped = start.size() == 2 && uint8_t(start[0]) == 0x1f && uint8_t(start[1]) == 0x8b;
+    if (ends_with(path, ".xty") && gzipped && xty_type(gunzip_head(new juce::FileInputStream(juce::File(path)), head_bytes)) == 1) drum = false;
+    else drum = is_drum_program(path);
+    std::lock_guard<std::mutex> guard(lock);
+    if (drums.size() > 4000) drums.clear(); // a long session's worth: start the list again
+    drums[path] = {bytes, when, drum};
+    return drum;
 }
 
 Pack folder(const std::string& path) {
