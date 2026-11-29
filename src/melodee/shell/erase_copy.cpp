@@ -206,6 +206,7 @@ bool erase_selected_pad(Context& c) {
 // little ahead of it (live_erase_tick) so a note the frame would reach is not heard. Let go of either, it stops.
 void Context::live_erase_press(unsigned pad, unsigned kit) {
     pad %= 16;
+    live_motion_erase_cancel(); // on Motion, Erase was held for this pad's notes, not for the lane in hand's points
     const unsigned t = ui.track % track_count, p = track().pattern % pattern_count;
     if ((live_erase.pads || live_erase.motion >= 0) && (live_erase.track != t || live_erase.pattern != p)) live_erase_end();
     if (!live_erase.pads && live_erase.motion < 0) { // a pass going on (Motion's lane) keeps its edit: one undo for both

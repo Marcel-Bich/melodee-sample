@@ -5,6 +5,7 @@
 #include "melodee/shell/mod_jobs.h"
 #include "melodee/shell/midi_track_jobs.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/follow_tempo.h"
@@ -494,6 +495,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
         }
         unsigned kit = t.bank % sampler_banks * 16 + pad;
         t.last_pad = uint8_t(kit);
+        if (ui.page == PageId::Motion) motion_pad_take(ui, pattern(), kit); // Motion: the pad's first lane in hand (pick Q3 a)
         pad_keys[pad][0] = int16_t(sampler_first_note + kit);
         key(pad_keys[pad][0], velocity, true);
         return;

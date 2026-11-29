@@ -26,7 +26,8 @@ inline void motion_knob_take(UiState& ui, const Pattern& p, unsigned knob) {
     if (at < lanes.size()) motion_take(ui, lanes, at);
 }
 
-// A kit pad hit on Motion (pick Q3 a): that pad's first lane in hand, when it has one. False: none.
+// A kit pad hit on Motion (pick Q3 a, Context::play_pad; the page's pad job stays play_pad so Mute, Erase and Copy
+// see the kit's pads): that pad's first lane in hand, when it has one. False: none.
 inline bool motion_pad_take(UiState& ui, const Pattern& p, unsigned kit) {
     auto lanes = motion_lane_list(p);
     for (unsigned n = 0; n < lanes.size(); ++n)
@@ -71,8 +72,6 @@ class Context;
 void motion_point_wheel(Context& c, int way);
 // Minus / Plus on Motion: the lane in hand one up or down the list (K1-K3 move on by a row past either end).
 void motion_lane_nudge(Context& c, int way);
-// A pad on Motion: it plays, and on a kit its first lane comes into hand.
-void motion_pad(Context& c, unsigned pad, uint8_t velocity, bool down);
 // Erase on its own on Motion: the point under the cursor out (one undo), the cursor on to the next.
 bool motion_point_erase(Context& c);
 

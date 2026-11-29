@@ -169,6 +169,6 @@ void soft(Context& c, int key) {
 }
 } // namespace
 
-const PageSpec motion_page {draw, motion_pad, motion_point_wheel, no_push, soft, motion_lane_nudge};
+const PageSpec motion_page {draw, play_pad, motion_point_wheel, no_push, soft, motion_lane_nudge}; // play_pad: the kit's pads stay its pads (Mute, Erase, Copy)
 
 } // namespace melodee

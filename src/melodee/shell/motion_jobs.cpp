@@ -35,11 +35,6 @@ void motion_lane_nudge(Context& c, int way) {
     ui.turning = knob; ui.turned_at = c.now;
 }
 
-void motion_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
-    c.play_pad(pad, velocity, down);
-    const auto& t = c.track();
-    if (down && t.engine == EngineKind::Sampler && !t.levels) motion_pad_take(c.ui, c.pattern(), t.last_pad % sampler_pads);
-}
 
 bool motion_point_erase(Context& c) {
     auto& ui = c.ui;
