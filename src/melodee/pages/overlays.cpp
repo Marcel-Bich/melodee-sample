@@ -228,7 +228,13 @@ void draw_notice(Paint& p, const Snapshot& s) {
     }
     p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
     Header h = header_of(s);
-    h.left.push_back(chip(text.toUpperCase(), copying ? colour_of(s) : colour::text));
+    // The header shows two chips: the first state chip and the notice. The state chip is left out when the notice
+    // needs its room, and a notice longer than the row breaks onto more lines (Header).
+    if (h.left.size() > 1) h.left.erase(h.left.begin() + 1, h.left.end());
+    for (auto& it : h.left) it.spare = true;
+    auto said = chip(text.toUpperCase(), copying ? colour_of(s) : colour::text);
+    said.wraps = true;
+    h.left.push_back(said);
     auto tag = tag_of(s, s.ui.track);
     if (timed) { tag.engine = {}; tag.text = {}; } // its number alone: notices one after another (a run of program
     h.right.push_back(tag);                        // changes, each name its own width) never move it

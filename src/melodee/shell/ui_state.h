@@ -629,8 +629,9 @@ struct UiState {
     // colour_seq: the same sheet for sequence colour_scene's colour (Sequences' or Patterns' MENU).
     bool colour_sheet = false, colour_seq = false;
     uint8_t colour_track = 0, colour_before = 0, colour_scene = 0;
-    // A word over the header for a moment: what an undo, redo, delete or copy did.
-    char notice[32] {};
+    // A word over the header for a moment: what an undo, redo, delete or copy did. Up to 95 bytes of UTF-8:
+    // some notices carry a file or plug-in name.
+    char notice[96] {};
     uint32_t notice_at = 0;   // ms
 };
 
