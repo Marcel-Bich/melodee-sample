@@ -924,7 +924,7 @@ hold to steer, Shift + Seq to zoom in**.
   of the lane in hand, a lock's too (shell/motion_cursor.h; the cursor is a
   lane and a tick, UiState::motion_lane / motion_tick): the one under it is
   white with a line down the graph, its place (bar.beat.step) and value in
-  the header, LOCK beside a lock's. Minus / Plus put the lane on the next
+  the header in place of the point count, LOCK before a lock's. Minus / Plus put the lane on the next
   knob in hand, its card lit a moment. Erase on its own takes the point out
   (one undo, "Erase A05 MUTE point") and the cursor goes on to the next,
   past the last to the one before. Motion is each pattern's own

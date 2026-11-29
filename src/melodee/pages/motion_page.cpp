@@ -37,15 +37,13 @@ void draw(Paint& p, const Snapshot& s) {
     const int cursor = motion_cursor_point(s.pattern, s.ui, lanes[size_t(hand)]); // the point under the encoder's cursor
     Header h = header_of(s);
     h.left.push_back(edit_pattern_chip(s));
-    h.left.push_back(pill(Icon::Motion, juce::String(unsigned(motion.size()))));
-    if (cursor >= 0) // where it sits and what it holds
-        if (auto mp = motion_param(track, lanes[size_t(hand)], &s.project); mp.info) {
-            const auto& m = motion[size_t(cursor)];
-            auto v = show(*mp.info, m.value);
-            h.left.push_back(chip(juce::String(roll_position(m.tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q())) +
-                                      juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(v.value) + (v.unit.empty() ? "" : " " + juce::String(v.unit)), c));
-            if (m.lock()) h.left.push_back(pill("LOCK", c));
-        }
+    auto mp = cursor >= 0 ? motion_param(track, lanes[size_t(hand)], &s.project) : MotionParam {};
+    if (mp.info) { // the point under the cursor in the count's place (two chips at most): where it sits, what it holds
+        const auto& m = motion[size_t(cursor)];
+        auto v = show(*mp.info, m.value);
+        h.left.push_back(chip(juce::String(m.lock() ? "LOCK " : "") + juce::String(roll_position(m.tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q())) +
+                                  juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(v.value) + (v.unit.empty() ? "" : " " + juce::String(v.unit)), c));
+    } else h.left.push_back(pill(Icon::Motion, juce::String(unsigned(motion.size()))));
     h.right.push_back(tag_of(s, s.ui.track));
     SoftKeys keys {{"SEQUENCES", "ROLL", "MOTION"}, 2, c};
     if (mod_shown(s.ui)) { keys.dots[2] = 3; keys.dot_at[2] = 0; } // B3's cycle: MOTION, MOD, MACRO (pages/mod_page.cpp)
