@@ -10,6 +10,7 @@
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_sounds.h"
 #include "melodee/model/slice_banks.h"
+#include "melodee/shell/slices_to_pads.h"
 #include <algorithm>
 
 namespace melodee {
@@ -56,6 +57,18 @@ void step_slice_bank(Context& c, int way) {
     c.notice(std::string("Bank ") + char('A' + bank) + ": slices " + std::to_string(first) + "-" + std::to_string(last));
 }
 
+// Chop with TO PADS' cards open: the bank the slices start in, A-H round, and the pad they go on first (the filled
+// pads skipped; shell/slices_to_pads.h).
+void step_to_pads_bank(Context& c, int way) {
+    auto& ui = c.ui;
+    const int banks = int(sampler_banks);
+    ui.to_pads_bank = uint8_t((int(ui.to_pads_bank % banks) + way % banks + banks) % banks);
+    const unsigned first = slices_first_pad(c.track().pads, ui.to_pads_bank);
+    char label[4];
+    if (first < sampler_pads) { pad_label(first, label); c.notice(std::string("Slices from ") + label); }
+    else { pad_label(ui.to_pads_bank * (sampler_pads / sampler_banks), label); c.notice(std::string("No empty pad from ") + label); }
+}
+
 // Roll on a synth: the pads an octave up or down, and the notes they now play.
 void step_octave(Context& c, int way) {
     auto& t = c.track();
@@ -82,6 +95,7 @@ void pad_bank_button(Context& c, bool pressed) {
     if (ui.page == PageId::Punch) { c.step_punch_bank(ui.shift ? -1 : 1); return; } // the next bank of punches
     if (ui.page == PageId::Mixer) { ui.mixer_bank = ui.mixer_bank ? 0 : 1; return; } // the tracks, or the submixes, buses, input and master
     if (ui.page == PageId::Song && !ui.song_export && !ui.jam_sheet) { song_view_all(c); return; } // issue 60: every lane, or the track's
+    if (ui.page == PageId::Chop && ui.sheet_open) { step_to_pads_bank(c, ui.shift ? -1 : 1); return; } // where TO PADS starts
     if (ui.page == PageId::Chop) { step_slice_bank(c, ui.shift ? -1 : 1); return; } // the next sixteen slices
     if (sounds_open(ui)) { sounds_bank_step(c, ui.shift ? -1 : 1); return; } // Step Edit's sounds on the pads: their bank
     if (c.track().engine == EngineKind::Sampler || drum_pads(c.track()) || prog_pads(c.track())) { step_bank(c, ui.shift ? -1 : 1); say_bank(c); return; }
@@ -96,6 +110,7 @@ bool pad_bank_move(Context& c, int way) {
     else if (ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes) step_pattern_bank(c, way);
     else if (ui.page == PageId::Punch) c.step_punch_bank(way);
     else if (ui.page == PageId::Mixer) ui.mixer_bank = way > 0 ? 1 : 0;
+    else if (ui.page == PageId::Chop && ui.sheet_open) step_to_pads_bank(c, way);
     else if (ui.page == PageId::Chop) step_slice_bank(c, way);
     else if (c.track().engine == EngineKind::Sampler || drum_pads(c.track()) || prog_pads(c.track())) { step_bank(c, way); say_bank(c); }
     else c.notice("Banks: kit, Drums and Prog tracks");

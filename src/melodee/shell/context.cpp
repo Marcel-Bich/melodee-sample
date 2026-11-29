@@ -37,6 +37,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/pad_gap.h"
 #include "melodee/shell/track_copy.h"
+#include "melodee/shell/slices_to_pads.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/name_suggest.h"
@@ -2235,10 +2236,18 @@ void Context::follow_tempos() {
 
 bool Context::host_recording() const { return host.recorder().state() != TakeRecorder::State::Idle; }
 
-void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
+unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank) {
     auto& t = track();
     uint32_t frames = ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].frames : 0;
-    if (!frames || (play == SlicePlay::Kit && !library)) return;
+    if (!frames || (play == SlicePlay::Kit && !library)) return 0;
+    // From pad 1 of `bank` (TO PADS' sheet, PAD BANK), the filled pads skipped, up to H16; none free there: nothing
+    // changes, Chop stays and says so.
+    const unsigned first = slices_first_pad(t.pads, bank);
+    if (first >= sampler_pads) {
+        char label[4]; pad_label((bank % sampler_banks) * (sampler_pads / sampler_banks), label);
+        notice(std::string("No empty pad from ") + label);
+        return 0;
+    }
     // The pad chopped (the last pad, a region of the sample inside the chop's or the region itself; else the first
     // holding the region): each slice takes its values.
     auto chopped = [&](const PadSound& p) { return p.sample == ui.chop_sample && p.start == ui.chop_from && p.end == ui.chop_to; };
@@ -2261,7 +2270,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
         send_pad(ui.track, pad);
         edit.pads_after.emplace_back(uint8_t(pad), pad_state(t, pad));
     };
-    unsigned pad = 0, laid = 0;
+    unsigned pad = first, laid = 0;
     std::string said;
     if (play == SlicePlay::Kit) { // one pad a sound, kicks first; the hats in one mute group
         const unsigned from = chop_cut_slot(); // with CLEAN on: the sounds and the pads from the DRUMS stem
@@ -2286,7 +2295,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
         if (laid) said = "Kit: " + std::to_string(laid) + (laid == 1 ? " sound" : " sounds") + (hats ? ", hats in mute group " + std::to_string(group) : "");
     } else {
         for (unsigned n = 0; n < ui.slices.count && n < max_slices; ++n) {
-            while (pad < sampler_pads && t.pads[pad].used()) ++pad; // from the first free pad on
+            while (pad < sampler_pads && t.pads[pad].used()) ++pad; // from the first free pad on, the filled skipped
             if (pad >= sampler_pads) break;
             lay(pad, slice_pad(parent, ui.slices, n, frames, play, group));
             keys[n] = int(sampler_first_note + pad);
@@ -2320,6 +2329,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
     }
     if (laid) edits.push(std::move(edit));
     if (!said.empty()) notice(said);
+    return laid;
 }
 
 // A track chain changed shape: motion on its effects named slots that now

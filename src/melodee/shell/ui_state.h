@@ -246,6 +246,7 @@ struct UiState {
     bool held_created = false, held_edited = false;
     bool sheet_open = false;  // a sheet behind Push: Roll's note, a chain's device, a project's file
     uint8_t sheet_row = 0;
+    uint8_t to_pads_bank = 0; // Chop's TO PADS: the bank the slices start in (PAD BANK on its sheet, shell/slices_to_pads.h)
     // Samples' LOAD KIT sheet (Push on a KIT, or a bank file of several banks, over a kit track,
     // shell/project_jobs.cpp): the kit read, how many pads each of its banks fills, and which of its banks goes into
     // each bank of the track (-1 none). `save`: the SAVE BANK sheet instead (Shift + Sample Select): `pads` the

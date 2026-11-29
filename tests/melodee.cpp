@@ -75,6 +75,7 @@
 #include "melodee/shell/step_sounds.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/pad_colour.h"
+#include "melodee/shell/slices_to_pads.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/settings.h"
@@ -6844,6 +6845,22 @@ void zero_snap() {
         Settings picked; picked.slice_play = 2;
         back.read(picked.text());
         CHECK(back.slice_play == 2);
+    }
+    // TO PADS' start (shell/slices_to_pads.h): the first empty pad from pad 1 of the bank picked, the filled skipped,
+    // none past H16; the sheet opens on the bank of the kit's first empty pad (A when every pad is filled).
+    {
+        std::array<PadSound, sampler_pads> pads {};
+        CHECK(slices_first_pad(pads, 0) == 0 && slices_first_pad(pads, 2) == 32 && slices_start_bank(pads) == 0);
+        for (unsigned p = 0; p < 20; ++p) pads[p].sample = 1; // A01-B04 filled
+        CHECK(slices_first_pad(pads, 0) == 20 && slices_first_pad(pads, 1) == 20 && slices_start_bank(pads) == 1);
+        pads[32].sample = 1; pads[33].sample = 1; pads[35].sample = 1; // C01, C02 and C04 filled
+        CHECK(slices_first_pad(pads, 2) == 34 && slices_first_pad(pads, 10) == 34); // C03; bank 10 is C again
+        for (unsigned p = 112; p < sampler_pads; ++p) pads[p].sample = 1; // H filled: nothing from H01 on
+        CHECK(slices_first_pad(pads, 7) == sampler_pads && slices_first_pad(pads, 6) == 96);
+        for (auto& p : pads) p.sample = 1;
+        CHECK(slices_start_bank(pads) == 0 && slices_first_pad(pads, 0) == sampler_pads);
+        char label[4]; pad_label(slices_first_pad(std::array<PadSound, sampler_pads> {}, 2), label);
+        CHECK(std::string(label) == "C01");
     }
     // TO PADS' pattern (Live's Slice to New MIDI Track): the slices' notes where they fall, as the pads play them.
     {

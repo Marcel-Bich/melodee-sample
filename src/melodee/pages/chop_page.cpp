@@ -36,7 +36,10 @@
 // the last pick, kept with the settings; the wheel moves, Push lays them, B1
 // BACK), then lays every slice onto pads from the first free one as regions
 // of the same file (MONO: one mute group; THRU: that, each on to the
-// region's end). The PATTERN card (Push turns it on or off, the cards stay)
+// region's end). The sheet's FROM pad is the first free one from pad 1 of the
+// bank it opens on (the kit's first free pad's); PAD BANK / SHIFT + PAD BANK
+// steps that bank while it is open (shell/slices_to_pads.h), the filled pads
+// skipped; none free from there, the cards stay and say so. The PATTERN card (Push turns it on or off, the cards stay)
 // writes a pattern of the slices too, as Live's Slice to New MIDI Track
 // (Context::chop_to_pads; one undo step with the pads); B1
 // drops the chop; B2 is free: Zero Snap is always on (every cut onto a zero
@@ -51,6 +54,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/chop.h"
+#include "melodee/shell/slices_to_pads.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/ui/widgets.h"
@@ -319,9 +323,10 @@ void draw(Paint& p, const Snapshot& s) {
         CardSheet m;
         m.chip = "TO PADS"; m.chip_colour = c; m.accent = c;
         m.title = juce::String(slices.count) + " slices";
-        unsigned first = 0;
-        while (first < sampler_pads && s.track().pads[first].used()) ++first;
-        if (first < sampler_pads) { char label[4]; pad_label(first, label); m.detail = "from " + juce::String(label); }
+        const unsigned first = slices_first_pad(s.track().pads, s.ui.to_pads_bank); // from the bank PAD BANK picked
+        char label[4];
+        if (first < sampler_pads) { pad_label(first, label); m.detail = "from " + juce::String(label); }
+        else { pad_label((s.ui.to_pads_bank % sampler_banks) * (sampler_pads / sampler_banks), label); m.detail = "no empty pad from " + juce::String(label); }
         m.items[0] = card_item(Icon::Layers, slice_play_name(SlicePlay::Poly), "overlap");
         m.items[1] = card_item(Icon::OneShot, slice_play_name(SlicePlay::Mono), "one at a time");
         m.items[2] = card_item(Icon::ArrowRight, slice_play_name(SlicePlay::Thru), "on to the end");
@@ -386,10 +391,10 @@ void lay(Context& c) {
         if (c.store) c.store->save_settings(ui.settings.text());
         return;
     }
-    ui.sheet_open = false;
     ui.settings.slice_play = uint8_t(ui.sheet_row % unsigned(SlicePlay::Count));
     if (c.store) c.store->save_settings(ui.settings.text());
-    c.chop_to_pads(SlicePlay(ui.settings.slice_play), ui.settings.slice_pattern);
+    if (!c.chop_to_pads(SlicePlay(ui.settings.slice_play), ui.settings.slice_pattern, ui.to_pads_bank)) return; // none laid: the cards stay
+    ui.sheet_open = false;
     c.open(PageId::Stage); // the slices' sound (Sample held shows their pads)
 }
 
@@ -427,7 +432,10 @@ void soft(Context& c, int key) {
     if (key == 0 && ui.chop_cleaning) { if (c.library) c.library->stop_stems(); return; } // CANCEL: CLEAN's stems called off
     if (key == 0) c.back();
     if (key == 1 && ui.chop_mode == ChopMode::Auto) c.chop_clean_key();
-    if (key == 2 && ui.slices.count) { ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count)); } // asks: POLY, MONO, THRU or KIT
+    if (key == 2 && ui.slices.count) { // asks: POLY, MONO, THRU or KIT, from the bank of the kit's first free pad
+        ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count));
+        ui.to_pads_bank = slices_start_bank(c.track().pads);
+    }
 }
 } // namespace
 

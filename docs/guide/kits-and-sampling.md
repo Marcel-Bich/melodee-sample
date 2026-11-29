@@ -372,7 +372,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **SHIFT** + encoder | Move that cut to the next or previous hit. |
 | **−** / **+** | The slice before / after. |
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
-| **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. |
+| **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. On the **TO PADS** sheet: the bank the slices start in. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
 | **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
@@ -499,7 +499,10 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 1. Press **B3** (**TO PADS**). The sheet shows the number of slices and the
    first empty pad they go on, such as **from A05**. It starts on your last
    choice.
-2. Turn the encoder to **POLY**, **MONO**, **THRU** or **KIT**:
+2. To start in another bank, press **PAD BANK** (**SHIFT** + **PAD BANK**
+   for the bank before). The sheet shows the first empty pad from that
+   bank's pad 1, such as **from C01**.
+3. Turn the encoder to **POLY**, **MONO**, **THRU** or **KIT**:
    - **POLY**: slices play over each other.
    - **MONO**: one slice at a time. The slices share a mute group.
    - **THRU**: one slice at a time, and each plays on to the end of the
@@ -508,8 +511,11 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
      of a break, say) share one pad, which gets the longest of them. Kicks
      come first, then snares, hats and the rest. The hats share a mute group.
      The card shows how many sounds there are.
-3. Push the encoder. The slices go on the empty pads from that pad on, and
+4. Push the encoder. The slices go on the empty pads from that pad on, and
    Stage opens.
+
+Filled pads are skipped: the slices go around them. With no empty pad from
+the bank on, the sheet shows **no empty pad from C01** and stays open.
 
 **B1** (**BACK**) closes the sheet. MONO, THRU and KIT's hats use the chopped
 pad's mute group, or the first free one. Slices put on pads keep the chopped pad's

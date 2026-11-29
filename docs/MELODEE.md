@@ -1958,7 +1958,11 @@ the file holds, to the bit.
   recorded), KIT's on its sound's pad, into the track's pattern when empty,
   else the first empty one, which then plays; one undo step with the pads,
   a Seq Record take ended first as Undo ends it)
-  and lays the slices on pads, B1 CANCEL drops
+  and lays the slices on pads (from the first empty pad of the bank the
+  cards show: the kit's first empty pad's when they open, PAD BANK / Shift +
+  PAD BANK stepping it A-H round while they are open, filled pads skipped;
+  none free from there, the cards stay and say so; shell/slices_to_pads.h),
+  B1 CANCEL drops
   the chop. As on the MPC, slices belong to the sample and live in its WAV
   file (the `atem` and `slic` chunks, `shell/mpc_wav_slices.cpp`; beside
   them Melodee's own `mlch` chunk, JSON, which other software passes over:
