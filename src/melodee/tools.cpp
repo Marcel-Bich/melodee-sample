@@ -2029,7 +2029,7 @@ const Preview previews[] {
          s.files_folder = recent_list; s.files_top = false;
          struct Row { std::string path; const char* name; const char* where; bool kit, instrument; };
          const Row rows[] {{demo_pack("Dust Kits") + "/Kit-Dust Heavy.xpm", "KIT-DUST HEAVY", "Dust Kits", true, false},
-                           {demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty", "ORGAN-VELVET COMBO", "Velvet Organs Vol. 2", false, true},
+                           {demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty", "ORGAN-VELVET COMBO", "", false, true}, // a folder over 14 characters: no name, its cover
                            {"/media/card/Samples/Loops/Bass Loop.wav", "BASS LOOP", "Loops", false, false},
                            {demo_pack("Tape Keys") + "/Keys-Tape Rhodes.xpm", "KEYS-TAPE RHODES", "Tape Keys", false, true},
                            {"/media/card/Samples/Break.wav", "BREAK", "Samples", false, false}};

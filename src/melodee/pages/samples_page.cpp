@@ -267,13 +267,14 @@ void draw_list(Paint& p, const Snapshot& s) {
         }
         // On STARRED and RECENT the folder it is in; or its cover (mock 5C), which says where it is from, and then
         // what it is: KIT, a format, the sample's own.
-        if (in_list && !file.where.empty()) {
+        // (A folder's name over 14 characters is left out: an expansion's always is, its cover is not.)
+        if (in_list) {
             const auto art = packs::known_art(file.path);
             if (art && !art->empty()) {
                 r.picture = file.path;
                 if (file.kit) r.fact = "KIT";
                 else if (r.fact.isEmpty() && !file.folder) r.fact = file.instrument ? format : juce::String("WAV");
-            } else r.fact = name_case(juce::String(file.where));
+            } else if (!file.where.empty()) r.fact = name_case(juce::String(file.where));
         }
         if (r.current && heard.shown && !file.folder && !file.bank) { // the time heard of its length
             char now[16], of[24];
