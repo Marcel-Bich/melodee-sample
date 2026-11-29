@@ -123,9 +123,11 @@ void set_fader_target(Context& c, unsigned target) {
     c.notice("Fader: " + std::string(fader_target_name(FaderTarget(target))) + ", pinned");
 }
 
-void learn_fader(Context& c, const Binding& b, unsigned pot) {
+void learn_fader(Context& c, const Binding& card, unsigned pot) {
     auto& t = c.track();
     if (!t.used() || c.ui.settings.fader_lock) return; // Fader lock: a pot turned leaves the fader where it is
+    // Motion's card (Binding::Kind::MotionLane): the lane's own card, the one its turn turns (Context::apply)
+    const Binding b = card.kind == Binding::Kind::MotionLane ? lane_binding(t, c.ui.track % track_count, int(card.id), &c.project, true) : card;
     auto learned = fader_follow(t, c.ui.track, b, c.ui.page == PageId::FaderPage);
     if (!learned.learned()) return; // not one of the track's values (a tempo, a pattern's length, a bus's effect): it keeps what it has
     learned.pot = uint8_t(pot % 3);

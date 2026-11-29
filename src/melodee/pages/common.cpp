@@ -365,6 +365,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::MotionLane: { // Motion's K1-K3: the lane's own card under the lane's name ("A03 LEVEL")
         const int lane = int(b.id);
         Binding own = lane_binding(track, s.ui.track % track_count, lane, &s.project, true);
+        own.value = std::clamp(b.value, own.min, own.max); // its value, or drawing the point's under the cursor (motion_point_on)
         auto m = motion_param(track, lane, &s.project);
         if (own.bound()) describe_card(s, own, c);
         else if (m.info) { auto shown = show(*m.info, b.value); c.value = shown.value; c.unit = shown.unit; c.bipolar = bipolar(*m.info); c.fill = gauge_of(*m.info, b.value); }
