@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/app_profile.h"
 
 namespace melodee {
 
@@ -10,6 +11,8 @@ PadJob pad_job(const UiState& ui) {
 }
 
 const PageSpec& page_spec(PageId page) {
+    if (const auto own = app_profile().page_spec) // an app built from Melodee's code with its own page (shell/app_profile.h)
+        if (const PageSpec* spec = own(page)) return *spec;
     switch (page) {
     case PageId::Keys: return keys_page;
     case PageId::Sounds: return sounds_page;

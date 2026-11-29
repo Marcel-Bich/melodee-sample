@@ -1513,6 +1513,13 @@ void button_remap() {
         { Settings rowless = basic; rowless.read(""); CHECK(rowless.full_features); } // no row read: Full, whatever came before
         UiState f; f.track = 0; f.page = PageId::Stage;
         CHECK(full_features(f) && menu_tile_shown(f, 7) && !menu_tile_shown(f, 9) && looper_shown(f) && follow_shown(f) && new_pick_count(f) == 5);
+        // An app built from Melodee's code (shell/app_profile.h): Basic whatever Settings says, and pages it leaves shut.
+        CHECK(!page_hidden(PageId::Roll));
+        app_profile().basic_only = true;
+        app_profile().page_hidden = [](PageId page) { return page == PageId::Roll; };
+        CHECK(!full_features(f) && !looper_shown(f) && page_hidden(PageId::Roll) && !page_hidden(PageId::Stage));
+        app_profile() = AppProfile {};
+        CHECK(full_features(f) && !page_hidden(PageId::Roll));
         f.settings.full_features = false;
         // GO: MOTION and LOOPER are left out (pad 10 is free since the mixer); the other tiles keep their pads; the
         // wheel passes over them.

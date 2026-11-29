@@ -7,7 +7,27 @@
 BASE_SRC := base/src
 TARGET := build/melodee
 APP_SOURCES := $(wildcard src/*.cpp src/*/*.cpp src/*/*/*.cpp)
+# An app built from Melodee's code in its own repository (sample-purist), with
+# this repository as a submodule: its Makefile runs make here with APP_DIR (its
+# checkout) and APP_NAME. Its src/*.cpp and src/*/*.cpp take the place of
+# src/main.cpp, built into build/obj/app/; the binary is
+# $(APP_DIR)/build/$(APP_NAME). Unset, the build is Melodee's.
+ifdef APP_DIR
+APP_NAME ?= app
+TARGET := $(APP_DIR)/build/$(APP_NAME)
+APP_SOURCES := $(filter-out src/main.cpp,$(APP_SOURCES))
+APP_OWN := $(wildcard $(APP_DIR)/src/*.cpp $(APP_DIR)/src/*/*.cpp)
+endif
 include base/base.mk
+ifdef APP_DIR
+APP_OWN_OBJECTS := $(patsubst $(APP_DIR)/src/%.cpp,build/obj/app/%.o,$(APP_OWN))
+OBJECTS += $(APP_OWN_OBJECTS)
+$(TARGET): $(APP_OWN_OBJECTS)
+build/obj/app/%.o: $(APP_DIR)/src/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) -I$(APP_DIR)/src $(CXXFLAGS) -Wall -Wextra -Werror -c $< -o $@
+-include $(APP_OWN_OBJECTS:.o=.d)
+endif
 
 # The core's objects sit beside Melodee's own in build/obj/melodee/, as
 # when they lived in src/ (layout test: no file in both).

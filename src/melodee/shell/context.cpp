@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/note_jobs.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/packs.h"
 #include "melodee/shell/motion_points.h"
 #include "melodee/shell/levels_keys.h"
@@ -332,6 +333,7 @@ void Context::browse_for_track() {
 }
 
 void Context::open(PageId page) {
+    if (page_hidden(page)) return; // an app built from Melodee's code without this page (shell/app_profile.h)
     if (page != PageId::Scenes) ui.scene_capture = false; // CAPTURE waits for a pad on Scenes only
     ui.sounds_step = -1; // Step Edit's sounds on the pads close with any page opened (shell/step_sounds.h)
     if (page == PageId::Samples) browse_for_track();
