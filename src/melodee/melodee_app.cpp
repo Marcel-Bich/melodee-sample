@@ -9,6 +9,7 @@
 #include "surface/pads.h"
 #include "drivers/power_button.h"
 #include "drivers/sd_update.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
 #include "melodee/pages/page.h"
@@ -574,7 +575,7 @@ void MelodeeApp::service(Hardware& hardware) {
     input_route.service(hardware, session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1);
     host.looper().service(); // the Looper's memory in and out, its fits (docs/LOOPER.md)
     card_access(hardware);
-    card_update(hardware);
+    if (melodee::app_profile().card_updates) card_update(hardware);
     web_service(hardware);
     // The card is Melodee's only while the base has it home: nothing reads or writes it meanwhile.
     if (hardware.card.status().state == CardShareState::Home && !warm_card(hardware)) {

@@ -23,6 +23,9 @@ struct AppProfile {
     // The MPC's blank project (an .xpj's bytes) that NEW, and a start with nothing to reopen, open under
     // stock_projects: a project made here is the MPC's own from the start.
     std::vector<uint8_t> (*blank_project)() = nullptr;
+    // Melodee's release zips on the card (or sent from the web page) offered and installed (shell/update.h). Off for
+    // an app without releases of its own yet: a Melodee zip would install Melodee in its place.
+    bool card_updates = true;
 };
 
 
