@@ -931,8 +931,11 @@ void Context::apply(const Binding& b, int value) {
     case Kind::TrimZoom: ui.trim_zoom = uint8_t(value); ui.trim_focus = uint8_t(b.id % 3); ui.trim_view = {}; break;
     case Kind::PadLoopPoint: { // turning it lets go of Loop Lock, as the point moves off the start
         auto was = trim_view(project, ui);
-        pad().loop_start = uint32_t(value);
-        if (pad().loop_lock) { pad().loop_lock = false; notice("Loop Lock off"); }
+        if (pad().loop_lock && stock_sample_mode()) pad().start = uint32_t(value); // the stock app's: Loop and Start move together, still locked
+        else {
+            pad().loop_start = uint32_t(value);
+            if (pad().loop_lock) { pad().loop_lock = false; notice("Loop Lock off"); }
+        }
         send_pad(ui.track, t.last_pad);
         trim_moved(was);
         break;

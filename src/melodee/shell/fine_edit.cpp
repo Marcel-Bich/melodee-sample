@@ -49,7 +49,9 @@ void Context::fine_edit(const Binding& b, int delta) {
                                                       : int64_t(fine_step(view)) * steps;
         if (b.kind == K::PadStart) { exact.min = 0; exact.max = int(last); }
         if (b.kind == K::PadEnd) { exact.min = int(h.start + 1); exact.max = int(h.frames); }
-        if (b.kind == K::PadLoopPoint) { exact.min = int(h.start); exact.max = int(std::max(h.start + 1, last)); }
+        const auto& track = project.tracks[ui.track % track_count];
+        const bool together = stock_sample_mode() && track.pads[track.last_pad % sampler_pads].loop_lock; // Loop moves Start
+        if (b.kind == K::PadLoopPoint) { exact.min = together ? 0 : int(h.start); exact.max = int(std::max(h.start + 1, last)); }
         int64_t at = int64_t(h.at(ui.trim_focus % 3)) + step;
         apply(exact, int(std::clamp<int64_t>(at, exact.min, exact.max)));
         return;

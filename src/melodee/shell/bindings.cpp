@@ -607,8 +607,9 @@ std::array<Binding, 3> pad_page_bindings(const Project& project, const Track& tr
         if (!h.frames) return {};
         FrameView view = ui.trim_zoom ? trim_view(project, ui) : FrameView {};
         uint32_t last = h.end > h.start ? h.end - 1 : h.start;
+        const bool together = stock_sample_mode() && pad.loop_lock; // the stock app's Loop Lock: Loop moves Start with it, both ways
         return {handle_card(Kind::PadStart, 0, h.start, 0, last, view), handle_card(Kind::PadEnd, 0, h.end, h.start + 1, h.frames, view),
-                handle_card(Kind::PadLoopPoint, 0, std::min(h.loop, last), h.start, std::max(h.start + 1, last), view)};
+                handle_card(Kind::PadLoopPoint, 0, std::min(h.loop, last), together ? 0 : h.start, std::max(h.start + 1, last), view)};
     }
     if (!track.sampled()) return {};
     switch (page) { // Melodee's kit-wide pages, with or without a pad

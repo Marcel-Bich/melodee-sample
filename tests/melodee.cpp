@@ -1639,6 +1639,11 @@ void button_remap() {
             CHECK(stage_bindings(kp, u, kpat, true)[1].kind == Binding::Kind::PadDecayFrom && stage_bindings(kp, u, kpat, true)[0].kind == Binding::Kind::PadAttack);
             kit.pads[0].play = PadPlay::Gate;
             CHECK(stage_bindings(kp, u, kpat, true)[1].kind == stage_bindings(kp, u, kpat, false)[1].kind);
+            kp.samples.edit(0).frames = 44100; kit.pads[0].start = 4410; kit.pads[0].loop_lock = true; // Trim: under Loop Lock, Loop turns Start both ways
+            stage_go(u, 0, 0);
+            CHECK(stage_bindings(kp, u, kpat, false)[2].kind == Binding::Kind::PadLoopPoint && stage_bindings(kp, u, kpat, false)[2].min == 0);
+            app_profile().stock_sample_mode = false;
+            CHECK(stage_bindings(kp, u, kpat, false)[2].min > 0); // Melodee's: from the start up (a turn lets go of the lock)
             app_profile() = AppProfile {};
             CHECK(&stage_table(EngineKind::Sampler) == &stage_groups(EngineKind::Sampler));
         }
