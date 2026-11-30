@@ -137,4 +137,15 @@ bool write(std::string& xml, const Settings& s) {
     return changed;
 }
 
+xpj::StockMidi project_midi(const std::string& xml) {
+    xpj::StockMidi midi; // External MIDI, 20-0 (stock 1.4.0.8, MIDI Port 0)
+    if (number(xml, "AC5xMidiProperties.MidiPort", 0) == int(MidiPort::Usb)) {
+        midi.port_name = "USB MIDI Port";
+        midi.port_id = "28-0";
+    }
+    midi.in_channel = number(xml, "AC50MidiProperties.ChannelIn", 0);
+    midi.out_channel = number(xml, "AC50MidiProperties.ChannelOut", 0);
+    return midi;
+}
+
 } // namespace melodee::stock_settings

@@ -1538,6 +1538,12 @@ void button_remap() {
         CHECK(one.midi.out_channel == 1 && !stock_settings::write(factory, one) && factory.find("val=\"0\"") != std::string::npos);
         one.midi.out_channel = 16;
         CHECK(stock_settings::write(factory, one) && factory.find("val=\"16\"") != std::string::npos);
+        // What the stock app writes from them into every project: MIDI Port's device, the channel entries as held.
+        const auto usb = stock_settings::project_midi(xml);
+        CHECK(usb.port_name == "USB MIDI Port" && usb.port_id == "28-0" && usb.in_channel == 0 && usb.out_channel == 4 && usb.os == "Linux");
+        const auto fresh = stock_settings::project_midi("  <VALUE name=\"AC5xMidiProperties.MidiPort\" val=\"0\"/>\r\n"
+                                                        "  <VALUE name=\"AC50MidiProperties.ChannelIn\" val=\"3\"/>\r\n");
+        CHECK(fresh.port_name == "External MIDI" && fresh.port_id == "20-0" && fresh.in_channel == 3 && fresh.out_channel == 0);
     }
     // Basic and Full (shell/features.h, Settings::full_features): what Basic leaves out, and who starts on it.
     {

@@ -142,6 +142,14 @@ void write_stock_settings(const std::string& text) {
     if (stock_settings::write(xml, s)) write_whole(stock_settings::file_path, xml.data(), xml.size());
 }
 
+// The stock app's MIDI settings put into a project it is about to write, as it writes them into every project
+// (stock_settings.h project_midi); left as they are without its settings file.
+void stock_midi_into(xpj::Document& document) {
+    const auto bytes = read_file(stock_settings::file_path);
+    if (xpj::Value* data = document.root.find("data"); data && !bytes.empty())
+        xpj::apply_stock_midi(*data, stock_settings::project_midi(std::string(bytes.begin(), bytes.end())));
+}
+
 // Where a project or folder made while `folder` is in view goes: nothing is written to the stock app's folders.
 std::string write_dir(const std::string& root, const std::string& folder) {
     return folder.empty() || in_stock(folder) || on_internal(folder) || on_card_top(folder) ? root : root + "/" + folder;
@@ -621,6 +629,7 @@ bool ProjectStore::save_stock(const Request& r) {
                 error.clear();
             }
         }
+    stock_midi_into(document);
     const auto bytes = mpc_file_bytes(xpj::write(document));
     if (!write_whole(r.path, bytes.data(), bytes.size())) { publish_message("Could not save"); return false; }
     stock_open->document = std::move(document);
@@ -800,7 +809,7 @@ void ProjectStore::remember(const std::string& path) {
 // The stock app's temp project (stock_projects): `document` as its text, the file it stands for (the open project's
 // own, none while it has no file), and its samples: every file of `copy_all_from` (a project just loaded), or an empty
 // folder (`start_again`: NEW), else the samples already there and those in `copy` (put on pads since).
-void ProjectStore::write_temp(const xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy,
+void ProjectStore::write_temp(xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy,
                               bool start_again) {
     std::error_code error;
     fs::create_directories(temp_data, error);
@@ -821,6 +830,7 @@ void ProjectStore::write_temp(const xpj::Document& document, const std::string& 
         error.clear();
     }
     // Written only when its text changed: a setting, a page or an undo back to where it was leaves the files alone.
+    stock_midi_into(document);
     const std::string text = xpj::write(document);
     if (mpc_file_text(read_file(temp_file)) != text) {
         const auto bytes = mpc_file_bytes(text);

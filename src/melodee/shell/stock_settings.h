@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/shell/settings.h"
+#include "melodee/shell/xpj_upgrade.h"
 #include <string>
 
 // The stock app's settings file, shared by an app that keeps to the stock app (shell/app_profile.h stock_projects):
@@ -27,5 +28,10 @@ bool set_value(std::string& xml, const std::string& name, const std::string& tex
 void read(const std::string& xml, Settings& settings);
 // The mapped entries written from `settings` where they differ; true when the text changed.
 bool write(std::string& xml, const Settings& settings);
+
+// What the stock app writes from these settings into every project it writes (core shell/xpj_upgrade.h
+// apply_stock_midi): MIDI Port's device as stock 1.4.0.8 names it on the MPC Sample (External "External MIDI" "20-0",
+// USB "USB MIDI Port" "28-0"), the In and Out Channel entries as the file holds them; an entry the file lacks is 0.
+xpj::StockMidi project_midi(const std::string& xml);
 
 } // namespace melodee::stock_settings
