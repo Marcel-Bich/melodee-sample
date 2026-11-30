@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/chrome.h"
+#include "melodee/ui/app_look.h"
 #include <algorithm>
 
 namespace melodee::ui {
@@ -85,6 +86,7 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
         seen->keys = keys.labels;
         for (size_t k = 0; k < 3; ++k) seen->back[k] = keys.icons[k] == KeyIcon::Back;
     }
+    if (const auto own = app_look().soft_keys) { own(p, keys); return; } // an app's own row (ui/app_look.h)
     float column = zone::width / 3.0f;
     // One baseline for the row: when any key has page dots, every label sits up to leave them room.
     bool dotted = false;
@@ -143,6 +145,7 @@ float lines_chip(Paint& p, const HeaderItem& it, const juce::StringArray& lines,
 } // namespace
 
 void header(Paint& p, const Header& h) {
+    if (const auto own = app_look().header) { own(p, h); return; } // an app's own row (ui/app_look.h)
     auto tempo = plain(colour::text, type::bpm, Weight::Medium);
     // Two chips at most: the state chips come first (header_of), a page's own after them.
     std::vector<HeaderItem> left(h.left.begin(), h.left.begin() + std::min<size_t>(h.left.size(), 2));

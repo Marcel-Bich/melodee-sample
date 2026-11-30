@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/widgets.h"
+#include "melodee/ui/app_look.h"
 #include "melodee/ui/covers.h"
 #include <algorithm>
 #include <cmath>
@@ -296,6 +297,7 @@ void card_sheet(Paint& p, const CardSheet& m) {
 }
 
 void confirm_sheet(Paint& p, const ConfirmSheet& s) {
+    if (const auto own = app_look().confirm_sheet) { own(p, s); return; } // an app's own (ui/app_look.h)
     bool foot = s.chip.isNotEmpty() || s.name.isNotEmpty() || s.undo;
     constexpr float w = 272, x = (zone::width - w) / 2, y = zone::picture_y + (zone::picture_h - 116) / 2; // the top stays put
     float h = foot ? 116 : s.lines[1].isEmpty() ? 70 : 86;
