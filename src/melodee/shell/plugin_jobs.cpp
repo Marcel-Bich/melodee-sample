@@ -362,7 +362,7 @@ bool Context::plugin_screen_input(ScreenKey key, int value) {
 }
 
 // MUTE or ERASE tapped on a plug-in's own page (not an effect's strip, where the chain's own jobs act): handed to it
-// when its page takes that button (melodee_screen.h keys()), asked now rather than from the panel's last refresh.
+// when its page takes that button (sample_screen.h keys()), asked now rather than from the panel's last refresh.
 bool Context::plugin_screen_key(ScreenKey key) {
     const auto at = plugin_screen_place(project, ui);
     if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen) return false;

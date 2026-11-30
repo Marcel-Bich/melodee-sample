@@ -8551,9 +8551,9 @@ void page_files() {
 
     // Files that cannot be used.
     PageFile bad;
-    CHECK(!read_page_file("{\"pages\": [", bad, why) && why == "not JSON Melodee can read");
-    CHECK(!read_page_file(R"({"plugin": {"name": "X"}, "pages": [{"name": "A"}]})", bad, why) && why == "no \"melodee-pages\": 1");
-    CHECK(!read_page_file(R"({"melodee-pages": 2, "plugin": {"name": "X"}, "pages": [{}]})", bad, why) && why == "version 2 is newer than this Melodee");
+    CHECK(!read_page_file("{\"pages\": [", bad, why) && why == "not JSON this host can read");
+    CHECK(!read_page_file(R"({"plugin": {"name": "X"}, "pages": [{"name": "A"}]})", bad, why) && why == "no \"sample-pages\": 1");
+    CHECK(!read_page_file(R"({"melodee-pages": 2, "plugin": {"name": "X"}, "pages": [{}]})", bad, why) && why == "version 2 is newer than this host");
     CHECK(!read_page_file(R"({"melodee-pages": 1, "pages": [{}]})", bad, why) && why == "names no plug-in");
     CHECK(!read_page_file(R"({"melodee-pages": 1, "plugin": {"lv2": "urn:x"}, "pages": []})", bad, why) && why == "has no pages");
     CHECK(read_page_file(R"({"melodee-pages": 1, "plugin": {"vst2": 1234}, "pages": [{"name": "A", "picture": {"kind": "spiral"}}], "skin": {}})", bad, why)

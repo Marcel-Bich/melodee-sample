@@ -35,11 +35,15 @@
 // /run the first time a plug-in loads. Plug-ins keep their presets
 // and settings under $HOME, which is read only on the MPC: before one opens,
 // $HOME points at Melodee/Plugin Data on the card.
+namespace sample_host {
+class CompanionHost;
+} // namespace sample_host
+
 namespace melodee {
 
 class EngineHost;
 class PluginHandle;
-class CompanionHost;
+using sample_host::CompanionHost;
 struct PluginSkin;
 
 using PluginStates = std::array<std::vector<uint8_t>, max_plugins>;
@@ -112,7 +116,7 @@ public:
     uint8_t screen_keys(unsigned entry) const;
     void set_screen_param(unsigned entry, unsigned k, int value);
     ScreenPicturePtr screen_picture() const;
-    // Companion screens (plugin/companion_screen.h, sdk/melodee-screen/melodee_companion.h). MIDI thread:
+    // Companion screens (plugin/companion_screen.h, sdk/sample-plugin-sdk/include/sample_companion.h). MIDI thread:
     // take_screen_requests() what the screens asked for since, to make as a pot turn does; set_param_index() one
     // parameter by its index in the plug-in (a companion's edit, 0..plugin_param_max) while the entry is still on
     // `generation`; screen_notice() why a screen stopped, once ("" none). screens() for `status`: entry:folder:state

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
-// A plug-in's own screen (sdk/melodee-screen/melodee_screen.h, docs/PLUGIN_SCREENS_PLAN.md) as the shell and the
+// A plug-in's own screen (sdk/sample-plugin-sdk/include/sample_screen.h, docs/PLUGIN_SCREENS_PLAN.md) as the shell and the
 // pages see it: the picture it drew last, what the page in view tells it, and the inputs handed to it. The rack's
 // screen thread does the drawing (plugin/plugin_rack.h); the snapshot carries the newest picture to the pages, shared,
 // never in UiState (plain values only). No JUCE here.
@@ -17,7 +17,7 @@ constexpr unsigned picture_width = 320, picture_page_rows = 218, picture_strip_r
 
 struct ScreenPicture {
     uint8_t entry = no_plugin;     // whose (Project::plugins)
-    uint8_t area = 0;              // 0 the page, 1 a strip (MELODEE_SCREEN_PAGE, _STRIP)
+    uint8_t area = 0;              // 0 the page, 1 a strip (SAMPLE_SCREEN_PAGE, _STRIP)
     uint32_t serial = 0;           // a new number each new picture
     uint16_t width = picture_width, height = picture_page_rows;
     std::vector<uint32_t> pixels;  // width x height, 0xffRRGGBB
@@ -40,9 +40,9 @@ struct ScreenView {
     bool operator!=(const ScreenView& o) const { return !(*this == o); }
 };
 
-// An input on the page, numbered as MELODEE_SCREEN_WHEEL, _PUSH, _STEP, _MUTE and _ERASE are.
+// An input on the page, numbered as SAMPLE_SCREEN_WHEEL, _PUSH, _STEP, _MUTE and _ERASE are.
 enum class ScreenKey : uint8_t { Wheel = 0, Push = 1, Step = 2, Mute = 3, Erase = 4 };
-// The printed buttons a plug-in's page takes (its keys(), as MELODEE_SCREEN_KEY_MUTE and _ERASE are).
+// The printed buttons a plug-in's page takes (its keys(), as SAMPLE_SCREEN_KEY_MUTE and _ERASE are).
 constexpr uint8_t screen_key_mute = 1, screen_key_erase = 2;
 struct ScreenInput {
     ScreenKey key = ScreenKey::Wheel;

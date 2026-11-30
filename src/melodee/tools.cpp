@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/tools.h"
 #include "melodee/plugin/clap_instance.h"
-#include "melodee/plugin/companion_host.h"
+#include <sample_host/companion_host.h>
 #include "melodee/plugin/companion_screen.h"
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/plugin_pages.h"
@@ -51,7 +51,7 @@
 #include "drivers/usb_audio.h"
 #include "runtime/screen.h"
 #include "runtime/util.h"
-#include <melodee_screen.h>
+#include "melodee/plugin/screen_ids.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -897,11 +897,11 @@ void plugin_panel(Snapshot& s, unsigned entry, const char* name, const char* for
     s.ui.plugin_row[entry] = panel.row;
 }
 
-// The example skin (docs/examples/plugin-skin, Melodee Poly) on the panel's page, bound as the rack binds it: each
+// The example skin (sdk/sample-plugin-sdk/examples/page-skin, Melodee Poly) on the panel's page, bound as the rack binds it: each
 // control's parameter is the window's parameter of that name. The preview runs from the repository's top.
 void skin_panel(Snapshot& s) {
     auto& panel = s.ui.plugin_panel;
-    std::ifstream in("docs/examples/plugin-skin/melodee-pages.json");
+    std::ifstream in("sdk/sample-plugin-sdk/examples/page-skin/sample-pages.json");
     std::string text((std::istreambuf_iterator<char>(in)), {});
     PageFile file;
     std::string why;
@@ -910,7 +910,7 @@ void skin_panel(Snapshot& s) {
     std::vector<int> shown;
     for (unsigned k = 0; k < panel.window.size(); ++k) { names.push_back(panel.window[k].name); ids.push_back(std::to_string(k)); if (panel.window[k].used) shown.push_back(int(k)); }
     std::vector<std::string> problems;
-    s.plugin_skin = load_skin(file.skin, "docs/examples/plugin-skin", shown, names, ids, problems);
+    s.plugin_skin = load_skin(file.skin, "sdk/sample-plugin-sdk/examples/page-skin", shown, names, ids, problems);
     if (!s.plugin_skin) return;
     for (size_t n = 0; n < s.plugin_skin->pages.size(); ++n) {
         if (s.plugin_skin->pages[n].first != panel.page_name) continue;
@@ -1421,7 +1421,7 @@ const Preview previews[] {
     {"plugineditfilter", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 1); }}, // a page with a filter: its curve
     {"plugineditenv", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 2); }},    // a page with an envelope
     {"plugineditvalue", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 3); }},  // a page file's large values
-    {"pluginskin", [](Shell&, Snapshot& s) { // the example skin's FILTER page (docs/examples/plugin-skin), K1 turning
+    {"pluginskin", [](Shell&, Snapshot& s) { // the example skin's FILTER page (sdk/sample-plugin-sdk/examples/page-skin), K1 turning
          plugin_track(s, PluginStatus::Ready, 1); skin_panel(s); s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"pluginskinenv", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 2); skin_panel(s); }}, // its AMP ENV page
@@ -3780,7 +3780,7 @@ static int project_export(bool live, const char* path, const char* folder, const
 }
 
 namespace {
-// A plug-in's own screen (sdk/melodee-screen/melodee_screen.h) for its maker, without an MPC: opens the plug-in at
+// A plug-in's own screen (sdk/sample-plugin-sdk/include/sample_screen.h) for its maker, without an MPC: opens the plug-in at
 // `path` (a CLAP library's first, or a VST2 .so) as Edit on its PLUGIN track shows it and writes the screen into
 // `folder` as PNGs, 0.png and one after each step but wait. Steps: wheel:N, push, minus, plus, mute, erase, shift (held until shift again), k1:V, k2:V,
 // k3:V (a pot to V, 0..127, driving its parameter from then), play, stop, wait:MS.
@@ -3790,7 +3790,7 @@ std::unique_ptr<juce::AudioPluginInstance> open_plugin(const char* path, juce::S
     return Vst2Instance::load(file, 48000.0, 256, error);
 }
 
-// A VST2 plug-in as a companion screen's screen.json names it (sdk/melodee-screen/melodee_companion.h).
+// A VST2 plug-in as a companion screen's screen.json names it (sdk/sample-plugin-sdk/include/sample_companion.h).
 CompanionTarget companion_target(juce::AudioPluginInstance& plugin, bool clap) {
     juce::PluginDescription d;
     plugin.fillInPluginDescription(d);
@@ -3869,7 +3869,7 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
         screen = companion.get();
     } else {
         screen = dynamic_cast<ScreenSource*>(plugin.get());
-        if (!screen || !screen->hasScreen()) { std::printf("error=no screen (%s)\n", clap ? MELODEE_SCREEN_CLAP : MELODEE_SCREEN_VST2_CANDO); return 1; }
+        if (!screen || !screen->hasScreen()) { std::printf("error=no screen (%s)\n", clap ? SAMPLE_SCREEN_CLAP : SAMPLE_SCREEN_VST2_CANDO); return 1; }
     }
     plugin->prepareToPlay(48000.0, 256);
     std::error_code made;
@@ -3891,7 +3891,7 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
     std::snprintf(panel.format, sizeof(panel.format), "%s", clap ? "CLAP" : "VST2");
     panel.has_screen = panel.screen = true;
     std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
-    melodee_screen_frame_t frame {};
+    sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
     frame.height = picture_page_rows;
@@ -3965,17 +3965,17 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
         const std::string word = step.substr(0, colon);
         const int value = colon == std::string::npos ? 0 : std::atoi(step.c_str() + colon + 1);
         auto send = [&](uint32_t kind, int32_t v) {
-            melodee_screen_input_t in {kind, v, frame.shift};
+            sample_screen_input_t in {kind, v, frame.shift};
             bool used = false;
             screen->screenInput(in, used);
             requests();
         };
-        if (word == "wheel") send(MELODEE_SCREEN_WHEEL, value);
-        else if (word == "push") send(MELODEE_SCREEN_PUSH, 1);
-        else if (word == "minus") send(MELODEE_SCREEN_STEP, -1);
-        else if (word == "plus") send(MELODEE_SCREEN_STEP, 1);
-        else if (word == "mute") send(MELODEE_SCREEN_MUTE, 1);   // sent whatever keys() says: the plug-in's answer is what is tried
-        else if (word == "erase") send(MELODEE_SCREEN_ERASE, 1);
+        if (word == "wheel") send(SAMPLE_SCREEN_WHEEL, value);
+        else if (word == "push") send(SAMPLE_SCREEN_PUSH, 1);
+        else if (word == "minus") send(SAMPLE_SCREEN_STEP, -1);
+        else if (word == "plus") send(SAMPLE_SCREEN_STEP, 1);
+        else if (word == "mute") send(SAMPLE_SCREEN_MUTE, 1);   // sent whatever keys() says: the plug-in's answer is what is tried
+        else if (word == "erase") send(SAMPLE_SCREEN_ERASE, 1);
         else if (word == "shift") frame.shift = frame.shift ? 0 : 1;
         else if (word == "play" || word == "stop") frame.playing = word == "play" ? 1 : 0;
         else if (word.size() == 2 && word[0] == 'k' && word[1] >= '1' && word[1] <= '3') {
@@ -4036,7 +4036,7 @@ int companion_pair(const char* path, const std::string& folder) {
     CompanionHost helper;
     CompanionScreen sa(*a, helper, pack, 1), sb(*b, helper, pack, 2);
     std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
-    melodee_screen_frame_t frame {};
+    sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
     frame.height = picture_page_rows;
@@ -4045,7 +4045,7 @@ int companion_pair(const char* path, const std::string& folder) {
     for (auto& p : frame.pots) p = -1;
     auto draw = [&](CompanionScreen& s) { bool changed = false; s.takeRedraw(); s.screenDraw(frame, changed); };
     auto input = [&](CompanionScreen& s, uint32_t kind, int32_t value) {
-        melodee_screen_input_t in {kind, value, 0};
+        sample_screen_input_t in {kind, value, 0};
         bool used = false;
         s.screenInput(in, used);
     };
@@ -4058,13 +4058,13 @@ int companion_pair(const char* path, const std::string& folder) {
     auto controls = [](CompanionScreen& s) { std::array<int, 3> c {}; s.screenControls(c); return c; };
     const float a_before = a->getParameters()[2]->getValue(), b_before = b->getParameters()[2]->getValue();
     draw(sa);
-    input(sa, MELODEE_SCREEN_PUSH, 1); // edit K1, A's pitch (2)
-    for (int n = 0; n < 5; ++n) input(sa, MELODEE_SCREEN_WHEEL, 1);
+    input(sa, SAMPLE_SCREEN_PUSH, 1); // edit K1, A's pitch (2)
+    for (int n = 0; n < 5; ++n) input(sa, SAMPLE_SCREEN_WHEEL, 1);
     const size_t asked = apply(sa, *a);
     const float a_after = a->getParameters()[2]->getValue(), b_after = b->getParameters()[2]->getValue();
     const auto a_controls = controls(sa);
     draw(sb);
-    input(sb, MELODEE_SCREEN_STEP, 1); // B on its second row
+    input(sb, SAMPLE_SCREEN_STEP, 1); // B on its second row
     draw(sb);
     const auto b_controls = controls(sb);
     const size_t b_asked = apply(sb, *b);
@@ -4096,7 +4096,7 @@ int companion_render(const char* path, const std::string& out, const char* folde
     }
     plugin->prepareToPlay(48000.0, 256);
     std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
-    melodee_screen_frame_t frame {};
+    sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
     frame.height = picture_page_rows;
@@ -4119,7 +4119,7 @@ int companion_render(const char* path, const std::string& out, const char* folde
             frame.redraw_all = block == 0;
             screen->takeRedraw();
             screen->screenDraw(frame, changed);
-            melodee_screen_input_t in {MELODEE_SCREEN_STEP, block % 8 ? 1 : -1, 0};
+            sample_screen_input_t in {SAMPLE_SCREEN_STEP, block % 8 ? 1 : -1, 0};
             screen->screenInput(in, used);
         }
     }
@@ -4132,8 +4132,12 @@ int companion_render(const char* path, const std::string& out, const char* folde
 } // namespace
 
 std::optional<int> run_tool(int argc, char** argv) {
-    // A companion screen's process (plugin/companion_host.h), started by Melodee itself: first, before anything else.
-    if (argc == 2 && !std::strcmp(argv[1], "--melodee-companion-helper")) return companion_helper_main();
+    // A companion screen's process (sdk/sample-plugin-sdk, sample_host/companion_host.h), started by Melodee itself:
+    // first, before anything else. It also loads screens built against Melodee's earlier header (plugin/screen_ids.h).
+    if (argc == 2 && (!std::strcmp(argv[1], sample_host::companion_helper_arg) || !std::strcmp(argv[1], "--melodee-companion-helper"))) {
+        static const char* const earlier[] {legacy_screen::companion_entry, nullptr};
+        return sample_host::companion_helper_main(earlier);
+    }
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-monkey")) { // [SEED COUNT MOVES], build.sh's: 1 12 3000
         auto arg = [&](int n, unsigned fallback) { return argc > n ? unsigned(std::strtoul(argv[n], nullptr, 10)) : fallback; };
         return monkey(arg(2, 1), arg(3, 12), arg(4, 3000));
@@ -4163,7 +4167,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2]);
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
-    // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC
+    // Companion screens (sdk/sample-plugin-sdk/include/sample_companion.h): the plug-in with a package's screen, as the MPC
     // draws it; the plug-in's parameters for writing screen.json; a package checked against the plug-in.
     if (argc >= 5 && !std::strcmp(argv[1], "--melodee-companion-screen")) // PLUGIN PACKAGE DIR [STEP...]
         return plugin_screen(argv[2], argv[4], std::vector<std::string>(argv + 5, argv + argc), argv[3]);
