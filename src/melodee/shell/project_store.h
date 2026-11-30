@@ -3,6 +3,7 @@
 #pragma once
 #include "melodee/model/sound_file.h"
 #include "melodee/shell/xpj_document.h"
+#include "melodee/shell/xpj_upgrade.h"
 #include "surface/midi.h"
 #include <atomic>
 #include <cstdint>
@@ -146,6 +147,9 @@ private:
     // project as last read or saved, which the next SAVE compares with.
     struct StockOpen;
     std::unique_ptr<StockOpen> stock_open;
+    std::unique_ptr<xpj::UpgradeSchema> upgrade_schema; // app_profile.h upgrade_schema, read once
+    bool upgrade_schema_read = false;
+    const xpj::UpgradeSchema* stock_layout();
     void load_stock(LoadedProject& l, const std::string& read_from = {});
     bool save_stock(const Request& r);
     void write_temp(const xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy, bool start_again = false);

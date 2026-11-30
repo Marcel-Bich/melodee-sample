@@ -504,6 +504,20 @@ void copy_prints(const fs::path& from, const fs::path& to) {
 }
 } // namespace
 
+// The stock app's project layout (app_profile.h upgrade_schema), read on first use; null without one.
+const xpj::UpgradeSchema* ProjectStore::stock_layout() {
+    if (!upgrade_schema_read) {
+        upgrade_schema_read = true;
+        if (app_profile().upgrade_schema) {
+            auto layout = std::make_unique<xpj::UpgradeSchema>();
+            const auto error = xpj::read_schema(mpc_file_text(app_profile().upgrade_schema()), *layout);
+            if (error.empty()) upgrade_schema = std::move(layout);
+            else std::fprintf(stderr, "melodee: upgrade schema: %s\n", error.c_str());
+        }
+    }
+    return upgrade_schema.get();
+}
+
 // The MPC's own project as itself: read with where each part came from, its text kept for SAVE.
 void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from) {
     auto open = std::make_unique<StockOpen>();
@@ -512,6 +526,8 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from) {
     open->source_data = source.empty() ? std::string() : data_folder_of(source);
     const std::string error = xpj::parse(mpc_file_text(l.bytes), open->document);
     if (!error.empty()) { l.error = l.note = "Not an MPC project: " + error; l.bytes.clear(); return; }
+    if (const auto* layout = stock_layout(); layout && xpj::upgrade(open->document, *layout)) // an older project, as the stock app opens one
+        l.bytes = mpc_file_bytes(xpj::write(open->document));
     auto project = std::make_unique<Project>();
     auto patterns = std::make_unique<PatternBank>();
     MpcImport report;

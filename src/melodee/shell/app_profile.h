@@ -23,6 +23,9 @@ struct AppProfile {
     // The MPC's blank project (an .xpj's bytes) that NEW, and a start with nothing to reopen, open under
     // stock_projects: a project made here is the MPC's own from the start.
     std::vector<uint8_t> (*blank_project)() = nullptr;
+    // The stock app's project layout (the gzip of core shell/xpj_upgrade.h's schema): an .xpj older than it opens as
+    // the stock app opens one, brought up to its version, so SAVE and the temp project write what the stock app writes.
+    std::vector<uint8_t> (*upgrade_schema)() = nullptr;
     // Melodee's release zips on the card (or sent from the web page) offered and installed (shell/update.h). Off for
     // an app without releases of its own yet: a Melodee zip would install Melodee in its place.
     bool card_updates = true;
