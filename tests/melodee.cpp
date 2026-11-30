@@ -1598,9 +1598,9 @@ void button_remap() {
             { // Pad Bank held: the page's cards stay (Melodee: the track's strip)
                 Project kp; kp.tracks[0].engine = EngineKind::Sampler; kp.tracks[0].pads[0].sample = 0;
                 Pattern kpat; UiState u; u.track = 0; u.page = PageId::Stage; u.pad_bank = true;
-                CHECK(page_bindings(kp, u, kpat)[0].kind != Binding::Kind::Level);
+                CHECK(page_bindings(kp, u, kpat)[0].kind != Binding::Kind::Level && std::string(pad_job(kp, u)) == "BANKS");
                 app_profile().stock_controls = false;
-                CHECK(page_bindings(kp, u, kpat)[0].kind == Binding::Kind::Level);
+                CHECK(page_bindings(kp, u, kpat)[0].kind == Binding::Kind::Level && std::string(pad_job(kp, u)) == "TRACKS");
                 app_profile().stock_controls = true;
             }
             app_profile() = AppProfile {};

@@ -1031,7 +1031,7 @@ void frame(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys, const ui::
 }
 
 void frame_keys(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys) {
-    if (s.ui.pad_bank && !track_overlay_shown(s.ui)) { // Pad Bank held: its keys over the page's (shell/pad_bank.h)
+    if (s.ui.pad_bank && !track_overlay_shown(s.ui) && !stock_controls()) { // Pad Bank held: its keys over the page's (shell/pad_bank.h; the stock app: the page's)
         ui::SoftKeys held {{"TRACKS", "MOVE", "COPY"}, -1, colour_of(s)};
         held.glyphs[1] = ui::Icon::Swap; held.glyphs[2] = ui::Icon::Copy;
         ui::soft_keys(p, held);
