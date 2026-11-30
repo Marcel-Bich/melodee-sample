@@ -33,6 +33,9 @@ struct AppProfile {
     // Melodee's release zips on the card (or sent from the web page) offered and installed (shell/update.h). Off for
     // an app without releases of its own yet: a Melodee zip would install Melodee in its place.
     bool card_updates = true;
+    // The wheel on Trim's Start, End and loop point as the stock app turns it (shell/zoom_view.h stock_trim_step): a
+    // hundredth of the view a detent, no faster for a quick spin. Off: Melodee's 1024th of the view, spins going further.
+    bool stock_trim_wheel = false;
 };
 
 

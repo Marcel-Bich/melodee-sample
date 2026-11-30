@@ -3141,6 +3141,7 @@ void zoom_and_fine_edit() {
     edge = zoom_view(441000, 0, 441000, 440990, 60);
     CHECK(edge.to == 441000);
     CHECK(fine_step({0, 256}) == 1 && fine_step({0, 441000}) == 430);
+    CHECK(stock_trim_step({0, 15128}) == 151 && stock_trim_step({0, 317519}) == 3175 && stock_trim_step({0, 99}) == 1); // stock 1.4.0.8's Trim
     // Spun fast the wheel goes further a detent; slow, a pause or the other way, one step.
     WheelPace pace;
     CHECK(wheel_gain(pace, 1000, 1) == 1 && wheel_gain(pace, 1200, 1) == 1); // 5 a second
