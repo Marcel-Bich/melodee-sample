@@ -15,8 +15,9 @@ bool button_has_job(const Project& project, const UiState& ui, SurfaceButton but
         if (ui.ask != UiState::Ask::None) return button == B::TopLeft || button == B::TopRight || button == B::Play || button == B::Stop;
         return button == B::Play || button == B::Stop || (button == B::TopLeft && (ui.card.state == 0 || ui.card.state == 2));
     }
-    if (ui.ask != UiState::Ask::None) // a question: B1 Cancel, B3 Do it, and the transport
-        return button == B::TopLeft || button == B::TopRight || button == B::Play || button == B::Stop;
+    if (ui.ask != UiState::Ask::None) // a question: B1 Cancel, B3 Do it, and the transport (and Flatten's tail on Minus / Plus)
+        return button == B::TopLeft || button == B::TopRight || button == B::Play || button == B::Stop
+            || (ui.ask == UiState::Ask::Flatten && (button == B::Minus || button == B::Plus));
     const auto& track = project.tracks[ui.track % track_count];
     bool kit = track.engine == EngineKind::Sampler;
     if (ui.page == PageId::Song && ui.jam_sheet && (button == B::Chop || button == B::Erase || button == B::NoteRepeat || button == B::Loop))

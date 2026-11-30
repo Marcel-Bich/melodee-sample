@@ -191,6 +191,15 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         verb = "RESOLVE"; verb_glyph = Icon::Check; cancel = "ABORT";
         break;
     }
+    case Ask::Flatten: { // app_profile stock_sample_mode: the stock app's Resample Pad, its tail on the wheel
+        char label[4];
+        pad_label(t.last_pad, label);
+        sheet.icon = Icon::Layers;
+        sheet.title = "Flatten Pad " + juce::String(label);
+        sheet.lines = {"Tail: " + juce::String(s.ui.ask_target) + "s"};
+        verb = "DO IT"; verb_glyph = Icon::Check; accent = colour_of(s);
+        break;
+    }
     case Ask::Unfreeze: { // freeze plan F2c: an edit of a frozen track
         unsigned which = unsigned(s.ui.ask_target) % track_count;
         const bool deep = s.freeze[which].state == FreezeState::Deep; // freeze plan F2d: thawed first

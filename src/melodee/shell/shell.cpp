@@ -722,6 +722,7 @@ void Shell::pot(unsigned n, int position, bool syncing) {
 void Shell::wheel(int delta) {
     if (ui_.erase) ui_.erase_used = true; // Erase + the wheel: its release erases nothing
     if (ui_.exit_open) { if (!ui_.exit_off) ui_.exit_pick = key_pick_turn(ui_.exit_pick, delta); return; } // STAY, POWER OFF, MPC APP
+    if (ui_.ask == UiState::Ask::Flatten) { ui_.ask_target = std::clamp<int32_t>(ui_.ask_target + delta, 0, flatten_tail_max); return; } // the tail
     if (ui_.ask != UiState::Ask::None) { ui_.ask_pick = key_pick_turn(ui_.ask_pick, delta, 0b101); return; } // CANCEL or the verb
     if (ui_.name.open()) { // Shift: the character under the cursor; else the cursor
         if (ui_.shift) { ui_.shift_used = true; ui_.name.step_char(delta); } else ui_.name.move(delta);

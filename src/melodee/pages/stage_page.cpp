@@ -17,6 +17,7 @@
 // track: makes it),
 // Shift + Push is Back.
 // The pads play the track; on a kit the pad played is the pad edited.
+#include "melodee/shell/ask.h"
 #include "melodee/engine/arp.h"
 #include "melodee/shell/features.h"
 #include "melodee/engine/dsp.h"
@@ -992,7 +993,7 @@ bool plugin_has_presets(const Snapshot& s);
 
 ui::SoftKeys stage_keys(const Snapshot& s) {
     const auto& t = s.track();
-    const auto& g = stage_groups(t.engine);
+    const auto& g = stage_table(t.engine);
     const bool instrument = instrument_pad(s);
     const StageSkip skip = skip_of(s);
     auto at = stage_at(s.ui, t, skip);
@@ -1152,11 +1153,12 @@ void draw(Paint& p, const Snapshot& s) {
         keys = SoftKeys {{"", "", deep ? "" : "DEEP FREEZE"}, -1, c};
         if (!deep) { keys.glyphs[2] = Icon::DeepSnow; keys.tints[2] = colour::ice; }
     }
-    if (s.ui.shift && page.kind == StageKind::Trim && t.engine == EngineKind::Sampler && !instrument_pad(s)) // the old Trim's Shift jobs on B1 and B2
-        { // and STEMS on B3 (shell/stems_jobs.cpp), where the pad holds a sample
+    const bool stock_kit = stock_sample_mode() && stage_kit_page(page.kind) != PageId::Count; // the stock app's Sample mode: on every kit page
+    if (s.ui.shift && (page.kind == StageKind::Trim || stock_kit) && t.engine == EngineKind::Sampler && !instrument_pad(s)) // the old Trim's Shift jobs on B1 and B2
+        { // and STEMS on B3 (shell/stems_jobs.cpp), where the pad holds a sample; the stock app's FLATTEN (Resample Pad) there
             const bool stems = sampler_pad(s).used();
-            keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", stems ? "STEMS" : ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
-            if (stems) keys.glyphs[2] = Icon::Layers;
+            keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", stock_kit ? "FLATTEN" : stems ? "STEMS" : ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
+            if (stems && !stock_kit) keys.glyphs[2] = Icon::Layers;
         }
     if (s.ui.shift && page.kind == StageKind::Layers && t.engine == EngineKind::Sampler) keys = layers_keys(s);
     if (s.ui.shift && !frozen && t.engine == EngineKind::Plugin && stage_plugin_page(page.kind)) keys = plugin_shift_keys(s);
@@ -1224,10 +1226,12 @@ void soft(Context& c, int key) {
         if (key == 2) c.deep_freeze(c.ui.track); // freeze plan F2d
         return;
     }
-    if (c.ui.shift && page.kind == StageKind::Trim && c.track().engine == EngineKind::Sampler && !zones) {
+    const bool stock_kit = stock_sample_mode() && stage_kit_page(page.kind) != PageId::Count; // the stock app's: every kit page
+    if (c.ui.shift && (page.kind == StageKind::Trim || stock_kit) && c.track().engine == EngineKind::Sampler && !zones) {
         if (key == 0) c.toggle_loop_lock(); // Shift + B1, as on the MPC's Trim
         if (key == 1) c.normalize();        // Shift + B2
-        if (key == 2) c.open_stems_sheet(); // Shift + B3: the pad's sample into its stems
+        if (key == 2 && stock_kit) { if (c.pad().used()) ask(c, UiState::Ask::Flatten, 0); } // Shift + B3 FLATTEN: the tail asked first
+        else if (key == 2) c.open_stems_sheet(); // Shift + B3: the pad's sample into its stems
         return;
     }
     if (c.ui.shift && page.kind == StageKind::Layers && c.track().engine == EngineKind::Sampler) {

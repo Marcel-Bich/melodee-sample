@@ -1605,6 +1605,43 @@ void button_remap() {
             }
             app_profile() = AppProfile {};
         }
+        { // The stock app's Sample mode (stage_groups, stock_sample_mode): its groups and cards; Melodee's unchanged.
+            using K = StageKind;
+            using P = StagePicture;
+            static const StageGroups stock {{{
+                {{{{"TRIM", K::Trim, P::Wave}, {"MIX", K::PadMix, P::Wave}, {"AMP ENV", K::AmpEnv, P::Wave}}}, 3},
+                {{{{"TUNE", K::Tune, P::Wave}, {"PLAY", K::Play, P::Wave}}}, 2},
+                {{{{"FILTER", K::Filter, P::Wave}, {"FILT ENV", K::FiltEnv, P::Wave}}}, 2},
+            }}};
+            Project kp; kp.tracks[0].engine = EngineKind::Sampler; kp.tracks[0].pads[0].sample = 0;
+            auto& kit = kp.tracks[0];
+            Pattern kpat; UiState u; u.track = 0; u.page = PageId::Stage; u.settings.full_features = false;
+            CHECK(&stage_table(EngineKind::Sampler) == &stage_groups(EngineKind::Sampler));
+            app_profile().basic_only = true;
+            app_profile().stage_groups = [](EngineKind e) { return e == EngineKind::Sampler ? &stock : nullptr; };
+            CHECK(&stage_table(EngineKind::Sampler) == &stock && &stage_table(EngineKind::Midi) == &stage_groups(EngineKind::Midi));
+            const StageSkip skip = stage_skip(kp, u, kit);
+            stage_press(u, kit, 0, skip); CHECK(stage_page_now(u, kit, skip).kind == K::PadMix);  // B1: Trim, Mix, Amp Env, Trim
+            stage_press(u, kit, 0, skip); CHECK(stage_page_now(u, kit, skip).kind == K::AmpEnv);
+            stage_press(u, kit, 0, skip); CHECK(stage_page_now(u, kit, skip).kind == K::Trim);
+            stage_press(u, kit, 1, skip); stage_press(u, kit, 1, skip); CHECK(stage_page_now(u, kit, skip).kind == K::Play);
+            stage_press(u, kit, 2, skip); CHECK(stage_page_now(u, kit, skip).kind == K::Filter);  // another group: its first page
+            stage_press(u, kit, 1, skip); CHECK(stage_page_now(u, kit, skip).kind == K::Tune);
+            stage_go(u, 0, 1); // Mix: Melodee's K2 the kit's volume, nothing under Shift
+            CHECK(stage_bindings(kp, u, kpat, false)[1].kind == Binding::Kind::Param && stage_bindings(kp, u, kpat, true)[1].kind == Binding::Kind::None);
+            app_profile().stock_sample_mode = true; // the stock app's: K2 nothing, Shift + K2 the kit's volume, K1 and K3 nothing
+            CHECK(stage_bindings(kp, u, kpat, false)[1].kind == Binding::Kind::None && stage_bindings(kp, u, kpat, false)[2].kind == Binding::Kind::PadPan);
+            CHECK(stage_bindings(kp, u, kpat, true)[1].kind == Binding::Kind::Param && stage_bindings(kp, u, kpat, true)[0].kind == Binding::Kind::None);
+            stage_go(u, 1, 1); // Play: Shift + K1 Mono and Shift + K3 Offset as without Shift, Shift + K2 Pad Link
+            auto play = stage_bindings(kp, u, kpat, true);
+            CHECK(play[0].kind == Binding::Kind::PadMono && play[1].kind == Binding::Kind::PadLink && play[2].kind == Binding::Kind::PadOffset);
+            stage_go(u, 0, 2); // Amp Env: Shift + K2 Decay From; a Note On pad keeps Release
+            CHECK(stage_bindings(kp, u, kpat, true)[1].kind == Binding::Kind::PadDecayFrom && stage_bindings(kp, u, kpat, true)[0].kind == Binding::Kind::PadAttack);
+            kit.pads[0].play = PadPlay::Gate;
+            CHECK(stage_bindings(kp, u, kpat, true)[1].kind == stage_bindings(kp, u, kpat, false)[1].kind);
+            app_profile() = AppProfile {};
+            CHECK(&stage_table(EngineKind::Sampler) == &stage_groups(EngineKind::Sampler));
+        }
         f.settings.full_features = false;
         // GO: MOTION and LOOPER are left out (pad 10 is free since the mixer); the other tiles keep their pads; the
         // wheel passes over them.

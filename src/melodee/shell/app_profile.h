@@ -14,6 +14,8 @@ class SurfaceLights;
 namespace melodee {
 
 struct PageSpec;
+struct StageGroups;
+enum class EngineKind : uint8_t;
 class Context;
 
 struct AppProfile {
@@ -54,6 +56,15 @@ struct AppProfile {
     bool stock_controls = false;
     // The app's own button, bank, pad and fader lights, set over Melodee's (shell/lights.cpp) each time they are.
     void (*lights)(Context&, SurfaceLights&, uint32_t now) = nullptr;
+    // The app's own Stage pages for an engine (B1-B3 and the pages under each, engine/engine_info.h); null, or a null
+    // answer: Melodee's (shell/stage_map.h stage_table).
+    const StageGroups* (*stage_groups)(EngineKind) = nullptr;
+    // A kit's Stage pages as the stock app's Sample mode (sample-purist docs/PLAN.md, phase 3). Shift + B1-B3 on every
+    // kit page Loop Lock, Normalize and Flatten (Resample Pad: a question with the tail, Ask::Flatten), not on Trim
+    // alone with STEMS; a pot with no Shift job keeps its own under Shift; Mix's K2 nothing, Shift + K2 the kit's
+    // volume; Play's Shift + K3 Offset; Release under Shift on the envelopes of a Note On pad. Chop's B1-B3 open the
+    // Sample mode groups (B1 Mix, B2 Tune, B3 Filter), with no CANCEL, PREVIEW or TO PADS.
+    bool stock_sample_mode = false;
 };
 
 
@@ -64,6 +75,7 @@ inline AppProfile& app_profile() {
 }
 
 inline bool stock_controls() { return app_profile().stock_controls; }
+inline bool stock_sample_mode() { return app_profile().stock_sample_mode; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

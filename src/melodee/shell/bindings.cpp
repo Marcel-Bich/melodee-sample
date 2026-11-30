@@ -690,6 +690,27 @@ std::array<Binding, 3> pad_page_shift(const Project& project, const Track& track
     }
 }
 
+// A kit's Stage cards as the stock app's Sample mode has them (app_profile stock_sample_mode; sample-purist
+// reference/session-1/FINDINGS.md, "Sample mode's pages"): Mix K1 volume and K3 pan, Shift + K2 the kit's volume and
+// nothing else; elsewhere a pot with no Shift job keeps its own under Shift, Play's Shift + K3 is Offset (no seam
+// crossfade), and a Note On pad's envelopes keep Release under Shift (no Decay From).
+std::array<Binding, 3> stock_kit_cards(const Project& project, const Track& track, const UiState& ui, PageId page, bool shift_row) {
+    const auto& pad = track.pads[track.last_pad % sampler_pads];
+    if (page == PageId::PadMix) {
+        if (shift_row) return {Binding {}, param(track, sampler::Level), Binding {}};
+        if (!pad.used()) return {};
+        return {Binding {Kind::PadLevel, 0, 0, 127, pad.level}, Binding {}, Binding {Kind::PadPan, 0, -50, 50, pad.pan}};
+    }
+    auto cards = pad_page_bindings(project, track, ui, page, false);
+    if (!shift_row) return cards;
+    auto shift = pad_page_shift(project, track, ui, page);
+    if (page == PageId::PlayPage) shift[2] = Binding {};
+    if ((page == PageId::EnvelopePage || page == PageId::FilterEnvPage) && pad.play == PadPlay::Gate) shift[1] = Binding {};
+    for (unsigned n = 0; n < 3; ++n)
+        if (shift[n].kind == Kind::None) shift[n] = cards[n];
+    return shift;
+}
+
 // The sound PRESET's K1 sits on: where the cursor is while a turn waits to load, else the loaded sound.
 int preset_position(const Track& track, const UiState& ui, unsigned& listed) {
     std::array<uint16_t, max_listed> list {};
@@ -713,6 +734,7 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
     const auto& page = stage_page_now(ui, track, stage_skip(project, ui, track));
     using SK = StageKind;
     if (PageId kit = stage_kit_page(page.kind); kit != PageId::Count) {
+        if (stock_sample_mode() && track.engine == EngineKind::Sampler) return stock_kit_cards(project, track, ui, kit, shift_row);
         if (shift_row) return page.kind == SK::PadMix ? std::array<Binding, 3> {} : pad_page_shift(project, track, ui, kit);
         auto cards = pad_page_bindings(project, track, ui, kit, false);
         if (page.kind == SK::PadMix && track.pads[track.last_pad % sampler_pads].used()) cards[1] = param(track, sampler::Level); // K2 the kit's volume

@@ -55,6 +55,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/chop.h"
+#include "melodee/shell/stage_map.h"
 #include "melodee/shell/slices_to_pads.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/ui/waveform.h"
@@ -432,6 +433,11 @@ void soft(Context& c, int key) {
                 ui.chop_slice = uint8_t(ui.chop_slice - 1);
             });
         }
+        return;
+    }
+    if (stock_sample_mode()) { // the stock app's Chop: B1-B3 its Sample mode groups (B1 Mix after Chop, B2 Tune, B3 Filter)
+        c.open(PageId::Stage);
+        stage_go(ui, unsigned(key) % 3, key == 0 ? 1u : 0u);
         return;
     }
     if (key == 0 && ui.chop_cleaning) { if (c.library) c.library->stop_stems(); return; } // CANCEL: CLEAN's stems called off

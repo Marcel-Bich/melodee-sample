@@ -11,6 +11,7 @@
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/shell/update.h"
+#include <algorithm>
 
 namespace melodee {
 
@@ -42,6 +43,11 @@ bool ask_button(Context& c, SurfaceButton button) {
     auto& ui = c.ui;
     if (ui.ask == UiState::Ask::None) return false;
     if (button == B::Play || button == B::Stop) return false; // the transport still answers
+    if (ui.ask == UiState::Ask::Flatten && (button == B::Minus || button == B::Plus)) { // the tail, a second a press
+        ui.ask_target = std::clamp<int32_t>(ui.ask_target + (button == B::Plus ? 1 : -1), 0, flatten_tail_max);
+        return true;
+    }
+    if (ui.ask == UiState::Ask::Flatten && button == B::WheelPush) return true; // the wheel sets the tail: no key under it
     if (button == B::WheelPush) button = ui.ask_pick == 2 ? B::TopRight : B::TopLeft; // the key the wheel highlights
     if (button == B::TopLeft) { // Cancel (LATER on the update question: asked again when the card is returned)
         if (ui.ask == UiState::Ask::InstallUpdate && c.updates) c.updates->decline();
@@ -78,6 +84,7 @@ bool ask_button(Context& c, SurfaceButton button) {
     }
     else if (kind == UiState::Ask::InstallUpdate) begin_update(c); // shell/update.h
     else if (kind == UiState::Ask::MissingSamples && c.store) c.store->settle_missing(true); // RESOLVE: opened without them
+    else if (kind == UiState::Ask::Flatten) c.flatten_pad(); // the stock app's Resample Pad (the tail is not Melodee's: it renders until the sound ends)
     else if (kind == UiState::Ask::Rechop) { // issue 24 (3b): the change asked about, and no more asking this visit
         ui.chop_rechop_ok = true;
         auto change = std::move(c.chop_pending);
@@ -107,6 +114,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::ErasePunches: return "Erase kept punches?";
     case UiState::Ask::ClearTrack: return "Clear track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::InstallUpdate: return std::string("Update to ") + ui.update.version + "?";
+    case UiState::Ask::Flatten: return "Flatten pad " + key_label(t, int(t.last_pad % sampler_pads)) + "?";
     case UiState::Ask::Unfreeze: return "Unfreeze track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::DeleteFile: return std::string("Delete ") + ui.ask_name.data() + "?";
     case UiState::Ask::ReplacePlugin: return std::string("Replace ") + ui.ask_name.data() + "?";
