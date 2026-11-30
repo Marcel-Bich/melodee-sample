@@ -518,6 +518,12 @@ void list_paths(const std::vector<std::string>& paths, std::vector<SampleFile>& 
         out.push_back(std::move(f));
     }
 }
+// The Expansions folder's order as it opened (scan): which folder, for which kind, and whether by kind. Service thread.
+struct ShelfOrder {
+    std::string folder;
+    bool keygroups = false, by_kind = false;
+};
+ShelfOrder shelf_order;
 } // namespace
 
 void SampleLibrary::service(Hardware& hardware) {
@@ -619,22 +625,25 @@ void SampleLibrary::scan() {
     else if (drive == Drive::Internal && folder.empty()) for (const auto& t : tops) list_into(t, files);
     else if (is_sf2(folder)) list_presets(folder, files); // inside an .sf2: its presets
     else list_into(folder, files, drive == Drive::Card && folder == card_top);
-    // Covers and packs (shell/packs.h), read here so the screen finds them without reading the card: the folder's own
-    // (its cover band), each .xpn's, the Expansions folder's packs (what each holds, by kind), STARRED's and RECENT's
-    // files' covers.
+    // Covers and packs (shell/packs.h). The folder's own (its cover band) is read here. Each row's (the Expansions
+    // folder's packs, each .xpn, STARRED's and RECENT's files' covers) is read on packs' own thread, after the listing
+    // is out: a folder of hundreds of expansions lists at once, and each pack's cover, maker and programs come in as
+    // they are read.
     packs::set_card(card_top, root_seen);
     const bool shelf = !in_list && packs::expansions_folder(folder);
     const bool keygroups = packs::keygroups_first();
-    std::map<std::string, int> rank; // the Expansions folder: packs with the track's kind first, then the others
     if (!in_list && !folder.empty() && !is_sf2(folder)) packs::folder(folder);
-    for (const auto& f : files) {
-        if (in_list) { packs::art_for(f.path); continue; }
-        packs::Pack pack;
-        if (f.expansion) pack = packs::xpn(f.path);
-        else if (shelf && f.folder && !f.presets) pack = packs::folder(f.path);
-        else continue;
-        if (shelf) rank[f.path] = !pack.pack ? 2 : (keygroups ? pack.keygroups : pack.kits) ? 0 : 1;
-    }
+    auto pack_row = [&](const SampleFile& f) { return f.expansion || (shelf && f.folder && !f.presets); };
+    // The Expansions folder: packs with the track's kind first, then the others (packs::shelf_rank), when every pack
+    // in it was already read as it opened; else by name. Settled as it opens and kept while it stays open, so packs read
+    // later never move a row under the cursor.
+    if (!shelf) shelf_order = {};
+    else if (shelf_order.folder != folder || shelf_order.keygroups != keygroups)
+        shelf_order = {folder, keygroups, std::all_of(files.begin(), files.end(), [&](const SampleFile& f) { return !pack_row(f) || packs::known(f.path); })};
+    std::map<std::string, int> rank;
+    for (const auto& f : files)
+        if (shelf_order.by_kind && pack_row(f))
+            if (const auto pack = packs::known(f.path)) rank[f.path] = packs::shelf_rank(*pack, keygroups);
     auto rank_of = [&](const SampleFile& f) { auto it = rank.find(f.path); return it == rank.end() ? 2 : it->second; };
     // MPC drum programs (kits) first, then instruments (keygroup programs, SFZ), as an expansion's folder holds
     // them among its samples (on a KEYGROUP track instruments first, then kits); then folders, then files. STARRED by
@@ -650,6 +659,12 @@ void SampleLibrary::scan() {
             if (shelf && rank_of(a) != rank_of(b)) return rank_of(a) < rank_of(b);
             return a.folder != b.folder ? a.folder : a.name != b.name ? a.name < b.name : a.path < b.path;
         });
+    std::vector<packs::Soon> later; // in the rows' order: those at the top first
+    for (const auto& f : files) {
+        if (in_list) later.push_back({f.path, packs::Read::Art});
+        else if (pack_row(f)) later.push_back({f.path, f.expansion ? packs::Read::Xpn : packs::Read::Folder});
+    }
+    packs::read_soon(later);
     for (auto& f : files) f.starred = !f.folder && std::find(starred_paths.begin(), starred_paths.end(), f.path) != starred_paths.end();
     // STARRED and RECENT open from the card's Samples folder, where the browser starts, and from the card's top.
     if (!in_list && drive == Drive::Card && !card_top.empty() && (folder == card_top || folder == root_seen)) {

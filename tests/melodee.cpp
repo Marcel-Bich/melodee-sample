@@ -13869,6 +13869,18 @@ void expansion_covers() {
     CHECK(expansions_folder("/media/card/Samples/Expansions") && expansions_folder("/media/card/MPC-Sample/expansions/") && !expansions_folder("/media/card/Samples/Expansions/Organs"));
     CHECK(picture_name("a.JPEG") && !picture_name("a.jpg.wav"));
     CHECK((Art {"/a/b.xpn", "c.jpg"}).key() == "/a/b.xpn#c.jpg");
+    // The Expansions folder's order: the track's kind, then the other, then what is no pack.
+    Pack kits, keys, plain;
+    kits.pack = keys.pack = true;
+    kits.kits = 3; keys.keygroups = 2;
+    CHECK(shelf_rank(kits, false) == 0 && shelf_rank(keys, false) == 1 && shelf_rank(plain, false) == 2);
+    CHECK(shelf_rank(kits, true) == 1 && shelf_rank(keys, true) == 0 && shelf_rank(plain, true) == 2);
+    // What packs' own thread reads next: a new listing's rows first, in their order, once each; what waited after.
+    auto paths = [](const std::deque<Soon>& q) { std::string out; for (const auto& s : q) out += s.path; return out; };
+    const std::deque<Soon> waiting {{"a", Read::Folder}, {"b", Read::Folder}, {"c", Read::Folder}};
+    const auto next = soon_after(waiting, {{"x", Read::Xpn}, {"b", Read::Folder}, {"x", Read::Xpn}, {"y", Read::Art}});
+    CHECK(paths(next) == "xbyac" && next.front().read == Read::Xpn && next[2].read == Read::Art);
+    CHECK(paths(soon_after({}, {})).empty() && paths(soon_after(waiting, {})) == "abc");
 }
 
 int main() {

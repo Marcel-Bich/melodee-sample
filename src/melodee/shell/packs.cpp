@@ -4,11 +4,13 @@
 #include "melodee/shell/mpc_program.h"
 #include <juce_core/juce_core.h>
 #include <atomic>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <mutex>
+#include <thread>
 
 namespace melodee::packs {
 namespace fs = std::filesystem;
@@ -21,14 +23,42 @@ struct Kept {
     Pack pack;
     fs::file_time_type when {};
 };
-std::mutex lock;
-std::map<std::string, Kept> folders, zips;
-std::map<std::string, Art> arts;           // art_for's answers
-std::map<std::string, Kind> kinds;         // program_kind's
 struct Drum { uintmax_t bytes = 0; fs::file_time_type when {}; bool drum = false; };
-std::map<std::string, Drum> drums;         // drum_program's
-std::string card, samples;
+// Left at exit, as ui/covers.cpp's: packs' own thread and the covers' may still be reading.
+std::mutex& lock = *new std::mutex;
+std::map<std::string, Kept>& folders = *new std::map<std::string, Kept>;
+std::map<std::string, Kept>& zips = *new std::map<std::string, Kept>;
+std::map<std::string, Art>& arts = *new std::map<std::string, Art>;     // art_for's answers
+std::map<std::string, Kind>& kinds = *new std::map<std::string, Kind>;  // program_kind's
+std::map<std::string, Drum>& drums = *new std::map<std::string, Drum>;  // drum_program's
+std::set<std::string>& reading = *new std::set<std::string>;           // folders and .xpns a thread is reading now
+std::condition_variable& read_done = *new std::condition_variable;     // one of them is in
+std::deque<Soon>& soon = *new std::deque<Soon>;                        // read_soon's, for packs' own thread
+std::condition_variable& soon_wake = *new std::condition_variable;
+bool reader_started = false;
+std::string& card = *new std::string;
+std::string& samples = *new std::string;
 std::atomic<bool> keygroups_wanted {false};
+
+// A folder's or .xpn's pack as kept while its time is still `when`: true and `out` it. Else false, and the caller
+// reads it and hands it to done(); while it does, another thread asking for the same waits here for that answer.
+bool kept_or_mine(std::map<std::string, Kept>& kept, const std::string& path, fs::file_time_type when, Pack& out) {
+    std::unique_lock<std::mutex> guard(lock);
+    read_done.wait(guard, [&] { return !reading.count(path); });
+    if (auto it = kept.find(path); it != kept.end() && it->second.when == when) { out = it->second.pack; return true; }
+    reading.insert(path);
+    return false;
+}
+void done(std::map<std::string, Kept>& kept, const std::string& path, const Pack& pack, fs::file_time_type when) {
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        auto it = kept.find(path);
+        if (it != kept.end() && it->second.when != when) arts.clear(); // it changed: a picture may have come or gone
+        kept[path] = {pack, when};
+        reading.erase(path);
+    }
+    read_done.notify_all();
+}
 
 fs::file_time_type changed(const std::string& path) {
     std::error_code error;
@@ -194,31 +224,52 @@ bool drum_program(const std::string& path) {
 
 Pack folder(const std::string& path) {
     const auto when = changed(path);
-    {
-        std::lock_guard<std::mutex> guard(lock);
-        if (auto it = folders.find(path); it != folders.end() && it->second.when == when) return it->second.pack;
-    }
-    Pack pack = read_folder(path);
-    // No picture of its own: the folder above's (an expansion's subfolders, a kit's samples).
+    Pack pack;
+    if (kept_or_mine(folders, path, when, pack)) return pack;
+    pack = read_folder(path);
+    // No picture of its own: the folder above's (an expansion's subfolders, a kit's samples). Only ever up, so two
+    // threads each waiting on the other's folder cannot happen.
     const fs::path above = fs::path(path).parent_path();
     if (pack.art.empty() && above != fs::path(path) && !stop_at(above) && !stop_at(fs::path(path))) pack.art = folder(above.string()).art;
-    std::lock_guard<std::mutex> guard(lock);
-    auto it = folders.find(path);
-    if (it != folders.end() && it->second.when != when) arts.clear(); // it changed: a picture may have come or gone
-    folders[path] = {pack, when};
+    done(folders, path, pack, when);
     return pack;
 }
 
 Pack xpn(const std::string& path) {
     const auto when = changed(path);
+    Pack pack;
+    if (kept_or_mine(zips, path, when, pack)) return pack;
+    pack = read_zip(path);
+    done(zips, path, pack, when);
+    return pack;
+}
+
+namespace {
+// Packs' own thread: what read_soon asked for, the first first, for good.
+void read_waiting() {
+    for (;;) {
+        Soon next;
+        {
+            std::unique_lock<std::mutex> guard(lock);
+            soon_wake.wait(guard, [] { return !soon.empty(); });
+            next = std::move(soon.front());
+            soon.pop_front();
+        }
+        if (next.read == Read::Folder) folder(next.path);
+        else if (next.read == Read::Xpn) xpn(next.path);
+        else art_for(next.path);
+    }
+}
+} // namespace
+
+void read_soon(const std::vector<Soon>& paths) {
+    if (paths.empty()) return;
     {
         std::lock_guard<std::mutex> guard(lock);
-        if (auto it = zips.find(path); it != zips.end() && it->second.when == when) return it->second.pack;
+        soon = soon_after(soon, paths);
+        if (!reader_started) { reader_started = true; std::thread(read_waiting).detach(); }
     }
-    Pack pack = read_zip(path);
-    std::lock_guard<std::mutex> guard(lock);
-    zips[path] = {pack, when};
-    return pack;
+    soon_wake.notify_one();
 }
 
 Art art_for(const std::string& asked) {

@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <deque>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -22,8 +24,9 @@
 // program's own type (an .xpm's <Program type>, an .xty's JSON "program" "type", an .xtd always a kit), never from
 // Expansion.xml's <type>, which says "drum" on the keygroup packs too.
 //
-// The pure parts are here, for the tests; packs.cpp reads the card (juce_core's zip and gzip) on the service thread
-// and ui/covers.cpp's, and keeps what it found for the screen thread, which never reads the card.
+// The pure parts are here, for the tests; packs.cpp reads the card (juce_core's zip and gzip) on a thread of its own
+// (what the browser lists), the service thread (the folder in view) and ui/covers.cpp's, and keeps what it found for
+// the screen thread, which never reads the card.
 namespace melodee::packs {
 
 inline std::string lowered(std::string s) {
@@ -198,11 +201,37 @@ struct Pack {
     Art art;                          // its own picture, or the folder above's
 };
 
-// Service thread and ui/covers.cpp's thread (they read the card).
+// Where the Expansions folder lists a pack: 0 it holds the track's kind (kits, keygroups on a KEYGROUP track), 1 it
+// holds only the other, 2 it is no pack.
+inline int shelf_rank(const Pack& pack, bool keygroups) { return !pack.pack ? 2 : (keygroups ? pack.keygroups : pack.kits) ? 0 : 1; }
+
+// What packs' own thread reads for the browser (read_soon): a folder's pack, an .xpn's, or a file's cover.
+enum class Read : uint8_t { Folder, Xpn, Art };
+struct Soon {
+    std::string path;
+    Read read = Read::Folder;
+};
+// What waits to be read after a listing asks for `asked`: those first, in their order, then what already waited and
+// was not asked again (a folder left is still read, after the one in view).
+inline std::deque<Soon> soon_after(const std::deque<Soon>& waiting, const std::vector<Soon>& asked) {
+    std::deque<Soon> out;
+    std::set<std::string> first;
+    for (const auto& s : asked)
+        if (first.insert(s.path).second) out.push_back(s);
+    for (const auto& s : waiting)
+        if (first.insert(s.path).second) out.push_back(s);
+    return out;
+}
+
+// Service thread and ui/covers.cpp's thread (they read the card). Two threads asking for the same folder or .xpn at
+// once read it once: the second waits for the first's answer.
 void set_card(const std::string& card_top, const std::string& samples_root); // where looking up stops
 Pack folder(const std::string& path);    // a folder: read once, again when it changes
 Pack xpn(const std::string& path);       // an .xpn's zip
 Art art_for(const std::string& path);    // any file or folder (an instrument's "file#pad" too)
+// Service thread: read these on packs' own thread, in this order before anything asked earlier; the screen finds
+// them with known() and known_art() as they come in. A folder of hundreds of expansions lists without waiting for them.
+void read_soon(const std::vector<Soon>& paths);
 Kind program_kind(const std::string& path);
 // Whether `path` is an MPC drum program, as is_drum_program (shell/mpc_program.h) answers, for the browser's rows:
 // an .xty whose start says keygroup is one without reading the megabytes of JSON after it; anything else is read as

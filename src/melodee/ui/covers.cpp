@@ -18,6 +18,7 @@ namespace {
 constexpr int master_side = 512;      // a cover is kept no larger than this before it is cut to the sizes drawn
 constexpr size_t masters_kept = 8;    // the covers last read, whole
 constexpr size_t sizes_kept = 96;     // and the pieces drawn
+constexpr size_t wants_kept = 32;     // covers asked for and not made yet; the oldest go first
 constexpr size_t largest_file = 32u << 20;
 
 // Half the size, each pixel the mean of four: scaling down by halves first keeps a cover's detail from aliasing.
@@ -95,8 +96,10 @@ public:
             auto it = sized.find(key);
             return it == sized.end() ? juce::Image() : it->second;
         }
-        if (std::none_of(wanted.begin(), wanted.end(), [&](const Want& q) { return q.path == path && q.w == w && q.h == h; })) {
+        auto same = [&](const Want& q) { return q.path == path && q.w == w && q.h == h; };
+        if (!same(making) && std::none_of(wanted.begin(), wanted.end(), same)) {
             wanted.push_back({path, w, h});
+            while (wanted.size() > wants_kept) wanted.pop_front(); // scrolled past: drawn again, it is asked again
             if (!started) { started = true; std::thread([this] { run(); }).detach(); }
             wake.notify_one();
         }
@@ -113,7 +116,8 @@ private:
     struct Want { std::string path; int w = 0, h = 0; };
     std::mutex lock;
     std::condition_variable wake;
-    std::deque<Want> wanted;
+    std::deque<Want> wanted; // the last asked at the back, made first: the cover in view before those scrolled past
+    Want making;             // the one being made now
     bool started = false, at_once = false;
     std::map<std::string, juce::Image> sized, masters, own;
     std::list<std::string> sized_order, master_order;
@@ -121,15 +125,15 @@ private:
 
     void run() {
         for (;;) {
-            Want next;
             {
                 std::unique_lock<std::mutex> guard(lock);
                 wake.wait(guard, [this] { return !wanted.empty(); });
-                next = wanted.front();
+                making = wanted.back();
+                wanted.pop_back();
             }
-            make(next.path, next.w, next.h);
+            make(making.path, making.w, making.h); // only this thread writes `making`: read here without the lock
             std::lock_guard<std::mutex> guard(lock);
-            wanted.pop_front();
+            making = {};
         }
     }
     // Reads the card (packs::art_for, the picture): this thread, or the preview tool's.
