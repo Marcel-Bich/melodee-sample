@@ -123,6 +123,9 @@ public:
     // Melodee/settings: its start= and last= lines, and the rest, which Settings::read() takes.
     struct SettingsFile { std::string start, last, settings; };
     static std::string projects_root(const std::vector<StorageSpace>& storage);
+    // Any thread: the app's own folder (shell/app_profile.h card_folder) on the first card, where its crash reports
+    // and usage logs go: Melodee/ (empty with no card); with $MELODEE_PROJECTS, the folder that holds it.
+    static std::string own_root(const std::vector<StorageSpace>& storage);
     static SettingsFile read_settings_file(const std::string& root);
 
     // Service thread.
@@ -187,6 +190,7 @@ private:
     std::atomic<bool> export_busy {false};
     void start_export(Request& request);        // service thread
     std::string root, folder, start, settings;  // service thread
+    std::string own;                            // service thread: own_root()
     std::string last;                           // service thread: the project last opened or saved
     void remember(const std::string& path);     // service thread: `last`, written to the card when it changes
     void write_settings(std::error_code& error);

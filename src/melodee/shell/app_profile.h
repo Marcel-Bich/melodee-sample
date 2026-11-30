@@ -36,6 +36,10 @@ struct AppProfile {
     // The wheel on Trim's Start, End and loop point as the stock app turns it (shell/zoom_view.h stock_trim_step): a
     // hundredth of the view a detent, no faster for a quick spin. Off: Melodee's 1024th of the view, spins going further.
     bool stock_trim_wheel = false;
+    // The app's own folder at the card's top: its crash reports (Crashes), usage logs (Usage), decoded samples (Cache)
+    // and STARRED and RECENT lists (Starred.txt, Recent.txt), so two apps on one card keep theirs apart. Melodee's
+    // projects, samples and plug-ins stay in Melodee/ whatever this says.
+    const char* card_folder = "Melodee";
 };
 
 

@@ -75,7 +75,8 @@ MelodeeApp::MelodeeApp()
     // audio_format() as it starts, and Settings' rate from that first open spares a reopen moments later
     // (the codec powered down and up again, its mute shut a second, and the USB-C gadget rebound twice).
     const std::string projects = melodee::ProjectStore::projects_root(Platform().storage());
-    if (!projects.empty()) melodee::crash_log::set_folder(std::filesystem::path(projects).parent_path().string() + "/Crashes");
+    const std::string own = melodee::ProjectStore::own_root(Platform().storage());
+    if (!own.empty()) melodee::crash_log::set_folder(own + "/Crashes");
     shell.start_settings(melodee::ProjectStore::read_settings_file(projects).settings);
     shell.load_engine();
     // The tracks render on several cores (roadmap P2). Floating: a worker for each core beside the audio thread, every

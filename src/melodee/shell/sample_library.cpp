@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/sample_library.h"
 #include "melodee/model/card_folders.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/sf2_file.h"
 #include "melodee/shell/chop.h"
 #include "melodee/engine/stream_pager.h"
@@ -308,14 +309,15 @@ void SampleLibrary::list_change(ListChange::Kind kind, const std::string& path) 
     list_changes.push_back({kind, path});
 }
 
-// STARRED and RECENT on the card (shell/sample_lists.h): Melodee/Starred.txt and Melodee/Recent.txt, a path a line.
+// STARRED and RECENT on the card (shell/sample_lists.h): Melodee/Starred.txt and Melodee/Recent.txt, a path a line, in
+// the app's own folder (shell/app_profile.h card_folder).
 void SampleLibrary::lists_read() {
     starred_paths.clear(); recent_paths.clear();
     std::string top;
     { std::lock_guard<std::mutex> guard(lock); top = card_top; }
     if (top.empty()) return;
     auto read = [&](const char* name, size_t most) {
-        std::ifstream in(fs::path(top) / "Melodee" / name, std::ios::binary);
+        std::ifstream in(fs::path(top) / app_profile().card_folder / name, std::ios::binary);
         std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         return list_read(text, top, most);
     };
@@ -328,9 +330,9 @@ void SampleLibrary::lists_write(bool starred, bool recent) {
     { std::lock_guard<std::mutex> guard(lock); top = card_top; }
     if (top.empty()) return;
     std::error_code error;
-    fs::create_directories(fs::path(top) / "Melodee", error);
+    fs::create_directories(fs::path(top) / app_profile().card_folder, error);
     auto write = [&](const char* name, const std::vector<std::string>& paths) {
-        std::ofstream out(fs::path(top) / "Melodee" / name, std::ios::binary | std::ios::trunc);
+        std::ofstream out(fs::path(top) / app_profile().card_folder / name, std::ios::binary | std::ios::trunc);
         out << list_text(paths, top);
     };
     if (starred) write("Starred.txt", starred_paths);
@@ -478,7 +480,7 @@ bool entry_of(const fs::directory_entry& it, SampleFile& f, bool card_top) {
     auto name = it.path().filename().string();
     if (name.empty() || name[0] == '.' || name == "lost+found" || (card_top && name == "autorun")) return false;
     bool folder_here = it.is_directory(error);
-    if (folder_here && melodee_own_folder(it.path())) return false; // Melodee/Cache, Melodee/Crashes
+    if (folder_here && melodee_own_folder(it.path(), app_profile().card_folder)) return false; // Melodee/Cache, Melodee/Crashes
     if (folder_here && name == "[Previews]") return false; // an expansion's program previews: Preview plays them on the program
     if (folder_here && owned_data(it.path())) return false;  // a program's or project's own samples: it is the row
     bool bank = !folder_here && is_bank(it.path());
@@ -572,7 +574,7 @@ void SampleLibrary::service(Hardware& hardware) {
         if (changed) { root_seen = root; std::lock_guard<std::mutex> guard(lock); card_top = top; known.root = root; }
         if (changed) lists_read(); // STARRED and RECENT: the new card's
         if (changed) {
-            cache.set_folder(top.empty() ? std::string() : top + "/Melodee/Cache");
+            cache.set_folder(top.empty() ? std::string() : top + "/" + app_profile().card_folder + "/Cache");
             if (!top.empty() && !cache_tidied) { cache_tidied = true; pool.post([this, tidied = cache] { std::lock_guard<std::mutex> one(copying); tidied.tidy(); }); } // a stat a file: not on this thread
         }
         scan_wanted.store(false);

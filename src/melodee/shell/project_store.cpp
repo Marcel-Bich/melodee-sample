@@ -403,6 +403,12 @@ std::string ProjectStore::projects_root(const std::vector<StorageSpace>& storage
     return card ? card->path + "/Melodee/Projects" : std::string();
 }
 
+std::string ProjectStore::own_root(const std::vector<StorageSpace>& storage) {
+    if (const char* forced = std::getenv("MELODEE_PROJECTS")) return fs::path(forced).parent_path().string();
+    const StorageSpace* card = first_card(storage);
+    return card ? card->path + "/" + app_profile().card_folder : std::string();
+}
+
 ProjectStore::SettingsFile ProjectStore::read_settings_file(const std::string& root) {
     SettingsFile out;
     if (root.empty()) return out;
@@ -425,7 +431,8 @@ void ProjectStore::service(Hardware& hardware) {
         uint64_t free_bytes = card ? card->free_bytes : 0;
         if (found != root) {
             root = found;
-            crash_log::set_folder(root.empty() ? root : fs::path(root).parent_path().string() + "/Crashes"); // melodee/crash_log.h
+            own = own_root(storage);
+            crash_log::set_folder(own.empty() ? own : own + "/Crashes"); // melodee/crash_log.h
             folder.clear();
             std::error_code error;
             // Nothing is created on the card until something is saved there.
@@ -883,8 +890,8 @@ void ProjectStore::run(Request& r) {
         break;
     }
     case Request::Kind::Usage: { // the usage log's lines, added to its file (no card: they go)
-        if (root.empty()) break;
-        auto dir = fs::path(root).parent_path() / "Usage";
+        if (own.empty()) break;
+        auto dir = fs::path(own) / "Usage";
         fs::create_directories(dir, error);
         std::ofstream file(dir / r.path, std::ios::binary | std::ios::app);
         file.write(reinterpret_cast<const char*>(r.bytes.data()), std::streamsize(r.bytes.size()));
@@ -993,7 +1000,7 @@ void ProjectStore::scan() {
             if (item.is_directory(error)) {
                 if (is_hidden_folder(item.path(), extension)) continue; // a project's loops or samples
                 if (on_card_top(folder) && skip_on_card(item.path())) continue;
-                if (melodee_own_folder(item.path())) continue; // Melodee/Cache, Melodee/Crashes
+                if (melodee_own_folder(item.path(), app_profile().card_folder)) continue; // Melodee/Cache, Melodee/Crashes
                 e.kind = ProjectEntry::Kind::Folder;
                 e.projects = projects_in(item.path(), extension);
             } else if (item.path().extension() == extension) {
