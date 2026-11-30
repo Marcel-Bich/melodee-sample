@@ -29,6 +29,11 @@ void Context::ask_new_project() {
 
 void Context::start_new_project(bool kit) {
     if (dirty && !project_path.empty() && !saves_by_hand(ui.settings.autosave, project_path)) save_project(); // Autosave Off: left as it was saved
+    if (app_profile().stock_projects && app_profile().blank_project && store) { // the MPC's blank project, unsaved (app_profile.h)
+        store->new_stock();
+        notice("New project");
+        return;
+    }
     // KIT: the MPC's factory kit on track 1 (shell/lesson.h), onto an empty kit while it loads. Not there (another
     // firmware): no tracks, as NEW.
     const bool factory = kit && store && std::filesystem::exists(factory_kit_path);

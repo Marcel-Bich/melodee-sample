@@ -13,6 +13,7 @@
 #include "melodee/shell/mpc_project_save.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/xpj_document.h"
+#include "melodee/engine/sample_data.h"
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/ui/shades.h"
@@ -64,6 +65,9 @@ std::string folder_dir(const std::string& root, const std::string& folder) {
     if (in_stock(folder)) return stock_projects(root) + folder.substr(std::strlen(stock_folder));
     return root + (folder.empty() ? "" : "/" + folder);
 }
+// The card's MPC-Sample/Projects, where the stock app saves projects on the card: Purist's (stock_projects) too.
+std::string stock_dir(const std::string& root) { return root.empty() ? std::string() : card_of(root) + "/MPC-Sample/Projects"; }
+
 // Where a project or folder made while `folder` is in view goes: nothing is written to the stock app's folders.
 std::string write_dir(const std::string& root, const std::string& folder) {
     return folder.empty() || in_stock(folder) || on_internal(folder) || on_card_top(folder) ? root : root + "/" + folder;
@@ -196,11 +200,14 @@ void ProjectStore::append_usage(const std::string& file, const std::string& text
 std::string ProjectStore::named_path(const std::string& name) const {
     std::string dir;
     { std::lock_guard<std::mutex> guard(lock); dir = known.root.empty() ? std::string() : write_dir(known.root, known.folder); }
+    const bool stock = app_profile().stock_projects; // the MPC's own folder and file (shell/app_profile.h)
+    if (stock) { std::lock_guard<std::mutex> guard(lock); dir = stock_dir(known.root); }
     if (dir.empty() || name.empty()) return {};
     std::error_code error;
     for (unsigned n = 1; n < 1000; ++n) {
-        auto path = dir + "/" + name + (n == 1 ? std::string() : " " + std::to_string(n)) + extension;
-        if (!fs::exists(path, error)) return path;
+        const auto base = dir + "/" + name + (n == 1 ? std::string() : " " + std::to_string(n));
+        if (!fs::exists(base + (stock ? ".xpj" : extension), error) && !(stock && fs::exists(base + "_[ProjectData]", error)))
+            return base + (stock ? ".xpj" : extension);
     }
     return {};
 }
@@ -234,15 +241,19 @@ void ProjectStore::view(View& out) const { std::lock_guard<std::mutex> guard(loc
 std::string ProjectStore::free_path(const std::string& base) const {
     std::string dir;
     { std::lock_guard<std::mutex> guard(lock); dir = known.root.empty() ? std::string() : write_dir(known.root, known.folder); }
+    const bool stock = app_profile().stock_projects;
+    if (stock) { std::lock_guard<std::mutex> guard(lock); dir = stock_dir(known.root); }
     if (dir.empty()) return {};
     std::error_code error;
     for (unsigned n = 1; n < 1000; ++n) {
         std::string name = base.empty() ? "Project " + std::to_string(n) : (n == 1 ? base + " copy" : base + " copy " + std::to_string(n));
-        auto path = dir + "/" + name + extension;
-        if (!fs::exists(path, error)) return path;
+        auto path = dir + "/" + name + (stock ? ".xpj" : extension);
+        if (!fs::exists(path, error) && !(stock && fs::exists(dir + "/" + name + "_[ProjectData]", error))) return path;
     }
     return {};
 }
+
+void ProjectStore::new_stock() { push(new Request {Request::Kind::NewStock, {}, {}}); }
 
 void ProjectStore::publish_message(const std::string& message) {
     std::lock_guard<std::mutex> guard(lock);
@@ -305,6 +316,11 @@ void ProjectStore::service(Hardware& hardware) {
             const auto& resume = !start.empty() && fs::exists(start, error) ? start : last;
             if (!started && !resume.empty() && fs::exists(resume, error)) {
                 auto* l = new LoadedProject {resume, {}, read_file(resume), false, {}, {}, card_of(root)};
+                if (!l->bytes.empty() && stock_project_path(resume)) load_stock(*l); // an .xpj as itself (app_profile.h)
+                if (l->bytes.empty() || !loaded.push(l)) delete l;
+            } else if (!started && app_profile().stock_projects && app_profile().blank_project) { // nothing to reopen: the MPC's blank
+                auto* l = new LoadedProject {{}, {}, app_profile().blank_project(), false, {}, {}, card_of(root)};
+                if (!l->bytes.empty()) load_stock(*l);
                 if (l->bytes.empty() || !loaded.push(l)) delete l;
             }
             started = true;
@@ -442,7 +458,18 @@ void ProjectStore::load_stock(LoadedProject& l) {
 // SAVE on the MPC project open as itself: what changed since it was read (or last saved) written into its text,
 // beside it, then put in place. False (and a message) when it could not be.
 bool ProjectStore::save_stock(const Request& r) {
-    if (!stock_open || stock_open->path != r.path) { publish_message("Save As is not ready for MPC projects yet"); return false; }
+    if (!stock_open) { publish_message("Could not save: no MPC project open"); return false; }
+    std::error_code error;
+    const fs::path to(r.path), data = to.parent_path() / (to.stem().string() + "_[ProjectData]");
+    if (stock_open->path != r.path) { // SAVE AS, or a new project's first save: its data folder comes along
+        if (fs::exists(to, error)) { publish_message("A project has that name"); return false; }
+        fs::create_directories(data, error);
+        if (!stock_open->path.empty()) {
+            const fs::path from(stock_open->path), old_data = from.parent_path() / (from.stem().string() + "_[ProjectData]");
+            if (fs::is_directory(old_data, error)) fs::copy(old_data, data, fs::copy_options::recursive | fs::copy_options::skip_existing, error);
+            error.clear();
+        }
+    }
     auto before = std::make_unique<Project>();
     auto before_patterns = std::make_unique<PatternBank>();
     auto after = std::make_unique<Project>();
@@ -452,10 +479,22 @@ bool ProjectStore::save_stock(const Request& r) {
         return false;
     }
     xpj::Document document = stock_open->document;
+    MpcProjectMap map = stock_open->map;
     MpcSave report;
-    save_into_mpc_project(document, stock_open->map, *before, *before_patterns, *after, *after_patterns, report);
+    auto frames = [](const std::string& path) {
+        WavReader reader;
+        return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
+    };
+    save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, frames);
+    fs::create_directories(data, error);
+    error.clear();
+    for (const auto& file : report.copy) { // a WAV file put on a pad: into the project's data folder, as the MPC keeps it
+        const fs::path target = data / fs::path(file).filename();
+        if (fs::equivalent(file, target, error) || fs::exists(target, error)) { error.clear(); continue; }
+        fs::copy_file(file, target, error);
+        if (error) { publish_message("Could not copy " + fs::path(file).filename().string()); error.clear(); }
+    }
     const auto bytes = mpc_file_bytes(xpj::write(document));
-    std::error_code error;
     const auto temporary = r.path + ".new";
     {
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
@@ -465,7 +504,9 @@ bool ProjectStore::save_stock(const Request& r) {
     fs::rename(temporary, r.path, error);
     if (error) { publish_message("Could not save"); return false; }
     stock_open->document = std::move(document);
+    stock_open->map = std::move(map);
     stock_open->baseline = r.bytes;
+    stock_open->path = r.path;
     if (report.left_out) publish_message("Saved; " + std::to_string(report.left_out) + " changes have no place in an MPC project yet");
     return true;
 }
@@ -499,6 +540,13 @@ void ProjectStore::run(Request& r) {
         remember(r.path); // only the open project is saved, and before the count moves, so a leave after it keeps it
         saved.fetch_add(1, std::memory_order_release);
         break;
+    }
+    case Request::Kind::NewStock: {
+        auto* l = new LoadedProject {{}, {}, app_profile().blank_project ? app_profile().blank_project() : std::vector<uint8_t> {}, false, {}, {}, card_of(root)};
+        if (l->bytes.empty()) l->error = l->note = "No blank project";
+        else load_stock(*l);
+        if (!loaded.push(l)) delete l;
+        return;
     }
     case Request::Kind::ExportMpc3: case Request::Kind::ExportLive:
         start_export(r);

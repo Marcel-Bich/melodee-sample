@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/shell/ui_state.h"
+#include <cstdint>
 #include <string>
+#include <vector>
 
 // An app built from Melodee's code in its own repository (sample-purist's Purist) sets this once in its main(),
 // before the app is made. Melodee leaves it as it is: Settings decides Basic or Full, every page opens, every page is
@@ -18,6 +20,9 @@ struct AppProfile {
     // The MPC's own projects (.xpj) open as themselves, not as a copy: SAVE writes what changed back into the file
     // (shell/project_store.cpp, core shell/mpc_project_save.h), and no background save writes into one.
     bool stock_projects = false;
+    // The MPC's blank project (an .xpj's bytes) that NEW, and a start with nothing to reopen, open under
+    // stock_projects: a project made here is the MPC's own from the start.
+    std::vector<uint8_t> (*blank_project)() = nullptr;
 };
 
 
@@ -33,7 +38,7 @@ inline bool stock_project_path(const std::string& path) {
 
 // Saved by hand only, never in the background or on the way out: Settings' Autosave Off (issue 18), or an .xpj open
 // as itself, which only SAVE writes into.
-inline bool saves_by_hand(bool autosave, const std::string& path) { return !autosave || stock_project_path(path); }
+inline bool saves_by_hand(bool autosave, const std::string& path) { return !autosave || stock_project_path(path) || app_profile().stock_projects; }
 
 inline bool page_hidden(PageId page) {
     const auto hidden = app_profile().page_hidden;
