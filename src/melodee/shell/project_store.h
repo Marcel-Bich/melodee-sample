@@ -148,7 +148,7 @@ private:
     std::unique_ptr<StockOpen> stock_open;
     void load_stock(LoadedProject& l, const std::string& read_from = {});
     bool save_stock(const Request& r);
-    void write_temp(const xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy);
+    void write_temp(const xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy, bool start_again = false);
 
     MidiQueue<32, Request*> requests;           // MIDI thread produces
     MidiQueue<4, LoadedProject*> loaded;        // service thread produces

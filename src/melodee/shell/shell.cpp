@@ -475,6 +475,7 @@ void Shell::press(Button b, bool pressed) {
             ProjectStore::View v;
             if (store_) store_->view(v);
             if (!v.root.empty() && !saves_by_hand(ui.settings.autosave, context_.project_path)) { leave_after_save = int(store_->saves()) + 1; context_.save_project(); }
+            else if (!v.root.empty() && app_profile().stock_projects && context_.dirty) { leave_after_save = int(store_->saves()) + 1; context_.autosave_temp(); } // the stock app's temp project, as it leaves it
             else if (off_after_save) { ui.exit_saved = true; off_saved_at = context_.now; } // nothing to save: the second, then off
             else leave.store(true);
         }

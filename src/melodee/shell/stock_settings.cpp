@@ -64,6 +64,13 @@ int number(const std::string& xml, const char* name, int otherwise) {
 
 bool put(std::string& xml, const char* name, int v) { return set_value(xml, name, std::to_string(v)); }
 
+// MIDI Out Channel as the stock app shows it: the entry holds the channel, 1-16, and its factory 0 shows as 1 (stock
+// 1.4.0.8 checked with 0, 4 and 16). 0 when the file has no such entry or holds no channel.
+int out_channel(const std::string& xml) {
+    const int v = number(xml, "AC50MidiProperties.ChannelOut", -1);
+    return v == 0 ? 1 : v >= 1 && v <= 16 ? v : 0;
+}
+
 } // namespace
 
 bool value(const std::string& xml, const std::string& name, std::string& out) {
@@ -88,8 +95,8 @@ void read(const std::string& xml, Settings& s) {
     if (port >= 0 && port < int(MidiPort::Count)) m.port = MidiPort(port);
     const int in = number(xml, "AC50MidiProperties.ChannelIn", -1);
     if (in >= 0 && in <= 16) m.in_channel = uint8_t(in);
-    const int out = number(xml, "AC50MidiProperties.ChannelOut", -1); // 0 is channel 1
-    if (out >= 0 && out <= 15) m.out_channel = uint8_t(out + 1);
+    const int out = out_channel(xml);
+    if (out > 0) m.out_channel = uint8_t(out);
     const int pad_in = number(xml, "AC50MidiProperties.PadMidiIn", -1);
     if (pad_in >= 0) m.pad_in = pad_in != 0;
     const int pad_out = number(xml, "AC50MidiProperties.PadMidiOut", -1); // Never, Always
@@ -116,7 +123,8 @@ bool write(std::string& xml, const Settings& s) {
     bool changed = false;
     changed |= put(xml, "AC5xMidiProperties.MidiPort", int(m.port));
     changed |= put(xml, "AC50MidiProperties.ChannelIn", m.in_channel);
-    if (m.out_channel >= 1 && m.out_channel <= 16) changed |= put(xml, "AC50MidiProperties.ChannelOut", m.out_channel - 1);
+    const int out = out_channel(xml);
+    if (out > 0 && m.out_channel >= 1 && m.out_channel <= 16 && m.out_channel != out) changed |= put(xml, "AC50MidiProperties.ChannelOut", m.out_channel);
     changed |= put(xml, "AC50MidiProperties.PadMidiIn", m.pad_in ? 1 : 0);
     if (m.pad_out == PadMidiOut::Never || m.pad_out == PadMidiOut::Always) changed |= put(xml, "AC50MidiProperties.PadMidiOut", int(m.pad_out));
     if (m.sync_in != MidiSync::Mtc) changed |= put(xml, "AC5xMidiProperties.MidiSyncIn", int(m.sync_in));

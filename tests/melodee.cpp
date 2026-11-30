@@ -1514,7 +1514,7 @@ void button_remap() {
                                 "  <VALUE name=\"ProjectDefaults.defaultPluginSynth\" val=\"&#10;&#10;1 Jan\"/>\r\n</PROPERTIES>\r\n";
         Settings st;
         stock_settings::read(xml, st);
-        CHECK(st.midi.port == MidiPort::Usb && st.midi.out_channel == 5 && st.midi.pad_out == PadMidiOut::Always);
+        CHECK(st.midi.port == MidiPort::Usb && st.midi.out_channel == 4 && st.midi.pad_out == PadMidiOut::Always); // the channel itself
         CHECK(st.knob_takeover == Takeover::Instant && st.midi.pad_in == Settings {}.midi.pad_in); // no entry: as it was
         std::string text;
         CHECK(stock_settings::value(xml, "ProjectDefaults.defaultPluginSynth", text) && text == "\n\n1 Jan");
@@ -1525,12 +1525,19 @@ void button_remap() {
         st.midi.thru = true;                 // no entry in this file: not added
         std::string changed = xml;
         CHECK(stock_settings::write(changed, st));
-        CHECK(changed.find("ChannelOut\" val=\"6\"/>\r\n") != std::string::npos && changed.find("Mode\" val=\"0\"/>\r\n") != std::string::npos);
+        CHECK(changed.find("ChannelOut\" val=\"7\"/>\r\n") != std::string::npos && changed.find("Mode\" val=\"0\"/>\r\n") != std::string::npos);
         CHECK(changed.find("PadMidiOut\" val=\"1\"") != std::string::npos && changed.find("MidiThru") == std::string::npos);
         CHECK(changed.size() == xml.size() && changed.find("defaultPluginSynth\" val=\"&#10;&#10;1 Jan\"") != std::string::npos);
         auto lines = [](const std::string& t) { size_t n = 0; for (size_t at = 0; (at = t.find("\r\n", at)) != std::string::npos; at += 2) ++n; return n; };
         CHECK(lines(changed) == lines(xml));
         CHECK(!stock_settings::set_value(changed, "Not.There", "1") && changed.find("Not.There") == std::string::npos);
+        // The stock app's factory 0 shows as channel 1: read as 1, and channel 1 leaves the 0 as it is.
+        std::string factory = "  <VALUE name=\"AC50MidiProperties.ChannelOut\" val=\"0\"/>\r\n";
+        Settings one; one.midi.out_channel = 9;
+        stock_settings::read(factory, one);
+        CHECK(one.midi.out_channel == 1 && !stock_settings::write(factory, one) && factory.find("val=\"0\"") != std::string::npos);
+        one.midi.out_channel = 16;
+        CHECK(stock_settings::write(factory, one) && factory.find("val=\"16\"") != std::string::npos);
     }
     // Basic and Full (shell/features.h, Settings::full_features): what Basic leaves out, and who starts on it.
     {
