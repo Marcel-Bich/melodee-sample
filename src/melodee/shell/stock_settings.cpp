@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#include "melodee/shell/stock_settings.h"
+#include <cstdlib>
+
+namespace melodee::stock_settings {
+
+namespace {
+
+// Where the value of entry `name` starts and ends (between its val quotes); npos when the file has no such entry.
+std::pair<size_t, size_t> find_value(const std::string& xml, const std::string& name) {
+    const std::string key = "<VALUE name=\"" + name + "\" val=\"";
+    const size_t at = xml.find(key);
+    if (at == std::string::npos) return {std::string::npos, std::string::npos};
+    const size_t start = at + key.size();
+    const size_t end = xml.find('"', start);
+    if (end == std::string::npos) return {std::string::npos, std::string::npos};
+    return {start, end};
+}
+
+std::string escape(const std::string& text) {
+    std::string out;
+    for (const char c : text) {
+        switch (c) {
+        case '&': out += "&amp;"; break;
+        case '<': out += "&lt;"; break;
+        case '>': out += "&gt;"; break;
+        case '"': out += "&quot;"; break;
+        case '\n': out += "&#10;"; break;
+        case '\r': out += "&#13;"; break;
+        default: out += c;
+        }
+    }
+    return out;
+}
+
+std::string unescape(const std::string& text) {
+    std::string out;
+    for (size_t n = 0; n < text.size(); ++n) {
+        if (text[n] != '&') { out += text[n]; continue; }
+        const size_t semi = text.find(';', n);
+        if (semi == std::string::npos) { out += text[n]; continue; }
+        const std::string entity = text.substr(n + 1, semi - n - 1);
+        if (entity == "amp") out += '&';
+        else if (entity == "lt") out += '<';
+        else if (entity == "gt") out += '>';
+        else if (entity == "quot") out += '"';
+        else if (entity == "apos") out += '\'';
+        else if (!entity.empty() && entity[0] == '#') out += char(std::strtol(entity.c_str() + 1, nullptr, 10));
+        else { out += text.substr(n, semi - n + 1); }
+        n = semi;
+    }
+    return out;
+}
+
+// An integer entry, or `otherwise` when the file has none or it is not a number.
+int number(const std::string& xml, const char* name, int otherwise) {
+    std::string text;
+    if (!value(xml, name, text) || text.empty()) return otherwise;
+    char* end = nullptr;
+    const long v = std::strtol(text.c_str(), &end, 10);
+    return end && *end == '\0' ? int(v) : otherwise;
+}
+
+bool put(std::string& xml, const char* name, int v) { return set_value(xml, name, std::to_string(v)); }
+
+} // namespace
+
+bool value(const std::string& xml, const std::string& name, std::string& out) {
+    const auto [start, end] = find_value(xml, name);
+    if (start == std::string::npos) return false;
+    out = unescape(xml.substr(start, end - start));
+    return true;
+}
+
+bool set_value(std::string& xml, const std::string& name, const std::string& text) {
+    const auto [start, end] = find_value(xml, name);
+    if (start == std::string::npos) return false;
+    const std::string escaped = escape(text);
+    if (xml.compare(start, end - start, escaped) == 0) return false;
+    xml.replace(start, end - start, escaped);
+    return true;
+}
+
+void read(const std::string& xml, Settings& s) {
+    auto& m = s.midi;
+    const int port = number(xml, "AC5xMidiProperties.MidiPort", -1);
+    if (port >= 0 && port < int(MidiPort::Count)) m.port = MidiPort(port);
+    const int in = number(xml, "AC50MidiProperties.ChannelIn", -1);
+    if (in >= 0 && in <= 16) m.in_channel = uint8_t(in);
+    const int out = number(xml, "AC50MidiProperties.ChannelOut", -1); // 0 is channel 1
+    if (out >= 0 && out <= 15) m.out_channel = uint8_t(out + 1);
+    const int pad_in = number(xml, "AC50MidiProperties.PadMidiIn", -1);
+    if (pad_in >= 0) m.pad_in = pad_in != 0;
+    const int pad_out = number(xml, "AC50MidiProperties.PadMidiOut", -1); // Never, Always
+    if (pad_out == 0 || pad_out == 1) m.pad_out = PadMidiOut(pad_out);
+    const int sync_in = number(xml, "AC5xMidiProperties.MidiSyncIn", -1); // Off, MIDI Clock
+    if (sync_in == 0 || sync_in == 1) m.sync_in = MidiSync(sync_in);
+    const int sync_out = number(xml, "AC5xMidiProperties.MidiSyncOut", -1);
+    if (sync_out == 0 || sync_out == 1) m.sync_out = MidiSync(sync_out);
+    const int thru = number(xml, "AC5xMidiProperties.MidiThru", -1);
+    if (thru >= 0) m.thru = thru != 0;
+    const int cv = number(xml, "AC5xMidiProperties.CVSyncOut", -1);
+    if (cv >= 0) m.cv_out = cv != 0;
+    auto takeover = [&](const char* name, Takeover& t) {
+        const int v = number(xml, name, -1);
+        if (v >= 0 && v < int(Takeover::Count)) t = Takeover(v);
+    };
+    takeover("AC5xSoftTakeoverProperties.Mode", s.knob_takeover);
+    takeover("AC5xSoftTakeoverProperties.KnobFxMode", s.knob_fx_takeover);
+    takeover("AC5xSoftTakeoverProperties.FaderMode", s.fader_takeover);
+}
+
+bool write(std::string& xml, const Settings& s) {
+    const auto& m = s.midi;
+    bool changed = false;
+    changed |= put(xml, "AC5xMidiProperties.MidiPort", int(m.port));
+    changed |= put(xml, "AC50MidiProperties.ChannelIn", m.in_channel);
+    if (m.out_channel >= 1 && m.out_channel <= 16) changed |= put(xml, "AC50MidiProperties.ChannelOut", m.out_channel - 1);
+    changed |= put(xml, "AC50MidiProperties.PadMidiIn", m.pad_in ? 1 : 0);
+    if (m.pad_out == PadMidiOut::Never || m.pad_out == PadMidiOut::Always) changed |= put(xml, "AC50MidiProperties.PadMidiOut", int(m.pad_out));
+    if (m.sync_in != MidiSync::Mtc) changed |= put(xml, "AC5xMidiProperties.MidiSyncIn", int(m.sync_in));
+    if (m.sync_out != MidiSync::Mtc) changed |= put(xml, "AC5xMidiProperties.MidiSyncOut", int(m.sync_out));
+    changed |= put(xml, "AC5xMidiProperties.MidiThru", m.thru ? 1 : 0);
+    changed |= put(xml, "AC5xMidiProperties.CVSyncOut", m.cv_out ? 1 : 0);
+    changed |= put(xml, "AC5xSoftTakeoverProperties.Mode", int(s.knob_takeover));
+    changed |= put(xml, "AC5xSoftTakeoverProperties.KnobFxMode", int(s.knob_fx_takeover));
+    changed |= put(xml, "AC5xSoftTakeoverProperties.FaderMode", int(s.fader_takeover));
+    return changed;
+}
+
+} // namespace melodee::stock_settings

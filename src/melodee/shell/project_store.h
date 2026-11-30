@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/model/sound_file.h"
+#include "melodee/shell/xpj_document.h"
 #include "surface/midi.h"
 #include <atomic>
 #include <cstdint>
@@ -70,6 +71,9 @@ public:
     void save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from = "");
     void load(const std::string& path);
     void new_stock(); // stock_projects: the MPC's blank project, unsaved (shell/app_profile.h)
+    // stock_projects: the open project as it is now (save_project's bytes) into the stock app's temp project
+    // (/data/TempProjects), as the stock app's background save keeps it. Its own file is not touched.
+    void save_temp(std::vector<uint8_t> bytes);
     // Any thread: how many loads have been asked for. The app reads the card's folders ahead before it serves each
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
@@ -129,7 +133,7 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock } kind;
+        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock, SaveTemp } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
@@ -142,8 +146,9 @@ private:
     // project as last read or saved, which the next SAVE compares with.
     struct StockOpen;
     std::unique_ptr<StockOpen> stock_open;
-    void load_stock(LoadedProject& l);
+    void load_stock(LoadedProject& l, const std::string& read_from = {});
     bool save_stock(const Request& r);
+    void write_temp(const xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy);
 
     MidiQueue<32, Request*> requests;           // MIDI thread produces
     MidiQueue<4, LoadedProject*> loaded;        // service thread produces

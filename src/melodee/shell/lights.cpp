@@ -81,10 +81,12 @@ void Shell::autosave_tick(uint32_t now) {
     f.sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || card_owns_controls(ui) || ui.update.phase != 0;
     f.loading = ui.loading || context_.samples_to_load < sample_slots;
     f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || ui.page == PageId::Record || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
-    f.editing = f.editing || app_profile().stock_projects; // the MPC's own projects: only SAVE writes them (shell/app_profile.h)
+    const bool stock = app_profile().stock_projects; // the MPC's own projects: only SAVE writes them; the background save
+    if (stock) f.dirty = f.dirty && temp_for_ != last_input_; // goes to the stock app's temp project, once after each input
     f.failed = autosave_failed_;
     f.now = now; f.last_input = last_input_; f.last_try = autosave_try_;
     if (!autosave_due(f)) return;
+    if (stock) { context_.autosave_temp(); temp_for_ = last_input_; autosave_try_ = now; return; }
     autosave_failed_ = !context_.autosave();
     autosave_try_ = now;
 }

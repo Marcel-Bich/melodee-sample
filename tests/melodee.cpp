@@ -118,6 +118,7 @@
 #include "melodee/shell/tap_hold.h"
 #include "melodee/shell/autosave.h"
 #include "melodee/shell/features.h"
+#include "melodee/shell/stock_settings.h"
 #include "melodee/shell/lesson.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/progression_tree.h"
@@ -1501,6 +1502,35 @@ void button_remap() {
         CHECK(sequence_length(*p, *b, 0, 4, 1920) == 480);
         p->tracks[2] = Track {}; b->at[0][4] = Pattern {}; // an unused track's pattern does not count
         CHECK(sequence_length(*p, *b, 0, 4, 1920) == 960);
+    }
+    // The stock app's settings file shared (shell/stock_settings.h): the entries both apps have read and written in
+    // place; nothing added, the line ends and every other entry as the stock app wrote them.
+    {
+        const std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name=\"DriveCache.List\">\r\n"
+                                "    <DriveCacheList>\r\n      <entry uuid=\"3265-3932\" mountPoint=\"/media/3265-3932\"/>\r\n"
+                                "    </DriveCacheList>\r\n  </VALUE>\r\n  <VALUE name=\"AC5xMidiProperties.MidiPort\" val=\"1\"/>\r\n"
+                                "  <VALUE name=\"AC50MidiProperties.ChannelOut\" val=\"4\"/>\r\n  <VALUE name=\"AC50MidiProperties.PadMidiOut\" val=\"1\"/>\r\n"
+                                "  <VALUE name=\"AC5xSoftTakeoverProperties.Mode\" val=\"2\"/>\r\n"
+                                "  <VALUE name=\"ProjectDefaults.defaultPluginSynth\" val=\"&#10;&#10;1 Jan\"/>\r\n</PROPERTIES>\r\n";
+        Settings st;
+        stock_settings::read(xml, st);
+        CHECK(st.midi.port == MidiPort::Usb && st.midi.out_channel == 5 && st.midi.pad_out == PadMidiOut::Always);
+        CHECK(st.knob_takeover == Takeover::Instant && st.midi.pad_in == Settings {}.midi.pad_in); // no entry: as it was
+        std::string text;
+        CHECK(stock_settings::value(xml, "ProjectDefaults.defaultPluginSynth", text) && text == "\n\n1 Jan");
+        std::string same = xml;
+        CHECK(!stock_settings::write(same, st) && same == xml); // nothing changed: not a byte
+        st.midi.out_channel = 7; st.knob_takeover = Takeover::Pickup;
+        st.midi.pad_out = PadMidiOut::Empty; // no such choice in the stock app: its entry stays
+        st.midi.thru = true;                 // no entry in this file: not added
+        std::string changed = xml;
+        CHECK(stock_settings::write(changed, st));
+        CHECK(changed.find("ChannelOut\" val=\"6\"/>\r\n") != std::string::npos && changed.find("Mode\" val=\"0\"/>\r\n") != std::string::npos);
+        CHECK(changed.find("PadMidiOut\" val=\"1\"") != std::string::npos && changed.find("MidiThru") == std::string::npos);
+        CHECK(changed.size() == xml.size() && changed.find("defaultPluginSynth\" val=\"&#10;&#10;1 Jan\"") != std::string::npos);
+        auto lines = [](const std::string& t) { size_t n = 0; for (size_t at = 0; (at = t.find("\r\n", at)) != std::string::npos; at += 2) ++n; return n; };
+        CHECK(lines(changed) == lines(xml));
+        CHECK(!stock_settings::set_value(changed, "Not.There", "1") && changed.find("Not.There") == std::string::npos);
     }
     // Basic and Full (shell/features.h, Settings::full_features): what Basic leaves out, and who starts on it.
     {

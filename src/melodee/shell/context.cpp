@@ -143,6 +143,15 @@ bool Context::autosave() {
     return true;
 }
 
+// stock_projects (shell/app_profile.h): the background save goes into the stock app's temp project, as the stock
+// app keeps one; the project's own file is written only by SAVE.
+void Context::autosave_temp() {
+    if (!store) return;
+    PluginStates states;
+    if (plugins) states = plugins->states();
+    store->save_temp(melodee::save_project(project, patterns, &states, &prints));
+}
+
 void Context::new_project(bool kit) {
     auto fresh = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();

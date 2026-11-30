@@ -619,6 +619,7 @@ public:
     bool import_unsaved = false;      // an MPC project just opened, with no file of its own: saved by hand (SAVE AS), never in the background
     void save_project_to(const std::string& path);
     bool autosave(); // background save (shell/autosave.h): false with no card
+    void autosave_temp(); // stock_projects: the background save into the stock app's temp project (shell/project_store.h)
     void save_project();              // to its file, or a new one
     void new_project(bool kit = false); // every track empty (kit: track 1 an empty kit)
     // Parity phase 10 (shell/project_jobs.cpp): New project asks first (B3 / B1); Load Kit.
