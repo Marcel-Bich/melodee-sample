@@ -6112,7 +6112,8 @@ void midi_tracks() {
         CHECK(load_project(bytes, *back, *bank).empty());
         CHECK(back->tracks[3].engine == EngineKind::Midi && back->tracks[3].params[midi_track::Port] == midi_track::AllUsb &&
               back->tracks[3].params[midi_track::Channel] == 12 && back->tracks[2].engine == EngineKind::None);
-        auto tag = std::search(bytes.begin(), bytes.end(), "MIDT", "MIDT" + 4);
+        const std::string_view midt = "MIDT";
+        auto tag = std::search(bytes.begin(), bytes.end(), midt.begin(), midt.end());
         CHECK(tag != bytes.end());
         std::copy_n("ZZZZ", 4, tag); // as an older build sees it: a section it does not know
         auto older = std::make_unique<Project>();
@@ -6554,7 +6555,8 @@ void stage() {
     CHECK(load_project(bytes, *back, *bank).empty());
     CHECK(back->tracks[3].params[midi_track::Program] == 12 && back->tracks[3].params[midi_track::BankMsb] == 3 &&
           back->tracks[3].params[midi_track::Cc2] == 20 && back->tracks[3].params[midi_track::CcNumber3] == 7);
-    auto tag = std::search(bytes.begin(), bytes.end(), "MIDT", "MIDT" + 4);
+    const std::string_view midt = "MIDT";
+    auto tag = std::search(bytes.begin(), bytes.end(), midt.begin(), midt.end());
     CHECK(tag != bytes.end() && tag[8] == 3 && tag[9] == 3); // version 3 since roadmap P4 (device, drum map, SysEx after it)
     tag[9] = 1; // as a file from before Stage: its zeros are no CC 0s
     auto older = std::make_unique<Project>();
