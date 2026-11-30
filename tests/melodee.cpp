@@ -8362,7 +8362,26 @@ void xpl_presets() {
     auto sdk = xpl_preset_in("<pluginstate><PLUGIN name=\"X\"/><preset>Init</preset><state64>TWVsb2RlZSE=</state64></pluginstate>");
     CHECK(sdk.name == "Init" && sdk.uid == 0 && sdk.fx_id == 0 && text(sdk.state) == std::string("MVS2\x01Melodee!", 13));
     CHECK(sdk.for_plugin(12345));
-    CHECK(xpl_preset_in("<pluginstate><PLUGIN uid=\"zz\"/></pluginstate>").uid == 0 && xpl_preset_in("").state.empty());
+    CHECK(xpl_preset_in("").state.empty());
+    // The uid: hex as MPC OS and Open MPC write it, often digits only (Acid-303's "41333033" is 'A303'); decimal as
+    // the MPC plug-in SDK's docs write it (1094796898 is 0x41414662, which as hex is past 32 bits). Digits only of
+    // eight or fewer: either reading names the plug-in.
+    auto uid = [](const char* text) { return xpl_preset_in(std::string("<pluginstate><PLUGIN name=\"X\" uid=\"") + text + "\"/></pluginstate>", false); };
+    CHECK(uid("41333033").uid == 0x41333033 && uid("41333033").for_plugin(0x41333033) && !uid("41333033").for_plugin(0x436c4c43));
+    CHECK(uid("436c4c43").uid == 0x436c4c43 && uid("0x4F785A79").uid == 0x4f785a79 && uid(" 4f785a79 ").for_plugin(0x4f785a79));
+    CHECK(uid("1094796898").uid == 0x41414662 && uid("1094796898").for_plugin(0x41414662));
+    CHECK(!uid("1094796898").for_plugin(0x41333033) && !uid("1094796898").uid_unread);
+    CHECK(uid("12345").for_plugin(0x12345) && uid("12345").for_plugin(12345) && !uid("12345").for_plugin(54321));
+    CHECK(uid("-2").uid == 0xfffffffeu && uid("-2").for_plugin(-2) && uid("").for_plugin(12345) && !uid("").uid_unread);
+    // A uid it cannot read names no plug-in, unless the state's own id does.
+    for (const char* junk : {"zz", "0x", "-", "12g4", "123456789ab", "4294967296", "0x100000000", "-2147483649", "-ff"}) {
+        auto j = uid(junk);
+        CHECK(j.uid_unread && j.uid == 0 && !j.for_plugin(12345) && !j.for_plugin(0x41333033));
+    }
+    auto unread = xpl;
+    unread.replace(unread.find("uid=\"4f785a79\""), 14, "uid=\"OxZygen\"");
+    auto by_state = xpl_preset_in(unread, false);
+    CHECK(by_state.uid_unread && by_state.for_plugin(0x4f785a79) && !by_state.for_plugin(0x4d64506c));
     // A program the plug-in lists already: the same name, or cut to a VST2 program name's 23 characters.
     CHECK(same_preset_name("VOX Angel Lead", " vox angel lead ") && same_preset_name("SYN Analog Brass Sectio", "SYN Analog Brass Section"));
     CHECK(!same_preset_name("Bass", "Bass 2") && !same_preset_name("VOX Angel Lead 2", "VOX Angel Lead") && !same_preset_name("", "Init"));
