@@ -176,6 +176,12 @@ void stock_midi_into(xpj::Document& document) {
         xpj::apply_stock_midi(*data, stock_settings::project_midi(std::string(bytes.begin(), bytes.end())));
 }
 
+// The tempo the stock app gives a sequence it makes, from its settings file (stock_settings.h); 0 without one.
+double stock_new_sequence_bpm() {
+    const auto bytes = read_file(stock_settings::file_path);
+    return bytes.empty() ? 0 : stock_settings::new_sequence_bpm(std::string(bytes.begin(), bytes.end()));
+}
+
 // Where a project or folder made while `folder` is in view goes: nothing is written to the stock app's folders.
 std::string write_dir(const std::string& root, const std::string& folder) {
     return folder.empty() || in_stock(folder) || on_internal(folder) || on_card_top(folder) ? root : root + "/" + folder;
@@ -608,8 +614,13 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from) {
     open->source_data = source.empty() ? std::string() : data_folder_of(source);
     const std::string error = xpj::parse(mpc_file_text(l.bytes), open->document);
     if (!error.empty()) { l.error = l.note = "Not an MPC project: " + error; l.bytes.clear(); return; }
-    if (const auto* layout = stock_layout(); layout && xpj::upgrade(open->document, *layout)) // an older project, as the stock app opens one
-        l.bytes = mpc_file_bytes(xpj::write(open->document));
+    const auto* layout = stock_layout();
+    const bool upgraded = layout && xpj::upgrade(open->document, *layout); // an older project, as the stock app opens one
+    // Any project as the stock app loads it: its sequences named by their place and in its order. Written with the
+    // next change, as the stock app writes it.
+    xpj::Value* data = open->document.root.find("data");
+    const bool loaded = data && xpj::stock_load(*data);
+    if (upgraded || loaded) l.bytes = mpc_file_bytes(xpj::write(open->document));
     auto project = std::make_unique<Project>();
     auto patterns = std::make_unique<PatternBank>();
     MpcImport report;
@@ -676,7 +687,7 @@ bool ProjectStore::save_stock(const Request& r) {
         return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
     };
     save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, frames,
-                          [this](const std::string& path) { return stock_sample_name(path); });
+                          [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm());
     if (!fs::is_directory(data, error) && fs::create_directories(data, error)) fs::permissions(data, fs::perms(0755), error);
     error.clear();
     // Every sample the project lists, in its data folder under the name the list gives it: a WAV file put on a pad
@@ -803,7 +814,7 @@ void ProjectStore::run(Request& r) {
             save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, [](const std::string& path) {
                 WavReader reader;
                 return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
-            }, [this](const std::string& path) { return stock_sample_name(path); });
+            }, [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm());
             write_temp(document, {}, report.copy);
         }();
         saved.fetch_add(1, std::memory_order_release); // written or not: an exit or an update waiting on it goes on

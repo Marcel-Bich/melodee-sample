@@ -1544,6 +1544,9 @@ void button_remap() {
         const auto fresh = stock_settings::project_midi("  <VALUE name=\"AC5xMidiProperties.MidiPort\" val=\"0\"/>\r\n"
                                                         "  <VALUE name=\"AC50MidiProperties.ChannelIn\" val=\"3\"/>\r\n");
         CHECK(fresh.port_name == "External MIDI" && fresh.port_id == "20-0" && fresh.in_channel == 3 && fresh.out_channel == 0);
+        // The tempo the stock app gives a sequence it makes: its default tempo entry; none, 0.
+        CHECK(stock_settings::new_sequence_bpm("  <VALUE name=\"ProjectDefaults.defaultTempo\" val=\"111.0\"/>\r\n") == 111.0);
+        CHECK(stock_settings::new_sequence_bpm(xml) == 0);
     }
     // Basic and Full (shell/features.h, Settings::full_features): what Basic leaves out, and who starts on it.
     {

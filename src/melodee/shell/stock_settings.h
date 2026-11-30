@@ -34,4 +34,8 @@ bool write(std::string& xml, const Settings& settings);
 // USB "USB MIDI Port" "28-0"), the In and Out Channel entries as the file holds them; an entry the file lacks is 0.
 xpj::StockMidi project_midi(const std::string& xml);
 
+// The tempo the stock app gives a sequence it makes (ProjectDefaults.defaultTempo, 128.0 from the factory; 1.4.0.8
+// made one at 111.0 with that entry at 111.0 and the project's tempo at 133.0). 0 when the file has no such entry.
+double new_sequence_bpm(const std::string& xml);
+
 } // namespace melodee::stock_settings

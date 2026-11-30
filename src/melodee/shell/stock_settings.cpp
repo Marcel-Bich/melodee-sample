@@ -148,4 +148,11 @@ xpj::StockMidi project_midi(const std::string& xml) {
     return midi;
 }
 
+double new_sequence_bpm(const std::string& xml) {
+    std::string text;
+    if (!value(xml, "ProjectDefaults.defaultTempo", text)) return 0;
+    const double bpm = std::strtod(text.c_str(), nullptr);
+    return bpm > 0 ? bpm : 0;
+}
+
 } // namespace melodee::stock_settings
