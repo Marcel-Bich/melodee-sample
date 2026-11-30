@@ -4,6 +4,7 @@
 // 5 ms; the runtime sends only what changed). Colours come from the track
 // palette; button light values from surface/leds.h.
 #include "melodee/engine/engine_host.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/step_sounds.h"
 #include "melodee/shell/history_jobs.h"
 #include "melodee/shell/lesson_jobs.h"
@@ -80,6 +81,7 @@ void Shell::autosave_tick(uint32_t now) {
     f.sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || card_owns_controls(ui) || ui.update.phase != 0;
     f.loading = ui.loading || context_.samples_to_load < sample_slots;
     f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || ui.page == PageId::Record || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
+    f.editing = f.editing || stock_project_path(context_.project_path); // an MPC project open as itself: only SAVE writes it (shell/app_profile.h)
     f.failed = autosave_failed_;
     f.now = now; f.last_input = last_input_; f.last_try = autosave_try_;
     if (!autosave_due(f)) return;
@@ -268,6 +270,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
                     context_.publish_jams();
+                    if (loaded->stock && !loaded->note.empty()) context_.notice(loaded->note); // an MPC project's missing samples
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
             if (context_.kit_from == loaded->path) context_.kit_from.clear();

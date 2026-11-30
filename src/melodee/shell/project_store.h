@@ -54,6 +54,9 @@ struct LoadedProject {
     // hidden folder) until the project is first saved: Save copies them in as a Save As would ("" none).
     std::string audio_from;
     std::string card;      // the card's top when it was read: files saved on another card are looked for there (shell/card_paths.h)
+    // The MPC's own project opened as itself (shell/app_profile.h stock_projects): `path` is its .xpj, which SAVE
+    // writes back into; the store keeps the file's text and where each part came from.
+    bool stock = false;
 };
 
 class ProjectStore {
@@ -134,6 +137,12 @@ private:
     void run(Request& request);
     void scan();
     void publish_message(const std::string& message);
+    // Service thread: the MPC project open as itself (stock_projects): its text, where each part came from, and the
+    // project as last read or saved, which the next SAVE compares with.
+    struct StockOpen;
+    std::unique_ptr<StockOpen> stock_open;
+    void load_stock(LoadedProject& l);
+    bool save_stock(const Request& r);
 
     MidiQueue<32, Request*> requests;           // MIDI thread produces
     MidiQueue<4, LoadedProject*> loaded;        // service thread produces

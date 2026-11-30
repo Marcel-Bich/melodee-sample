@@ -10,6 +10,9 @@
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/mpc_program.h"
 #include "melodee/shell/mpc_project.h"
+#include "melodee/shell/mpc_project_save.h"
+#include "melodee/shell/app_profile.h"
+#include "melodee/shell/xpj_document.h"
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/ui/shades.h"
@@ -80,6 +83,13 @@ std::string card_folder_of(const std::string& card, const std::string& root, con
     if (!card.empty() && under(card)) return card_folder + dir.substr(card.size());
     return {};
 }
+
+struct ProjectStore::StockOpen {
+    std::string path;
+    xpj::Document document;
+    MpcProjectMap map;
+    std::vector<uint8_t> baseline; // the project as last read or saved (save_project's bytes)
+};
 
 ProjectStore::ProjectStore() = default;
 ProjectStore::~ProjectStore() {
@@ -410,6 +420,56 @@ void copy_prints(const fs::path& from, const fs::path& to) {
 }
 } // namespace
 
+// The MPC's own project as itself: read with where each part came from, its text kept for SAVE.
+void ProjectStore::load_stock(LoadedProject& l) {
+    auto open = std::make_unique<StockOpen>();
+    open->path = l.path;
+    const std::string error = xpj::parse(mpc_file_text(l.bytes), open->document);
+    if (!error.empty()) { l.error = l.note = "Not an MPC project: " + error; l.bytes.clear(); return; }
+    auto project = std::make_unique<Project>();
+    auto patterns = std::make_unique<PatternBank>();
+    MpcImport report;
+    l.error = import_mpc_project(l.bytes, l.path, *project, *patterns, report, &open->map);
+    l.bytes.clear();
+    if (!l.error.empty()) { l.note = l.error; return; }
+    l.bytes = save_project(*project, *patterns);
+    open->baseline = l.bytes;
+    l.stock = true;
+    if (report.missing) l.note = std::to_string(report.missing) + " samples missing";
+    stock_open = std::move(open);
+}
+
+// SAVE on the MPC project open as itself: what changed since it was read (or last saved) written into its text,
+// beside it, then put in place. False (and a message) when it could not be.
+bool ProjectStore::save_stock(const Request& r) {
+    if (!stock_open || stock_open->path != r.path) { publish_message("Save As is not ready for MPC projects yet"); return false; }
+    auto before = std::make_unique<Project>();
+    auto before_patterns = std::make_unique<PatternBank>();
+    auto after = std::make_unique<Project>();
+    auto after_patterns = std::make_unique<PatternBank>();
+    if (!load_project(stock_open->baseline, *before, *before_patterns).empty() || !load_project(r.bytes, *after, *after_patterns).empty()) {
+        publish_message("Could not save");
+        return false;
+    }
+    xpj::Document document = stock_open->document;
+    MpcSave report;
+    save_into_mpc_project(document, stock_open->map, *before, *before_patterns, *after, *after_patterns, report);
+    const auto bytes = mpc_file_bytes(xpj::write(document));
+    std::error_code error;
+    const auto temporary = r.path + ".new";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+        if (!file) { publish_message("Could not save"); fs::remove(temporary, error); return false; }
+    }
+    fs::rename(temporary, r.path, error);
+    if (error) { publish_message("Could not save"); return false; }
+    stock_open->document = std::move(document);
+    stock_open->baseline = r.bytes;
+    if (report.left_out) publish_message("Saved; " + std::to_string(report.left_out) + " changes have no place in an MPC project yet");
+    return true;
+}
+
 void ProjectStore::run(Request& r) {
     std::error_code error;
     switch (r.kind) {
@@ -417,6 +477,13 @@ void ProjectStore::run(Request& r) {
         folder = r.path;
         break;
     case Request::Kind::Save: {
+        if (stock_project_path(r.path)) {
+            if (!save_stock(r)) return;
+            scanned.erase(r.path);
+            remember(r.path);
+            saved.fetch_add(1, std::memory_order_release);
+            break;
+        }
         // Write beside it, then put it in place, so a pulled card never leaves half a project.
         fs::create_directories(fs::path(r.path).parent_path(), error);
         auto temporary = r.path + ".new";
@@ -439,6 +506,7 @@ void ProjectStore::run(Request& r) {
     case Request::Kind::Load: {
         auto* l = new LoadedProject {r.path, {}, read_file(r.path), false, {}, {}, card_of(root)};
         if (l->bytes.empty()) l->error = "Could not read";
+        else if (stock_project_path(r.path)) load_stock(*l);
         else if (is_mpc_project(r.path) || is_drum_program(r.path)) import_mpc(*l, root);
         if (!loaded.push(l)) delete l;
         return;

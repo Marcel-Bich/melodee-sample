@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/shell/ui_state.h"
+#include <string>
 
 // An app built from Melodee's code in its own repository (sample-purist's Purist) sets this once in its main(),
 // before the app is made. Melodee leaves it as it is: Settings decides Basic or Full, every page opens, every page is
@@ -14,11 +15,20 @@ struct AppProfile {
     bool basic_only = false;                        // Basic whatever Settings says (shell/features.h)
     bool (*page_hidden)(PageId) = nullptr;          // pages Context::open leaves shut
     const PageSpec* (*page_spec)(PageId) = nullptr; // the app's own spec for a page (pages/pages.cpp); null: Melodee's
+    // The MPC's own projects (.xpj) open as themselves, not as a copy: SAVE writes what changed back into the file
+    // (shell/project_store.cpp, core shell/mpc_project_save.h), and no background save writes into one.
+    bool stock_projects = false;
 };
+
 
 inline AppProfile& app_profile() {
     static AppProfile profile;
     return profile;
+}
+
+// An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
+inline bool stock_project_path(const std::string& path) {
+    return app_profile().stock_projects && path.size() > 4 && path.compare(path.size() - 4, 4, ".xpj") == 0;
 }
 
 inline bool page_hidden(PageId page) {
