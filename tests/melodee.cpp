@@ -1595,6 +1595,14 @@ void button_remap() {
             CHECK(repeat_next(repeat_rate(0, false), 0, false) == repeat_rate(0, false)); // 1/8 stays 1/8
             CHECK(std::string(shift_pad_job(7).name) == "MIDI Config");
             s.page = PageId::Stage; CHECK(repeat_keys(p, s));                  // the rates on B1-B3 whenever it is on
+            { // Pad Bank held: the page's cards stay (Melodee: the track's strip)
+                Project kp; kp.tracks[0].engine = EngineKind::Sampler; kp.tracks[0].pads[0].sample = 0;
+                Pattern kpat; UiState u; u.track = 0; u.page = PageId::Stage; u.pad_bank = true;
+                CHECK(page_bindings(kp, u, kpat)[0].kind != Binding::Kind::Level);
+                app_profile().stock_controls = false;
+                CHECK(page_bindings(kp, u, kpat)[0].kind == Binding::Kind::Level);
+                app_profile().stock_controls = true;
+            }
             app_profile() = AppProfile {};
         }
         f.settings.full_features = false;

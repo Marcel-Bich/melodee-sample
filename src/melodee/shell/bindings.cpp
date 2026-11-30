@@ -881,7 +881,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     const auto& track = project.tracks[ui.track % track_count];
     if (ui.name.open()) return {};
     if (ui.seq_held) return pattern_shift_cards(project, ui, pattern); // Seq held: the pattern's, on any page
-    if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
+    if ((ui.pad_bank && !stock_controls()) || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
     if (ui.levels_held || ui.levels_sheet) return {}; // 16 Levels held, or its FILE or SET: no Shift row
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
         UiState on = ui; on.page = pads; on.sample_held = false;
@@ -1016,7 +1016,7 @@ std::array<Binding, 3> page_bindings(const Project& project, const UiState& ui, 
     if (ui.page == PageId::CardAccess || ui.card.state != 0) return {};
     // Knob FX on: the pots are its, on every page (as on the MPC), but for the Name sheet and Seq held.
     // A held key's cards win as well: Seq held (the pattern's), Pad Bank held (the track's strip), Sample held (the pad's).
-    bool held_key = ui.seq_held || ui.pad_bank || ui.copying == UiState::Copying::Tracks || sample_held_page(project, ui) != PageId::Count
+    bool held_key = ui.seq_held || (ui.pad_bank && !stock_controls()) || ui.copying == UiState::Copying::Tracks || sample_held_page(project, ui) != PageId::Count
                  || ui.levels_sheet; // 16 Levels' SET: the chord's cards
     if (knob_owns(project, ui) && !(held_key && !ui.name.open())) return knob_bindings(project, shift);
     auto cards = base_bindings(project, ui, pattern);
@@ -1040,7 +1040,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
                 ui.name.place ? Binding {Kind::NamePlace, 0, 0, 1, ui.name.internal ? 0 : 1} : Binding {}}; // K3: the stock app's Save sheet's place
     }
     if (ui.seq_held) return pattern_cards(project, ui, pattern); // Seq held: the pattern's, on any page
-    if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) { // Pad Bank held, or a track move or copy picking its tracks:
+    if ((ui.pad_bank && !stock_controls()) || ui.copying == UiState::Copying::Tracks) { // Pad Bank held (the stock app: the page's cards), or a track move or copy picking its tracks:
         if (!track.used()) return {};                             // the selected track's strip, as the mixer's Tracks and Stage MIX
         return {Binding {Kind::Level, 0, 0, 127, track.mix.level}, Binding {Kind::Pan, 0, -50, 50, track.mix.pan},
                 Binding {Kind::Send, 0, 0, 100, track.mix.sends[0]}};
