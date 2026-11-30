@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/context.h"
@@ -25,7 +26,7 @@ void begin_update(Context& c) {
     u.after_save = 0;
     ProjectStore::View v;
     if (c.store) c.store->view(v);
-    if (c.dirty && !v.root.empty()) { u.after_save = int(c.store->saves()) + 1; c.save_project(); }
+    if (c.dirty && !v.root.empty() && !stock_project_path(c.project_path)) { u.after_save = int(c.store->saves()) + 1; c.save_project(); } // an .xpj: only SAVE writes it
 }
 } // namespace
 

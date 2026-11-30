@@ -31,6 +31,10 @@ inline bool stock_project_path(const std::string& path) {
     return app_profile().stock_projects && path.size() > 4 && path.compare(path.size() - 4, 4, ".xpj") == 0;
 }
 
+// Saved by hand only, never in the background or on the way out: Settings' Autosave Off (issue 18), or an .xpj open
+// as itself, which only SAVE writes into.
+inline bool saves_by_hand(bool autosave, const std::string& path) { return !autosave || stock_project_path(path); }
+
 inline bool page_hidden(PageId page) {
     const auto hidden = app_profile().page_hidden;
     return hidden && hidden(page);

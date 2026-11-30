@@ -6,6 +6,7 @@
 // selected track as one undo; a bank file loads into one bank of it. Push on an MPC kit in the browser
 // asks first (the LOAD KIT sheet): which of its filled banks go into which of the track's banks, or all of it;
 // so does a bank file of several banks.
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/card_access.h"
 #include "melodee/shell/context.h"
@@ -23,11 +24,11 @@ namespace melodee {
 
 void Context::ask_new_project() {
     // Autosave Off (issue 18): a project with a file is not saved first either, its changes are left behind (3)
-    ask(*this, UiState::Ask::NewProject, !dirty ? 0 : project_path.empty() ? 2 : ui.settings.autosave ? 1 : 3);
+    ask(*this, UiState::Ask::NewProject, !dirty ? 0 : project_path.empty() ? 2 : !saves_by_hand(ui.settings.autosave, project_path) ? 1 : 3);
 }
 
 void Context::start_new_project(bool kit) {
-    if (dirty && !project_path.empty() && ui.settings.autosave) save_project(); // Autosave Off: left as it was saved
+    if (dirty && !project_path.empty() && !saves_by_hand(ui.settings.autosave, project_path)) save_project(); // Autosave Off: left as it was saved
     // KIT: the MPC's factory kit on track 1 (shell/lesson.h), onto an empty kit while it loads. Not there (another
     // firmware): no tracks, as NEW.
     const bool factory = kit && store && std::filesystem::exists(factory_kit_path);
