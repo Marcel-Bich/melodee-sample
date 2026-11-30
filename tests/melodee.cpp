@@ -13869,6 +13869,22 @@ void expansion_covers() {
     CHECK(xty_type("{\"programPads\": {\"type\": 1}, \"program\":\r {\r \"version\": 6,\r \"type\": 1,") == 1); // MPC 3's \r lines
     CHECK(xty_type("{\"program\": {\"version\": 6, \"na") == -1); // cut short before its type
     CHECK(program_name("Kit.XTD") && program_name("a.xpm") && !program_name("a.xpj"));
+    // A kit from its start, read as mpc_project.cpp reads it: the ACVS header, data's program, any type but 1, its
+    // drum "instruments" list; what the start does not hold (cut short, no list, no header) is -1, read whole.
+    const std::string acvs = "ACVS\n3.9.1.2\nSerialisableTrackData\njson\nOSX\n";
+    const std::string pads = "\"programPads\": {\"type\": 1, \"pads\": [{\"type\": 1}]}";
+    CHECK(xty_drum(acvs + "{\"data\": {\"name\": \"program\", \"program\": {\"type\": 0, " + pads + ", \"drum\": {\"x\": 1, \"instruments\": [") == 1);
+    CHECK(xty_drum(acvs + "{\"data\": {\"program\": {\"version\": 6, \"type\": 6, \"drum\": {\"instruments\" :\n [{}]}}}}") == 1);
+    CHECK(xty_drum(acvs + "{\"data\": {\"program\": {\"type\": 1, \"drum\": {\"instruments\": []}}}}") == 0);
+    CHECK(xty_drum("{\"program\": {\"type\": 1}}") == 0); // a keygroup by its type alone, as before
+    CHECK(xty_drum(acvs + "{\"data\": {\"program\": {\"type\": 0, " + pads + ", \"dru") == -1);            // cut before the list
+    CHECK(xty_drum(acvs + "{\"data\": {\"program\": {\"type\": 0, \"drum\": {\"layers\": []}}}}") == -1);   // no list
+    CHECK(xty_drum(acvs + "{\"data\": {\"program\": {\"type\": 0, \"drum\": {\"instruments\": {}}}}}") == -1); // no list
+    CHECK(xty_drum(acvs + "{\"data\": {\"program\": {\"name\": \"t\", \"drum\": {\"instruments\": []}}}}") == -1); // no type: read whole
+    CHECK(xty_drum(acvs + "{\"data\": {\"version\": 6}, \"program\": {\"type\": 0, \"drum\": {\"instruments\": []}}}") == -1); // not data's
+    CHECK(xty_drum("{\"data\": {\"program\": {\"type\": 0, \"drum\": {\"instruments\": []}}}}") == -1); // no header
+    CHECK(xty_drum("ACVS\n3.9\nProjectData\njson\nOSX\n{\"data\": {\"program\": {\"type\": 0, \"drum\": {\"instruments\": []}}}}") == -1);
+    CHECK(json_member("{\"a\": {\"b\": 1}, \"s\": \"b\", \"b\" : 7}", 0, "b") == 32 && json_integer("x 42,", 2) == 42 && json_integer("-1", 0) == -1);
     // DecentSampler: <ui bgImage> only, relative to the preset.
     CHECK(dspreset_picture("<DecentSampler><ui width=\"812\" bgImage=\"UI/HP-UI_L.jpg\" bgColor=\"FF202020\"><tab/></ui>") == "UI/HP-UI_L.jpg");
     CHECK(dspreset_picture("<DecentSampler><groups bgImage=\"x.jpg\"/></DecentSampler>").empty());

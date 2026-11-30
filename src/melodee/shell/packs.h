@@ -97,44 +97,87 @@ inline Kind xpm_kind(const std::string& head) {
     const auto value = head.substr(at + 15, 8);
     return value.rfind("Drum\"", 0) == 0 ? Kind::Kit : value.rfind("Keygroup", 0) == 0 ? Kind::Keygroup : Kind::None;
 }
-// An .xty's program type from the start of its JSON (gunzipped): the "program" object's own "type" (0 a drum
-// program, 1 a keygroup; mpc_project.cpp reads any but 1 as a drum program), -1 when the start given does not hold
-// it. It sits a few hundred bytes in, after "version" and "name", so 16 KB of a file of megabytes tells. Keys of the
-// objects inside the program ("mixable", "programPads") and strings that only look like keys are passed over.
-inline int xty_type(const std::string& json) {
+// The start of an MPC 3 file's JSON, unpacked, read without parsing it all (a program is megabytes).
+inline size_t json_blank(const std::string& json, size_t c) {
+    while (c < json.size() && std::isspace(static_cast<unsigned char>(json[c]))) ++c;
+    return c;
+}
+// Where the value of `key` starts among the own keys of the object opening at json[open]; npos when the object closes
+// without it or the text ends first. Keys of the objects and lists inside it, and strings that only read like the key,
+// are passed over.
+inline size_t json_member(const std::string& json, size_t open, const std::string& key) {
     const size_t n = json.size();
-    auto blank = [&](size_t c) { while (c < n && std::isspace(static_cast<unsigned char>(json[c]))) ++c; return c; };
-    size_t at = 0, open = std::string::npos;
-    while (open == std::string::npos && (at = json.find("\"program\"", at)) != std::string::npos) {
-        size_t c = blank(at + 9);
-        if (c < n && json[c] == ':' && (c = blank(c + 1)) < n && json[c] == '{') open = c;
-        at += 9;
-    }
-    if (open == std::string::npos) return -1;
+    if (open >= n || json[open] != '{') return std::string::npos;
     int depth = 0;
     for (size_t i = open; i < n; ++i) {
         const char ch = json[i];
         if (ch == '"') {
             const size_t from = ++i;
             while (i < n && json[i] != '"') i += json[i] == '\\' ? 2 : 1;
-            if (i >= n) return -1;
-            if (depth != 1 || i - from != 4 || json.compare(from, 4, "type") != 0) continue;
-            size_t c = blank(i + 1);
-            if (c >= n || json[c] != ':') continue; // a value "type", not the key
-            c = blank(c + 1);
-            int value = 0;
-            const size_t digits = c;
-            while (c < n && std::isdigit(static_cast<unsigned char>(json[c])) && c - digits < 6) value = value * 10 + (json[c++] - '0');
-            return c > digits ? value : -1;
+            if (i >= n) return std::string::npos;
+            if (depth != 1 || i - from != key.size() || json.compare(from, key.size(), key) != 0) continue;
+            const size_t c = json_blank(json, i + 1);
+            if (c >= n || json[c] != ':') continue; // a value that reads like the key, not the key
+            const size_t value = json_blank(json, c + 1);
+            return value < n ? value : std::string::npos;
         }
         if (ch == '{' || ch == '[') ++depth;
-        else if ((ch == '}' || ch == ']') && --depth == 0) return -1; // the program closed without a type
+        else if ((ch == '}' || ch == ']') && --depth == 0) return std::string::npos; // closed without it
     }
-    return -1;
+    return std::string::npos;
+}
+// A whole number starting at json[at] (up to six digits); -1 when there is none.
+inline int json_integer(const std::string& json, size_t at) {
+    if (at == std::string::npos) return -1;
+    int value = 0;
+    size_t c = at;
+    while (c < json.size() && std::isdigit(static_cast<unsigned char>(json[c])) && c - at < 6) value = value * 10 + (json[c++] - '0');
+    return c > at ? value : -1;
+}
+// An .xty's program type from the start of its JSON (gunzipped): the "program" object's own "type" (0 a drum
+// program, 1 a keygroup; mpc_project.cpp reads any but 1 as a drum program), -1 when the start given does not hold
+// it. It sits a few hundred bytes in, after "version" and "name", so 16 KB of a file of megabytes tells. Keys of the
+// objects inside the program ("mixable", "programPads") and strings that only look like keys are passed over.
+inline int xty_type(const std::string& json) {
+    const size_t n = json.size();
+    size_t at = 0, open = std::string::npos;
+    while (open == std::string::npos && (at = json.find("\"program\"", at)) != std::string::npos) {
+        size_t c = json_blank(json, at + 9);
+        if (c < n && json[c] == ':' && (c = json_blank(json, c + 1)) < n && json[c] == '{') open = c;
+        at += 9;
+    }
+    return open == std::string::npos ? -1 : json_integer(json, json_member(json, open, "type"));
 }
 inline Kind xty_kind(const std::string& json) {
     const int type = xty_type(json);
     return type < 0 ? Kind::None : type == 1 ? Kind::Keygroup : Kind::Kit;
+}
+// Whether an MPC 3 program file (an .xty, an .xtd) is a drum program, as is_drum_program (shell/mpc_program.h)
+// answers after reading and parsing all of it, told from the start of its text (gunzipped): 1 yes, 0 no (a keygroup),
+// -1 the start does not say. Read as mpc_project.cpp reads it: the ACVS header, then data's "program", whose "type"
+// is any but 1, and that program's "drum" object with its "instruments" list. The list sits some 40 KB in, after the
+// pads' colours, so 256 KB of megabytes tells. A file cut short after its start still reads as a kit here; it fails
+// as it loads.
+inline int xty_drum(const std::string& text) {
+    if (xty_type(text) == 1) return 0; // a keygroup, by its type alone
+    std::string line[5];
+    size_t at = 0;
+    for (auto& l : line) {
+        const size_t stop = text.find('\n', at);
+        if (stop == std::string::npos) return -1;
+        l = text.substr(at, stop - at);
+        at = stop + 1;
+    }
+    if (line[0] != "ACVS" || line[2].rfind("Serialisable", 0) != 0 || line[3] != "json") return -1;
+    const size_t data = json_member(text, json_blank(text, at), "data");
+    const size_t program = data == std::string::npos ? data : json_member(text, data, "program");
+    if (program == std::string::npos || text[program] != '{') return -1;
+    const int type = json_integer(text, json_member(text, program, "type"));
+    if (type < 0) return -1;
+    if (type == 1) return 0;
+    const size_t drum = json_member(text, program, "drum");
+    const size_t list = drum == std::string::npos ? drum : json_member(text, drum, "instruments");
+    return list != std::string::npos && text[list] == '[' ? 1 : -1;
 }
 // A program's kind by its name alone, where that is enough (an .xtd is an MPC 3 kit); None: read it.
 inline bool program_name(const std::string& name) { return ends_with(name, ".xpm") || ends_with(name, ".xty") || ends_with(name, ".xtd"); }
@@ -234,8 +277,9 @@ Art art_for(const std::string& path);    // any file or folder (an instrument's 
 void read_soon(const std::vector<Soon>& paths);
 Kind program_kind(const std::string& path);
 // Whether `path` is an MPC drum program, as is_drum_program (shell/mpc_program.h) answers, for the browser's rows:
-// an .xty whose start says keygroup is one without reading the megabytes of JSON after it; anything else is read as
-// it was. An answer is kept while the file's size and time stay, so a folder listed again reads nothing.
+// an .xty or .xtd is told kit or keygroup by its first 256 KB (xty_drum) without reading the megabytes of JSON after
+// it; an .xpm, or one whose start does not say, is read as it was. An answer is kept while the file's size and time
+// stay, so a folder listed again reads nothing.
 bool drum_program(const std::string& path);
 // Screen thread: what was read, without reading.
 std::optional<Pack> known(const std::string& path);   // a folder's or an .xpn's

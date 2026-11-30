@@ -17,6 +17,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr size_t head_bytes = 16384; // enough of a program to tell its kind (packs.h)
+constexpr size_t json_head_bytes = 256u << 10; // enough of an MPC 3 program to tell it is a kit (xty_drum)
 constexpr unsigned most_programs = 400; // counted in one expansion; past that its counts stand as they are
 
 struct Kept {
@@ -203,6 +204,7 @@ Kind program_kind(const std::string& path) {
 }
 
 bool drum_program(const std::string& path) {
+    if (!program_name(path)) return false; // an .sfz, an .exs...: is_drum_program's answer without opening it
     std::error_code error;
     const uintmax_t bytes = fs::file_size(path, error);
     if (error) return false;
@@ -211,11 +213,11 @@ bool drum_program(const std::string& path) {
         std::lock_guard<std::mutex> guard(lock);
         if (auto it = drums.find(path); it != drums.end() && it->second.bytes == bytes && it->second.when == when) return it->second.drum;
     }
-    bool drum;
+    // An MPC 3 program (gzipped JSON) by its start; an .xpm, or one whose start does not say, as it always was read.
     const std::string start = read_head(path, 2);
     const bool gzipped = start.size() == 2 && uint8_t(start[0]) == 0x1f && uint8_t(start[1]) == 0x8b;
-    if (ends_with(path, ".xty") && gzipped && xty_type(gunzip_head(new juce::FileInputStream(juce::File(path)), head_bytes)) == 1) drum = false;
-    else drum = is_drum_program(path);
+    const int said = gzipped && !ends_with(path, ".xpm") ? xty_drum(gunzip_head(new juce::FileInputStream(juce::File(path)), json_head_bytes)) : -1;
+    const bool drum = said >= 0 ? said == 1 : is_drum_program(path);
     std::lock_guard<std::mutex> guard(lock);
     if (drums.size() > 4000) drums.clear(); // a long session's worth: start the list again
     drums[path] = {bytes, when, drum};
