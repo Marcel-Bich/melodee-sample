@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/midi_io.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/print.h"
 #include "melodee/model/sampler.h"
@@ -158,7 +159,7 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
     uint16_t heard = 0;
     std::array<uint8_t, track_count> own {};
     for (unsigned t = 0; t < track_count; ++t) {
-        own[t] = c.project.tracks[t].midi_channel;
+        own[t] = stock_controls() ? 0 : c.project.tracks[t].midi_channel; // the stock app: no track channels
         if (own[t] && track_hears(c.project.tracks[t].midi_in, port.driver, port.surface)) heard = uint16_t(heard | 1u << t);
     }
     juce::MidiMessage m(packet.bytes.data(), int(packet.size));

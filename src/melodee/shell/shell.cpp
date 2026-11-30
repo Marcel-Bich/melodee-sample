@@ -381,7 +381,7 @@ void Shell::press(Button b, bool pressed) {
         return;
     }
     if (b == Button::NoteRepeat && (!ui.exit_open || !pressed)) { // shell/note_repeat.cpp; on Song the pads play nothing: it repeats the clip
-        if (pressed && ui.shift && note_arp(context_)) return;   // the note editors: Shift, the arp written as notes
+        if (pressed && ui.shift && !stock_controls() && note_arp(context_)) return; // the note editors: Shift, the arp written as notes
         if (pressed && roll_selection_repeat(context_)) return; // Roll's marked notes: their ratchet
         if (pressed && song_buttons()) song_repeat(context_);
         else repeat_button(context_, pressed);
@@ -490,7 +490,8 @@ void Shell::press(Button b, bool pressed) {
     case Button::KnobFx:
         if (!ui.shift) { context_.knob_fx_button(); break; } // Knob FX, as on the MPC: the mode on or off (shell/knob_fx.cpp)
         // Shift + Knob FX (FX SELECT): the effect chains, the same cycle as MIX's B3 FX (track, bus, master,
-        // a kit's pad); on the Looper the selected loop track's chain
+        // a kit's pad); on the Looper the selected loop track's chain. The stock app: Knob FX's list, again staying there.
+        if (stock_controls()) { context_.open(PageId::KnobFx); break; }
         if (ui.page == PageId::Looper && context_.project.looper.on) { int8_t l = int8_t(ui.loop % loop_tracks); context_.open(PageId::Rack); ui.fx_loop = l; break; }
         if (ui.page == PageId::Mixer) { context_.open_mixer_chain(false); break; } // the channel in hand's chain; B1 MIXER back
         {
@@ -504,7 +505,7 @@ void Shell::press(Button b, bool pressed) {
     case Button::SampleSelect: // on a sampler track it lists samples
         if (ui.shift) { // by engine: on Sounds a star; on Samples Save Bank; a kit: Save Sample; a synth: Save sound
             if (ui.page == PageId::Sounds) context_.toggle_favourite();
-            else if (ui.page == PageId::Samples && context_.track().engine == EngineKind::Sampler) context_.save_bank();
+            else if (ui.page == PageId::Samples && context_.track().engine == EngineKind::Sampler && !stock_controls()) context_.save_bank();
             else if (context_.track().engine == EngineKind::Sampler) context_.save_sample();
             else context_.save_sound();
             break;
@@ -600,6 +601,7 @@ void Shell::press(Button b, bool pressed) {
             // up a folder, done
         }
         else if (ui.shift && ui.page == PageId::Mixer && ui.mixer_bank == 0 && context_.track().used()) page.push(context_); // the Name sheet (pages/mixer_page.cpp)
+        else if (ui.shift && stock_controls() && ui.page == PageId::Stage) page.push(context_); // the stock app: the card before
         else if (ui.shift) context_.back();
         else encoder_press(enc, context_.now); // its job waits for the release: held, it opens the MENU (shell/menu.h)
         break;
@@ -817,7 +819,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
     case PadContext::LoopNow: ui_.shift_used = true; loop_grid_pad(context_, pad, true); return; // the loop grid: at once
     case PadContext::Shift: // the printed Shift + pad jobs, on every page but the browser (its next empty pad)
         ui_.shift_used = true;
-        if (!samples_shift_pad(context_)) shift_pad(context_, pad);
+        if (stock_controls() || !samples_shift_pad(context_)) shift_pad(context_, pad); // the stock app: the printed job there too
         return;
     case PadContext::ResamplePick: context_.resample_pad(kit); return; // Resample (Shift + Pad 11): this pad gets the render
     case PadContext::KeyCopy: key_copy_pad(context_, pad); return;   // a key's notes onto another key (shell/erase_copy.h)

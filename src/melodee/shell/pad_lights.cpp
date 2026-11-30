@@ -870,7 +870,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             out[pad] = lesson_lights_pad(ui, pad) && blink(s.now, flash_ms) ? white(full) : Look {};
             continue;
         }
-        switch (pad_context(ui, t, s.facts, pad)) {
+        switch (pad_context(ui, t, s.facts, pad, !stock_controls())) { // the stock app: no Shift look, the page's pads
         case PadContext::Sheet: look = sheet_look(s, pad); break;
         case PadContext::ColourPick: // TRACK COLOUR or a sequence's: the sixteen as the pads sit, the one it has bright
             look = colour_slot(pad, int(pad) == colour_sheet_slot(s.project, ui) ? full : dim);

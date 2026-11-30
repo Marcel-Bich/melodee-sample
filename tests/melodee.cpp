@@ -1578,6 +1578,25 @@ void button_remap() {
         CHECK(!full_features(f) && !looper_shown(f) && page_hidden(PageId::Roll) && !page_hidden(PageId::Stage));
         app_profile() = AppProfile {};
         CHECK(full_features(f) && !page_hidden(PageId::Roll));
+        { // The stock app's button map (stock_controls): Melodee's rules unchanged without it.
+            UiState s; s.track = 0; s.page = PageId::Patterns; s.mute_latch = true;
+            Project p; p.tracks[0].repeat = true;
+            Track kit; kit.engine = EngineKind::Sampler;
+            CHECK(!mute_on_kit(s, false) && repeat_next(repeat_rate(0, false), 0, false) != repeat_rate(0, false)); // 1/8 again: 1/4
+            CHECK(std::string(shift_pad_job(7).name) == "Settings");
+            s.shift = true;
+            CHECK(pad_context(s, kit, PadFacts {}, 0) == PadContext::Mute);
+            s.page = PageId::Stage; CHECK(!repeat_keys(p, s)); // Stage: the rates only while Note Repeat is held
+            app_profile().stock_controls = true;
+            s.page = PageId::Patterns;
+            CHECK(mute_on_kit(s, false));                                      // mute mode: the kit's pads on every page
+            CHECK(pad_context(s, kit, PadFacts {}, 0) == PadContext::Shift);   // Shift + pad: the printed job, not a solo
+            CHECK(pad_context(s, kit, PadFacts {}, 0, false) == PadContext::Mute); // and the lights stay mute mode's
+            CHECK(repeat_next(repeat_rate(0, false), 0, false) == repeat_rate(0, false)); // 1/8 stays 1/8
+            CHECK(std::string(shift_pad_job(7).name) == "MIDI Config");
+            s.page = PageId::Stage; CHECK(repeat_keys(p, s));                  // the rates on B1-B3 whenever it is on
+            app_profile() = AppProfile {};
+        }
         f.settings.full_features = false;
         // GO: MOTION and LOOPER are left out (pad 10 is free since the mixer); the other tiles keep their pads; the
         // wheel passes over them.

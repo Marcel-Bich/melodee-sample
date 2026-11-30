@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/pages/pages.h"
 #include "melodee/model/scales.h"
@@ -98,13 +99,17 @@ void pad_bank_button(Context& c, bool pressed) {
     if (ui.page == PageId::Chop && ui.sheet_open) { step_to_pads_bank(c, ui.shift ? -1 : 1); return; } // where TO PADS starts
     if (ui.page == PageId::Chop) { step_slice_bank(c, ui.shift ? -1 : 1); return; } // the next sixteen slices
     if (sounds_open(ui)) { sounds_bank_step(c, ui.shift ? -1 : 1); return; } // Step Edit's sounds on the pads: their bank
-    if (c.track().engine == EngineKind::Sampler || drum_pads(c.track()) || prog_pads(c.track())) { step_bank(c, ui.shift ? -1 : 1); say_bank(c); return; }
+    if (c.track().engine == EngineKind::Sampler || drum_pads(c.track()) || prog_pads(c.track())) {
+        step_bank(c, ui.shift ? -1 : 1);
+        if (!stock_controls()) say_bank(c); // the stock app shows nothing but the bank lights
+        return;
+    }
     if (ui.page == PageId::Roll) step_octave(c, ui.shift ? -1 : 1); // Roll on a synth: −/+ are its pitch
 }
 
 bool pad_bank_move(Context& c, int way) {
     auto& ui = c.ui;
-    if (!ui.pad_bank || !way) return false;
+    if (!ui.pad_bank || !way || stock_controls()) return false; // the stock app: they keep the page's jobs
     ui.pad_bank_used = true;
     if (ui.page == PageId::TimeCorrect && ui.tc_groove_held && !ui.seq_held) step_groove_bank(c, way); // B2 GROOVE held
     else if (ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes) step_pattern_bank(c, way);
@@ -120,6 +125,12 @@ bool pad_bank_move(Context& c, int way) {
 bool track_pad(Context& c, unsigned pad) {
     auto& ui = c.ui;
     if (!tracks_on_pads(ui)) return false;
+    if (stock_controls() && ui.copying != UiState::Copying::Tracks) { // the stock app: pads 1-8 are banks A-H, no tracks
+        ui.pad_bank_used = true;
+        auto& t = c.track();
+        if (pad % 16 < sampler_banks && t.engine == EngineKind::Sampler) t.bank = uint8_t(pad % 16);
+        return true;
+    }
     pad %= track_count;
     if (ui.pad_bank) ui.pad_bank_used = true;
     if (ui.page == PageId::Mixer) ui.mixer_bank = 0; // the mixer shows the track picked
@@ -150,6 +161,7 @@ bool track_pad(Context& c, unsigned pad) {
 }
 
 bool track_soft(Context& c, int key) {
+    if (stock_controls()) return false; // the stock app: no track move or copy; the page's keys answer
     bool moving = c.ui.moving;
     auto did = track_key(c.ui, key);
     if (did == TrackKey::Ended) c.notice(moving ? "Move off" : "Copy off");

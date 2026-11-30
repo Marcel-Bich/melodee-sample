@@ -6,12 +6,15 @@
 #include <string>
 #include <vector>
 
+class SurfaceLights;
+
 // An app built from Melodee's code in its own repository (sample-purist's Purist) sets this once in its main(),
 // before the app is made. Melodee leaves it as it is: Settings decides Basic or Full, every page opens, every page is
 // Melodee's own. Read only after that, from any thread.
 namespace melodee {
 
 struct PageSpec;
+class Context;
 
 struct AppProfile {
     bool basic_only = false;                        // Basic whatever Settings says (shell/features.h)
@@ -40,13 +43,27 @@ struct AppProfile {
     // and STARRED and RECENT lists (Starred.txt, Recent.txt), so two apps on one card keep theirs apart. Melodee's
     // projects, samples and plug-ins stay in Melodee/ whatever this says.
     const char* card_folder = "Melodee";
+    // The stock app's button map (sample-purist docs/PLAN.md, phase 2). Pad Bank held: pads 1-8 pick banks A-H, no
+    // track pick, move or copy, the wheel and Minus / Plus keep the page's jobs. Seq a press to the Sequences page, no
+    // hold layer, and it leaves mute mode; Shift + Seq Step Edit and Shift + Knob FX Knob FX's list, again staying
+    // there; Knob FX on or off without a page. Note Repeat's three rates on B1-B3 whenever it is on, no fourth on a
+    // second press, no arp notes. Mute's pads the kit's pads on every page, Shift + pad the printed job, not a solo.
+    // Shift + Sample Select Save Sample on the browser too; Shift + pad on the browser the printed job; Shift + Pad 8
+    // MIDI Config. Shift + Minus held no undo list, the encoder held no MENU, Shift + Push on Stage the card before.
+    // MIDI notes play the selected track by MIDI Config's channel alone (no track channels).
+    bool stock_controls = false;
+    // The app's own button, bank, pad and fader lights, set over Melodee's (shell/lights.cpp) each time they are.
+    void (*lights)(Context&, SurfaceLights&, uint32_t now) = nullptr;
 };
+
 
 
 inline AppProfile& app_profile() {
     static AppProfile profile;
     return profile;
 }
+
+inline bool stock_controls() { return app_profile().stock_controls; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

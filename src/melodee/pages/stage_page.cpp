@@ -1303,8 +1303,9 @@ void push(Context& c) {
     }
     auto cards = page_bindings(c.project, c.ui, c.pattern(), false);
     int from = stage_focus(c.ui, t);
+    const bool back = c.ui.shift && stock_controls(); // the stock app's Shift + Push: the card before
     for (int k = 1; k <= 3; ++k) { // the next card that holds something
-        int n = (from + k) % 3;
+        int n = (from + (back ? 3 - k : k)) % 3;
         if (cards[size_t(n)].bound()) {
             c.ui.last_pot = int8_t(n); c.ui.last_pot_shift = false; c.ui.turning = int8_t(n); c.ui.turned_at = c.now;
             focus_handle(c.ui, cards[size_t(n)]); // Trim: the view zoomed in goes to that handle

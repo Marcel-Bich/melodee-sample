@@ -80,6 +80,17 @@ void seq_step_pattern(Context& c, int way) {
 
 void seq_press(Context& c, bool pressed) {
     auto& ui = c.ui;
+    if (stock_controls()) { // the stock app: a press, no hold layer; Shift: Step Edit, staying there
+        if (!pressed) return;
+        if (ui.shift) {
+            ui.shift_used = true;
+            if (ui.page != PageId::StepEdit) step_edit(c);
+            return;
+        }
+        ui.mute = ui.mute_latch = false; // Seq leaves mute mode
+        c.open(seq_home);
+        return;
+    }
     if (pressed) {
         if (ui.shift) { step_edit(c); return; }
         ui.seq_held = true; ui.seq_used = false; ui.seq_left = false;

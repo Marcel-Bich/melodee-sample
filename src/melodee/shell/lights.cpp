@@ -188,6 +188,10 @@ bool Shell::light_show_pass(SurfaceLights& lights, uint32_t now) {
 
 void Shell::lights(SurfaceLights& lights, uint32_t now) {
     std::lock_guard<std::mutex> guard(lock); // the screen thread may be copying the state
+    struct OwnLights { // an app's own lights over Melodee's, however this ends (shell/app_profile.h lights)
+        Context& context; SurfaceLights& lights; uint32_t now;
+        ~OwnLights() { if (const auto own = app_profile().lights) own(context, lights, now); }
+    } own_lights {context_, lights, now};
     { // SD card access: the service thread's view of the card. Lent from anywhere (the remote too): the page
       // opens and owns the controls; back: Project again, its lists read anew.
         CardView view;
@@ -379,8 +383,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         for (const auto& [slot, ranges] : holds_sent) if (!find(holds, slot)) library_->hold(slot, {});
         holds_sent = std::move(holds);
     }
-    if (encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
-    if (history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
+    if (!stock_controls() && encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
+    if (!stock_controls() && history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
     mixer_view_tick(mixer_view, ui_, now); // the mixer's Plus / Minus held: the card or the strips (shell/mixer_channels.h)
     lesson_tick(context_, now); // a lesson: its kit loaded, or its last step done (shell/lesson_jobs.h)
     if (ui_.levels_sheet && ui_.track != ui_.levels_sheet_track) ui_.levels_sheet = 0; // 16 Levels' FILE or SET (shell/levels_keys.h): another track selected closes it

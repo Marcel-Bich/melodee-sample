@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/shift_pads.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/shift_pad_jobs.h"
 
@@ -61,6 +62,7 @@ void shift_pad(Context& c, unsigned pad) {
         open_tool(PageId::Compressor);
         break;
     case 7: // Settings, as doors (MIDI Config one of them; Kerem's choice over the printed MIDI Config)
+        if (stock_controls()) { open_tool(PageId::MidiConfig); return; } // the stock app: MIDI Config, as printed
         if (c.ui.page == PageId::SettingsPage || c.ui.page == PageId::MidiConfig || c.ui.page == PageId::About) { c.back(); return; }
         c.ui.settings_in = false; c.ui.settings_look = false;
         c.open(PageId::SettingsPage);

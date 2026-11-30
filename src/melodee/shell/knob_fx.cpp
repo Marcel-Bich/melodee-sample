@@ -9,6 +9,7 @@
 // settings, A (B1) and B (B2); the pots change the one in hand, and the
 // fader on the page slides the effect from A to B.
 #include "melodee/engine/effect_info.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
 
 namespace melodee {
@@ -22,10 +23,10 @@ void Context::knob_fx_button() {
     if (k.on) {
         if (!k.kind) knob_fx_load(k.choice);
         ui.knob_cursor = k.choice;
-        open(PageId::KnobFx);
+        if (!stock_controls()) open(PageId::KnobFx); // the stock app: K1-K3 take the effect, the page stays
         notice(std::string("Knob FX: ") + knob_fx_entry(k.choice).name);
     } else {
-        if (ui.page == PageId::KnobFx) back();
+        if (ui.page == PageId::KnobFx && !stock_controls()) back();
         notice("Knob FX off");
     }
     send_knob_state();
@@ -78,6 +79,16 @@ void Context::knob_fx_pad(unsigned pad) {
     auto& k = project.knob_fx;
     if (knob_fx_kit()) {
         unsigned kit = track().bank % sampler_banks * 16 + pad % 16;
+        if (stock_controls()) { // the stock app: with every pad of the bank on, a pad leaves that pad alone on
+            const unsigned first = kit - pad % 16;
+            bool all = true;
+            for (unsigned n = 0; n < 16; ++n) all &= k.pad_on(ui.track, first + n);
+            if (all) {
+                for (unsigned n = 0; n < 16; ++n) k.set_pad(ui.track, first + n, first + n == kit);
+                send_knob_targets();
+                return;
+            }
+        }
         k.set_pad(ui.track, kit, !k.pad_on(ui.track, kit));
     } else {
         k.set_track(pad % track_count, !k.track_on(pad % track_count));
