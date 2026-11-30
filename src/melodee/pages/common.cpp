@@ -785,6 +785,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "CHARACTER"; c.value = ch == ' ' ? juce::String("Space") : juce::String::charToString(juce::juce_wchar(ch));
         break;
     }
+    case Kind::NamePlace: c.label = "PLACE"; c.value = b.value ? "External" : "Internal"; break; // the stock app's words
     case Kind::PunchDepth: c.label = "DEPTH"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::PunchSnap: c.label = "SNAP"; c.value = punch_snaps[b.value % punch_snap_count]; break;
     case Kind::PunchTail: c.label = "TAIL"; c.value = punch_tails[b.value % 3]; break;

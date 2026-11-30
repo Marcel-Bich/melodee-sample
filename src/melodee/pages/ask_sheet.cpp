@@ -183,6 +183,14 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         verb = "RECHOP"; verb_glyph = Icon::Scissors;
         break;
     }
+    case Ask::MissingSamples: { // stock_projects: a Load's samples not found, as the stock app asks (ProjectStore::settle_missing)
+        const unsigned count = unsigned(std::max(0, int(s.ui.ask_target)));
+        sheet.icon = Icon::Card;
+        sheet.title = count == 1 ? juce::String("Sample not found") : juce::String(count) + " samples not found.";
+        sheet.lines = {juce::String::fromUTF8(s.ui.ask_name.data()), count == 1 ? juce::String() : juce::String("Resolving the issue will remove them from your project.")};
+        verb = "RESOLVE"; verb_glyph = Icon::Check; cancel = "ABORT";
+        break;
+    }
     case Ask::Unfreeze: { // freeze plan F2c: an edit of a frozen track
         unsigned which = unsigned(s.ui.ask_target) % track_count;
         const bool deep = s.freeze[which].state == FreezeState::Deep; // freeze plan F2d: thawed first

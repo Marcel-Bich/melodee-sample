@@ -256,7 +256,10 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             unsigned version = 0;
             PluginStates plugin_states;
             PrintTable prints;
-            if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints).empty()) {
+            if (!loaded->missing.empty()) { // an MPC project's samples not found: asked first, as the stock app asks
+                ask(context_, UiState::Ask::MissingSamples, int(loaded->missing.size()));
+                std::snprintf(context_.ui.ask_name.data(), context_.ui.ask_name.size(), "%s", loaded->missing.front().c_str());
+            } else if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints).empty()) {
                 for (auto& t : project->tracks) upgrade_params(t.engine, version, t.params); // older files: pad expression at its defaults
                 samples_on_card_now(*project, loaded->card); // saved on another card: its files at the same place on this one
                 if (!context_.kit_from.empty() && context_.kit_from == loaded->path) // Load Kit: only its kit, onto the selected track
@@ -277,7 +280,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     if (loaded->stock && !loaded->note.empty()) context_.notice(loaded->note); // an MPC project's missing samples
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
-            if (context_.kit_from == loaded->path) context_.kit_from.clear();
+            if (context_.kit_from == loaded->path && loaded->missing.empty()) context_.kit_from.clear(); // asked: kept for RESOLVE
         }
         if (auto note = store_->take_note()) context_.notice(*note); // an MPC 3 or Live Set export's outcome
         if (leave_after_save >= 0 && int(store_->saves()) >= leave_after_save && !(library_ && library_->loops_busy())) { // loop files too

@@ -146,6 +146,7 @@ struct Binding {
         // (lane_binding(); a kit pad's lane selects that pad first); a lane with no card of its own (an emptied effect
         // slot, a CC) 0..127, turning nothing.
         MotionLane,
+        NamePlace, // the Name sheet saving a project under stock_projects, K3: where it goes, 0 Internal, 1 the card (External)
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter

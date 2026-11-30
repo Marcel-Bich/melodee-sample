@@ -1036,7 +1036,8 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         std::array<const char*, max_suggestions> names {};
         unsigned count = name_suggestions(ui.name, names);
         return {Binding {Kind::NameSuggest, 0, 0, int(std::max(count, 2u)) - 1, std::min<int>(ui.name.suggestion, int(count) - 1)},
-                Binding {Kind::NameChar, 0, 0, int(NameEntry::charset_size()) - 1, int(ui.name.char_at())}, Binding {}};
+                Binding {Kind::NameChar, 0, 0, int(NameEntry::charset_size()) - 1, int(ui.name.char_at())},
+                ui.name.place ? Binding {Kind::NamePlace, 0, 0, 1, ui.name.internal ? 0 : 1} : Binding {}}; // K3: the stock app's Save sheet's place
     }
     if (ui.seq_held) return pattern_cards(project, ui, pattern); // Seq held: the pattern's, on any page
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) { // Pad Bank held, or a track move or copy picking its tracks:

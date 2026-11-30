@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/model/sound_file.h"
+#include "melodee/shell/mpc_project_save.h"
 #include "melodee/shell/xpj_document.h"
 #include "melodee/shell/xpj_upgrade.h"
 #include "surface/midi.h"
@@ -61,6 +62,9 @@ struct LoadedProject {
     bool stock = false;
     // Which opening of an MPC project this is (stock): the background saves made from it name it (save_temp).
     uint32_t serial = 0;
+    // stock_projects, Load: the sample files the project's layers name that its data folder does not have. The
+    // project is not opened yet: the store waits for settle_missing(), as the stock app asks "Sample not found".
+    std::vector<std::string> missing = {};
 };
 
 class ProjectStore {
@@ -103,6 +107,13 @@ public:
     // A project path in the folder in view for a typed name: the name itself,
     // or with " 2", " 3"... when a project has it already.
     std::string named_path(const std::string& name) const;
+    // stock_projects: where the stock app's Save puts a typed name: the internal drive's projects
+    // (/data/UserContent/Projects/User) or the card's MPC-Sample/Projects, "<name>.xpj" there ("" with no card).
+    std::string stock_path(const std::string& name, bool internal) const;
+    static bool internal_path(const std::string& path); // on the internal drive's projects (stock_path's Internal)
+    // stock_projects: the answer to a Load's samples not found (LoadedProject::missing): RESOLVE opens the project
+    // with them taken out of it, as the stock app does (core drop_mpc_samples); ABORT leaves the project open as it is.
+    void settle_missing(bool resolve);
     std::unique_ptr<LoadedProject> take_loaded(); // a loaded project, if one is waiting
     // A free name in the folder in view: "Project 3", or "<base> copy".
     std::string free_path(const std::string& base) const;
@@ -138,11 +149,11 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock, SaveTemp } kind;
+        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock, SaveTemp, Settle } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
-        uint32_t serial = 0;   // SaveTemp: the opening the bytes were made from
+        uint32_t serial = 0;   // SaveTemp: the opening the bytes were made from; Settle: 1 RESOLVE, 0 ABORT
     };
     void push(Request* request);
     void run(Request& request);
@@ -158,8 +169,16 @@ private:
     const xpj::UpgradeSchema* stock_layout();
     void load_stock(LoadedProject& l, const std::string& read_from = {});
     bool save_stock(const Request& r);
-    // `document` gets the stock app's MIDI settings first, as the stock app writes them into every project.
-    void write_temp(xpj::Document& document, const std::string& copy_all_from, const std::vector<std::string>& copy, bool start_again = false);
+    // The name a WAV file put on a pad takes in the open MPC project (core mpc_sample_name), the same at each save.
+    std::string stock_sample_name(const std::string& path);
+    // A Load whose samples were not all found (LoadedProject::missing), until settle_missing() answers.
+    struct HeldLoad { std::string path; std::vector<uint8_t> bytes; std::vector<std::string> missing; };
+    HeldLoad held;
+    // Load of an .xpj: read, the temp project made from it, handed to the app; `ask`: held first while samples are missing.
+    void open_stock(LoadedProject* l, bool ask = true);
+    // `document` gets the stock app's MIDI settings first, as the stock app writes them into every project. `copy`:
+    // sample files put on pads since, each into the temp project's data folder under its name there.
+    void write_temp(xpj::Document& document, const std::string& copy_all_from, const std::vector<MpcSave::Copy>& copy, bool start_again = false);
 
     MidiQueue<32, Request*> requests;           // MIDI thread produces
     MidiQueue<4, LoadedProject*> loaded;        // service thread produces

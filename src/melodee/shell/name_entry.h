@@ -33,6 +33,9 @@ struct NameEntry {
     uint32_t last_at = 0;
     uint8_t suggestion = 0;  // K1's place in the ready names
     char first_suggestion[capacity] {}; // the ready name made for this target (a free project name, a sound's)
+    // stock_projects, saving a project: the sheet has a place (K3), the internal drive's projects or the card's, as the
+    // stock app's Save sheet has (set after start()).
+    bool place = false, internal = false;
 
     bool open() const { return target != NameTarget::None; }
 

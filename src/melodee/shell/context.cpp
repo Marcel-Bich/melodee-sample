@@ -1059,6 +1059,7 @@ void Context::apply(const Binding& b, int value) {
         break;
     }
     case Kind::NameChar: ui.name.set_char(unsigned(value)); break;
+    case Kind::NamePlace: ui.name.internal = value == 0; break;
     case Kind::PunchDepth:
         project.punch_depth = uint8_t(value);
         for (unsigned n = 0; n < ui.engaged_count; ++n) ui.engaged[n].depth = uint8_t(value);
@@ -1271,6 +1272,14 @@ void Context::open_name(NameTarget target, const std::string& initial, unsigned 
 
 void Context::name_project(bool as_new) {
     if (!store) return;
+    if (app_profile().stock_projects) { // the stock app's Save sheet: the project's name at its place, else "project" at the last place
+        const bool own = !project_path.empty();
+        open_name(as_new ? NameTarget::ProjectSaveAs : NameTarget::ProjectSave, own ? std::filesystem::path(project_path).stem().string() : "project",
+                  sizeof(project.name) - 1, false);
+        ui.name.place = true;
+        ui.name.internal = own ? ProjectStore::internal_path(project_path) : save_internal;
+        return;
+    }
     std::string suggestion = as_new ? std::string(project.name) : std::filesystem::path(store->free_path("")).stem().string();
     open_name(as_new ? NameTarget::ProjectSaveAs : NameTarget::ProjectSave, suggestion, sizeof(project.name) - 1, false);
 }
@@ -1369,7 +1378,16 @@ void Context::finish_name() {
     if (text.empty()) return; // an empty name changes nothing
     switch (target) {
     case NameTarget::ProjectSave: case NameTarget::ProjectSaveAs:
-        if (store) { save_project_to(store->named_path(text)); store->list(project_folder); }
+        if (store && e.place) { // stock_projects: where the stock app's Save puts it, the place kept for the next
+            save_internal = e.internal;
+            const std::string path = store->stock_path(text, e.internal);
+            std::error_code error;
+            // Another project of that name: the stock app writes over it (its name red on the sheet); not until
+            // Purist's sheet shows that.
+            if (path != project_path && std::filesystem::exists(path, error)) { notice("A project has that name"); break; }
+            save_project_to(path);
+            store->list(project_folder);
+        } else if (store) { save_project_to(store->named_path(text)); store->list(project_folder); }
         break;
     case NameTarget::ProjectRename:
         if (name_path.empty() || name_path == project_path) std::snprintf(project.name, sizeof(project.name), "%s", text.c_str());
