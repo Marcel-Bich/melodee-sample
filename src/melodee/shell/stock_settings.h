@@ -38,4 +38,8 @@ xpj::StockMidi project_midi(const std::string& xml);
 // made one at 111.0 with that entry at 111.0 and the project's tempo at 133.0). 0 when the file has no such entry.
 double new_sequence_bpm(const std::string& xml);
 
+// What the stock app's New Project takes from the file's Project Defaults entries (core shell/xpj_upgrade.h
+// apply_new_project_defaults): an entry the file lacks, or one that is not a number, stays at the factory's value.
+xpj::NewProjectDefaults new_project_defaults(const std::string& xml);
+
 } // namespace melodee::stock_settings

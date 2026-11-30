@@ -155,4 +155,24 @@ double new_sequence_bpm(const std::string& xml) {
     return bpm > 0 ? bpm : 0;
 }
 
+xpj::NewProjectDefaults new_project_defaults(const std::string& xml) {
+    xpj::NewProjectDefaults d;
+    auto real = [&xml](const char* name, double& out) { // "128.0", "1.0"
+        std::string text;
+        if (!value(xml, name, text) || text.empty()) return;
+        char* end = nullptr;
+        const double v = std::strtod(text.c_str(), &end);
+        if (end && *end == '\0') out = v;
+    };
+    real("ProjectDefaults.defaultTempo", d.tempo);
+    d.master_tempo = number(xml, "ProjectDefaults.defaultMasterTempo", d.master_tempo ? 1 : 0) != 0;
+    d.fixed_colour = number(xml, "ProjectDefaults.useFixedTrackColour", d.fixed_colour ? 1 : 0) != 0;
+    d.colour = number(xml, "ProjectDefaults.defaultTrackRowColour", int(d.colour));
+    d.midi_monitor = number(xml, "ProjectDefaults.defaultMidiMonitorState", int(d.midi_monitor));
+    d.filter_type = number(xml, "ProjectDefaults.defaultDrumAndKeygroupFilter", int(d.filter_type));
+    real("ProjectDefaults.defaultEnvAttack", d.env_attack);
+    real("ProjectDefaults.defaultEnvDecay", d.env_decay);
+    return d;
+}
+
 } // namespace melodee::stock_settings

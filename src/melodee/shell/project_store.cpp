@@ -176,6 +176,14 @@ void stock_midi_into(xpj::Document& document) {
         xpj::apply_stock_midi(*data, stock_settings::project_midi(std::string(bytes.begin(), bytes.end())));
 }
 
+// What the stock app's New Project takes from its settings file's Project Defaults, put into a blank project's `data`
+// (stock_settings.h new_project_defaults); the factory's without the file. True when anything changed.
+bool stock_defaults_into(xpj::Value& data) {
+    const auto bytes = read_file(stock_settings::file_path);
+    return xpj::apply_new_project_defaults(data, bytes.empty() ? xpj::NewProjectDefaults {}
+                                                               : stock_settings::new_project_defaults(std::string(bytes.begin(), bytes.end())));
+}
+
 // The tempo the stock app gives a sequence it makes, from its settings file (stock_settings.h); 0 without one.
 double stock_new_sequence_bpm() {
     const auto bytes = read_file(stock_settings::file_path);
@@ -476,7 +484,7 @@ void ProjectStore::service(Hardware& hardware) {
                 if (l->bytes.empty() || !loaded.push(l)) delete l;
             } else if (!started && app_profile().stock_projects && app_profile().blank_project) { // nothing to reopen: the MPC's blank
                 auto* l = new LoadedProject {{}, {}, app_profile().blank_project(), false, {}, {}, card_of(root)};
-                if (!l->bytes.empty()) load_stock(*l);
+                if (!l->bytes.empty()) load_stock(*l, {}, true);
                 if (l->bytes.empty() || !loaded.push(l)) delete l;
             }
             started = true;
@@ -607,7 +615,7 @@ const xpj::UpgradeSchema* ProjectStore::stock_layout() {
 }
 
 // The MPC's own project as itself: read with where each part came from, its text kept for SAVE.
-void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from) {
+void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bool blank) {
     auto open = std::make_unique<StockOpen>();
     open->path = l.path;
     const std::string source = read_from.empty() ? l.path : read_from; // the stock app's temp project stands for l.path
@@ -620,7 +628,8 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from) {
     // next change, as the stock app writes it.
     xpj::Value* data = open->document.root.find("data");
     const bool loaded = data && xpj::stock_load(*data);
-    if (upgraded || loaded) l.bytes = mpc_file_bytes(xpj::write(open->document));
+    const bool defaults = blank && data && stock_defaults_into(*data); // a new project: the settings' Project Defaults
+    if (upgraded || loaded || defaults) l.bytes = mpc_file_bytes(xpj::write(open->document));
     auto project = std::make_unique<Project>();
     auto patterns = std::make_unique<PatternBank>();
     MpcImport report;
@@ -794,7 +803,7 @@ void ProjectStore::run(Request& r) {
     case Request::Kind::NewStock: {
         auto* l = new LoadedProject {{}, {}, app_profile().blank_project ? app_profile().blank_project() : std::vector<uint8_t> {}, false, {}, {}, card_of(root)};
         if (l->bytes.empty()) l->error = l->note = "No blank project";
-        else load_stock(*l);
+        else load_stock(*l, {}, true); // with the stock settings' Project Defaults, as its New Project
         if (l->stock && stock_open) write_temp(stock_open->document, {}, {}, true); // as the stock app's New Project: no file
         if (!loaded.push(l)) delete l;
         return;

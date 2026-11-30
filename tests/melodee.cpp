@@ -1547,6 +1547,18 @@ void button_remap() {
         // The tempo the stock app gives a sequence it makes: its default tempo entry; none, 0.
         CHECK(stock_settings::new_sequence_bpm("  <VALUE name=\"ProjectDefaults.defaultTempo\" val=\"111.0\"/>\r\n") == 111.0);
         CHECK(stock_settings::new_sequence_bpm(xml) == 0);
+        // What the stock app's New Project takes from its Project Defaults entries; an entry not there: the factory's.
+        const auto plain = stock_settings::new_project_defaults(xml);
+        CHECK(plain.tempo == 128.0 && !plain.master_tempo && !plain.fixed_colour && plain.colour == 2733428);
+        CHECK(plain.midi_monitor == 2 && plain.filter_type == 29 && plain.env_attack == 1.0 && plain.env_decay == 6.0);
+        const auto set = stock_settings::new_project_defaults(
+            "  <VALUE name=\"ProjectDefaults.defaultTempo\" val=\"111.0\"/>\r\n  <VALUE name=\"ProjectDefaults.defaultMasterTempo\" val=\"1\"/>\r\n"
+            "  <VALUE name=\"ProjectDefaults.defaultDrumAndKeygroupFilter\" val=\"3\"/>\r\n"
+            "  <VALUE name=\"ProjectDefaults.defaultMidiMonitorState\" val=\"1\"/>\r\n  <VALUE name=\"ProjectDefaults.useFixedTrackColour\" val=\"1\"/>\r\n"
+            "  <VALUE name=\"ProjectDefaults.defaultTrackRowColour\" val=\"16711680\"/>\r\n"
+            "  <VALUE name=\"ProjectDefaults.defaultEnvAttack\" val=\"11.0\"/>\r\n  <VALUE name=\"ProjectDefaults.defaultEnvDecay\" val=\"x\"/>\r\n");
+        CHECK(set.tempo == 111.0 && set.master_tempo && set.fixed_colour && set.colour == 16711680 && set.midi_monitor == 1);
+        CHECK(set.filter_type == 3 && set.env_attack == 11.0 && set.env_decay == 6.0); // not a number: the factory's
     }
     // Basic and Full (shell/features.h, Settings::full_features): what Basic leaves out, and who starts on it.
     {

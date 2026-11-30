@@ -170,7 +170,9 @@ private:
     std::unique_ptr<xpj::UpgradeSchema> upgrade_schema; // app_profile.h upgrade_schema, read once
     bool upgrade_schema_read = false;
     const xpj::UpgradeSchema* stock_layout();
-    void load_stock(LoadedProject& l, const std::string& read_from = {});
+    // `blank`: the app's blank (app_profile.h blank_project), given the stock settings' Project Defaults as the stock
+    // app's New Project gives them.
+    void load_stock(LoadedProject& l, const std::string& read_from = {}, bool blank = false);
     bool save_stock(const Request& r);
     // The name a WAV file put on a pad takes in the open MPC project (core mpc_sample_name), the same at each save.
     std::string stock_sample_name(const std::string& path);
