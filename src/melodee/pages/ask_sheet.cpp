@@ -7,6 +7,7 @@
 // undone; B1 CANCEL, B3 the verb in REC.
 #include "melodee/pages/common.h"
 #include "melodee/engine/engine_info.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/delete_jobs.h"
@@ -112,7 +113,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         else if (s.ui.ask_target == 3) sheet.lines = {name + " stays as last saved.", "Its changes are lost."}; // Autosave Off
         else sheet.lines = {name + " has nothing unsaved.", ""};
         verb = "NEW"; verb_glyph = Icon::Check;
-        middle = "KIT"; // B3: no tracks, the track types on track 1; B2: the MPC's factory kit on track 1
+        if (!app_profile().stock_projects) middle = "KIT"; // B3: no tracks, the track types on track 1; B2: the MPC's factory kit on track 1
         break;
     }
     case Ask::TakeCardBack:

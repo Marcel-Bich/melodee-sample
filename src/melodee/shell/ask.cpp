@@ -49,7 +49,7 @@ bool ask_button(Context& c, SurfaceButton button) {
         ui.ask = UiState::Ask::None;
         return true;
     }
-    if (button == B::TopMiddle && ui.ask == UiState::Ask::NewProject) { // KIT: a new project with the factory kit on track 1
+    if (button == B::TopMiddle && ui.ask == UiState::Ask::NewProject && !app_profile().stock_projects) { // KIT: a new project with the factory kit on track 1 (the stock app has No and Yes only)
         ui.ask = UiState::Ask::None;
         c.start_new_project(true);
         return true;

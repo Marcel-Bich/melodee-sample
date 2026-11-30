@@ -20,9 +20,13 @@ struct AppProfile {
     // The MPC's own projects (.xpj) open as themselves, not as a copy: SAVE writes what changed back into the file
     // (shell/project_store.cpp, core shell/mpc_project_save.h), and no background save writes into one.
     bool stock_projects = false;
-    // The MPC's blank project (an .xpj's bytes) that NEW, and a start with nothing to reopen, open under
-    // stock_projects: a project made here is the MPC's own from the start.
+    // The MPC's blank project (an .xpj's bytes) that NEW, and a start with nothing to reopen (and no factory_temp),
+    // open under stock_projects: a project made here is the MPC's own from the start.
     std::vector<uint8_t> (*blank_project)() = nullptr;
+    // The stock app's own temp project (a folder with Temp-Project.xpj and Temp-Project_[ProjectData]): a start under
+    // stock_projects with no temp project copies it into the temp project's place and opens it, untitled, as the stock
+    // app does. Read only. Null, or not there: the blank project.
+    const char* factory_temp = nullptr;
     // The stock app's project layout (the gzip of core shell/xpj_upgrade.h's schema): an .xpj older than it opens as
     // the stock app opens one, brought up to its version, so SAVE and the temp project write what the stock app writes.
     std::vector<uint8_t> (*upgrade_schema)() = nullptr;

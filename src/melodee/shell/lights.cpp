@@ -263,6 +263,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     context_.load_kit(*project, std::filesystem::path(loaded->path).stem().string());
                 else if (loaded->imported) { // not saved yet: the .xpj stays as it is (its takes wait beside the projects)
                     context_.switch_to(*project, *bank, {});
+                    context_.temp_serial = 0;
                     context_.audio_staging_from = loaded->audio_from;
                     context_.dirty = true;
                     context_.import_unsaved = true; // opening one writes nothing: no background save until it has a file
@@ -270,6 +271,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 }
                 else {
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
+                    context_.temp_serial = loaded->serial; // its background saves go to its temp project only
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
                     context_.publish_jams();
                     if (loaded->stock && !loaded->note.empty()) context_.notice(loaded->note); // an MPC project's missing samples

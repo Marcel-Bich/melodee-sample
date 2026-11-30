@@ -59,6 +59,8 @@ struct LoadedProject {
     // The MPC's own project opened as itself (shell/app_profile.h stock_projects): `path` is its .xpj, which SAVE
     // writes back into; the store keeps the file's text and where each part came from.
     bool stock = false;
+    // Which opening of an MPC project this is (stock): the background saves made from it name it (save_temp).
+    uint32_t serial = 0;
 };
 
 class ProjectStore {
@@ -73,8 +75,10 @@ public:
     void load(const std::string& path);
     void new_stock(); // stock_projects: the MPC's blank project, unsaved (shell/app_profile.h)
     // stock_projects: the open project as it is now (save_project's bytes) into the stock app's temp project
-    // (/data/TempProjects), as the stock app's background save keeps it. Its own file is not touched.
-    void save_temp(std::vector<uint8_t> bytes);
+    // (/data/TempProjects), as the stock app's background save keeps it. Its own file is not touched. `serial`: the
+    // opening the project came from (LoadedProject::serial); a save made from another (the project in hand before
+    // the one now open, such as the empty one while the start's is still loading) is left out.
+    void save_temp(std::vector<uint8_t> bytes, uint32_t serial);
     // Any thread: how many loads have been asked for. The app reads the card's folders ahead before it serves each
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
@@ -138,6 +142,7 @@ private:
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
+        uint32_t serial = 0;   // SaveTemp: the opening the bytes were made from
     };
     void push(Request* request);
     void run(Request& request);
@@ -147,6 +152,7 @@ private:
     // project as last read or saved, which the next SAVE compares with.
     struct StockOpen;
     std::unique_ptr<StockOpen> stock_open;
+    uint32_t stock_serial = 0; // openings so far (LoadedProject::serial)
     std::unique_ptr<xpj::UpgradeSchema> upgrade_schema; // app_profile.h upgrade_schema, read once
     bool upgrade_schema_read = false;
     const xpj::UpgradeSchema* stock_layout();

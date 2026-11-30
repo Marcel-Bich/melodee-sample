@@ -81,6 +81,28 @@ std::string data_folder_of(const std::string& project) {
     return (p.parent_path() / (p.stem().string() + "_[ProjectData]")).string();
 }
 
+// The stock app's start with no temp project (none yet, or New Project and a power cut before its first background
+// save): its own (app_profile().factory_temp) copied into the temp project's place, each file with its mode, and no
+// link: an untitled project. Folders made new get 0755 as the stock app's, not the app's umask. The project file goes
+// in last, so a copy cut short is made again at the next start.
+void copy_factory_temp() {
+    const char* from = app_profile().factory_temp;
+    std::error_code error;
+    if (!from || !fs::is_regular_file(fs::path(from) / "Temp-Project.xpj", error)) return;
+    for (const fs::path& dir : {fs::path(temp_data).parent_path(), fs::path(temp_data)})
+        if (!fs::is_directory(dir, error) && fs::create_directory(dir, error)) fs::permissions(dir, fs::perms(0755), error);
+    auto copy = [&](const fs::path& source, const fs::path& target) {
+        const auto mode = fs::status(source, error).permissions();
+        if (fs::copy_file(source, target, fs::copy_options::overwrite_existing, error)) fs::permissions(target, mode, error);
+        error.clear();
+    };
+    for (const auto& item : fs::directory_iterator(fs::path(from) / "Temp-Project_[ProjectData]", error))
+        if (item.is_regular_file(error)) copy(item.path(), fs::path(temp_data) / item.path().filename());
+    const std::string part = std::string(temp_file) + ".new";
+    copy(fs::path(from) / "Temp-Project.xpj", part);
+    fs::rename(part, temp_file, error);
+}
+
 // Written beside, then put in place: a pulled card or a power cut never leaves half a file. It keeps the permissions
 // of the file it replaces (the stock app's are 0644; the app's own umask would make 0600), a new one gets 0644.
 bool write_whole(const std::string& path, const void* data, size_t size) {
@@ -146,6 +168,7 @@ struct ProjectStore::StockOpen {
     xpj::Document document;
     MpcProjectMap map;
     std::vector<uint8_t> baseline; // the project as last read or saved (save_project's bytes)
+    uint32_t serial = 0;           // LoadedProject::serial
 };
 
 ProjectStore::ProjectStore() = default;
@@ -372,6 +395,7 @@ void ProjectStore::service(Hardware& hardware) {
             scan_sounds();
             scan();
             const auto& resume = !start.empty() && fs::exists(start, error) ? start : last;
+            if (!started && app_profile().stock_projects && !fs::exists(temp_file, error)) copy_factory_temp(); // none: the stock app's own
             if (!started && app_profile().stock_projects && fs::exists(temp_file, error)) { // the stock app's temp project, as it opens it
                 std::string link;
                 std::ifstream in(temp_link);
@@ -539,6 +563,7 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from) {
     l.bytes = save_project(*project, *patterns);
     open->baseline = l.bytes;
     l.stock = true;
+    l.serial = open->serial = ++stock_serial;
     if (report.missing) l.note = std::to_string(report.missing) + " samples missing";
     stock_open = std::move(open);
 }
@@ -648,7 +673,7 @@ void ProjectStore::run(Request& r) {
     }
     case Request::Kind::SaveTemp: {
         [&] {
-            if (!stock_open) return;
+            if (!stock_open || r.serial != stock_open->serial) return; // made from another project than the one open
             auto before = std::make_unique<Project>();
             auto before_patterns = std::make_unique<PatternBank>();
             auto after = std::make_unique<Project>();
@@ -801,6 +826,8 @@ void ProjectStore::write_temp(const xpj::Document& document, const std::string& 
         const auto bytes = mpc_file_bytes(text);
         write_whole(temp_file, bytes.data(), bytes.size());
     }
+    if (start_again) fs::permissions(temp_file, fs::perms(0755), error); // the stock app's New Project writes a new one, 0755
+    error.clear();
     if (!fresh) {
         const std::string link = fs::path(stock_open->path).stem().string() + "\r\n" + stock_open->path; // as the stock app writes it
         const auto was = read_file(temp_link);
@@ -810,8 +837,9 @@ void ProjectStore::write_temp(const xpj::Document& document, const std::string& 
     }
 }
 
-void ProjectStore::save_temp(std::vector<uint8_t> bytes) {
+void ProjectStore::save_temp(std::vector<uint8_t> bytes, uint32_t serial) {
     auto* request = new Request {Request::Kind::SaveTemp, {}, std::move(bytes)};
+    request->serial = serial;
     push(request);
 }
 

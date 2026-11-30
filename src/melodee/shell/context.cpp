@@ -149,7 +149,7 @@ void Context::autosave_temp() {
     if (!store) return;
     PluginStates states;
     if (plugins) states = plugins->states();
-    store->save_temp(melodee::save_project(project, patterns, &states, &prints));
+    store->save_temp(melodee::save_project(project, patterns, &states, &prints), temp_serial);
 }
 
 void Context::new_project(bool kit) {
