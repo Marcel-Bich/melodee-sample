@@ -591,7 +591,9 @@ void Shell::press(Button b, bool pressed) {
             levels_key(context_, unsigned(key));
             break;
         }
-        ui.key_list_key = uint8_t(key); ui.key_list_at = context_.now; // a key of several pages names them for a moment
+        if (!stock_controls() || !repeat_keys(*project_, ui)) { // a key of several pages names them for a moment (the stock app: not a rate)
+            ui.key_list_key = uint8_t(key); ui.key_list_at = context_.now;
+        }
         if (!track_soft(context_, key) && !repeat_soft(context_, key)) page.soft(context_, key);
         break;
     }

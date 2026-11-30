@@ -1316,6 +1316,7 @@ void push(Context& c) {
 
 // Minus / Plus: a synth's octave; a kit's bank, as on its pages.
 void nudge(Context& c, int way) {
+    if (stock_controls()) { wheel(c, way); return; } // the stock app: − / + step the selected value, as the wheel
     const auto kind = stage_page_now(c.ui, c.track(), stage_skip(c.project, c.ui, c.track())).kind;
     if (kind == StageKind::PluginEdit || kind == StageKind::PluginScreen) { // its own screen's, else its pages
         if (!c.plugin_screen_input(ScreenKey::Step, way)) plugin_page_step(c, way);
