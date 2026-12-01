@@ -114,6 +114,7 @@ struct MasterState {
     MasterComp compressor {};
     Project::StockComp stock_comp {}; // the stock app's Compressor (sample-purist's Purist)
     Project::StockPadFx stock_pad_fx {}; // the stock app's Pad FX values (sample-purist's Purist)
+    Project::StockKnob stock_knob {};    // the stock app's Knob FX insert (sample-purist's Purist)
     PadFxParams pad_fx {};
     FlexSettings flex {};
     uint8_t punch_depth = 0, punch_snap = 0, punch_tail = 0;
@@ -127,6 +128,7 @@ struct MasterState {
             && knob_a == o.knob_a && knob_b == o.knob_b && knob_morph == o.knob_morph
             && c.on == d.on && c.color == d.color && c.attack == d.attack && c.release == d.release && c.amount == d.amount && c.boost == d.boost
             && c.sidechain == d.sidechain && c.key == d.key && c.key_pad == d.key_pad && stock_comp == o.stock_comp && stock_pad_fx == o.stock_pad_fx
+            && stock_knob == o.stock_knob
             && pad_fx == o.pad_fx && flex.mode == o.flex.mode && flex.mix == o.flex.mix && flex.quantize == o.flex.quantize
             && punch_depth == o.punch_depth && punch_snap == o.punch_snap && punch_tail == o.punch_tail && punch_quantize == o.punch_quantize
             && modulators == o.modulators && macros == o.macros && knob_pads == o.knob_pads;

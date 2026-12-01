@@ -120,6 +120,12 @@ struct AppProfile {
     // the MPC bank's sixteen on its knobs' 0..127, kept in Project::stock_pad_fx (the .xpj's Trigger FX), Melodee's
     // values from them.
     bool stock_pad_fx = false;
+    // Knob FX as the stock app's (sample-purist docs/PLAN.md, phase 7; core engine/stock_knob_fx.h): its list of 28,
+    // kept as the project's insert on the drum track's submix (Project::stock_knob) and heard on the kit's pads that go
+    // through it whether the mode is on or not; K1-K3 and Shift + K1-K3 its parameters on its knobs' 0..127 (on the list
+    // page always, elsewhere while the mode is on); its pads the kit's routes through the submix (PadSound::stock_direct,
+    // all 128: with all on, a pad leaves that pad alone on; B2 all on), B3 the insert off.
+    bool stock_knob_fx = false;
 };
 
 
@@ -141,6 +147,7 @@ inline bool stock_sequencer() { return app_profile().stock_sequencer; }
 inline bool stock_song() { return app_profile().stock_song; }
 inline bool stock_comp() { return app_profile().stock_comp; }
 inline bool stock_pad_fx() { return app_profile().stock_pad_fx; }
+inline bool stock_knob_fx() { return app_profile().stock_knob_fx; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

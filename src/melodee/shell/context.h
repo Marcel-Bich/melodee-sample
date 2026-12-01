@@ -868,6 +868,8 @@ public:
     void knob_fx_bypass();                                // B3
     bool knob_fx_kit();                                   // its pads are kit pads (the selected track is a kit)
     void send_knob_state();                               // heard or not, and Rec Input FX
+    void send_stock_knob();                               // the stock app's Knob FX insert (stock_knob_fx())
+    void send_stock_knob_value(unsigned n);
     void send_knob_targets();
     void set_compressor(unsigned what, int value);        // as Command::Compressor's index: on, Color, attack, release, amount, boost, Sidechain, key, key pad (-1 whole)
     void set_stock_comp(unsigned k, float value);        // the stock app's Compressor (AppProfile::stock_comp): Attack, Release, Amount, In Boost, Color, Bypass 0..1

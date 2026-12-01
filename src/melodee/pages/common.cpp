@@ -24,6 +24,7 @@
 #include "melodee/engine/macros.h"
 #include "melodee/engine/take_recorder.h"
 #include "melodee/engine/pad_fx_info.h"
+#include "melodee/engine/stock_knob_fx.h"
 #include "melodee/engine/sampler.h"
 #include "melodee/model/chords.h"
 #include "melodee/model/mod_matrix.h"
@@ -879,6 +880,14 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::KnobParam: {
         if (unsigned(b.id) == knob_morph) { // the fader on Knob FX (knob fx C): the way from A to B
             c.label = "A TO B"; c.value = juce::String(b.value * 100 / 127); c.unit = "%"; c.fill = b.value / 127.0f;
+            break;
+        }
+        if (stock_knob_fx()) { // the stock app's insert: its labels and value text (core engine/stock_knob_fx.h)
+            const auto& k = s.project.stock_knob;
+            const int at = stock_knob_param(k.fx, unsigned(b.id));
+            const float v = at >= 0 ? k.values[size_t(at)] : 0.0f;
+            c.label = stock_knob_label(k.fx, unsigned(b.id)); c.label_mixed = c.label;
+            c.value = juce::String(stock_knob_text(k.fx, unsigned(b.id), v)); c.fill = v;
             break;
         }
         const auto& pi = effect_info(EffectKind(s.project.knob_fx.kind)).params[unsigned(b.id) % effect_params];

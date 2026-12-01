@@ -509,7 +509,11 @@ void Shell::press(Button b, bool pressed) {
         if (!ui.shift) { context_.knob_fx_button(); break; } // Knob FX, as on the MPC: the mode on or off (shell/knob_fx.cpp)
         // Shift + Knob FX (FX SELECT): the effect chains, the same cycle as MIX's B3 FX (track, bus, master,
         // a kit's pad); on the Looper the selected loop track's chain. The stock app: Knob FX's list, again staying there.
-        if (stock_controls()) { context_.open(PageId::KnobFx); break; }
+        if (stock_controls()) {
+            if (stock_knob_fx() && ui.page != PageId::KnobFx) ui.knob_cursor = context_.project.stock_knob.fx; // on the effect in use
+            context_.open(PageId::KnobFx);
+            break;
+        }
         if (ui.page == PageId::Looper && context_.project.looper.on) { int8_t l = int8_t(ui.loop % loop_tracks); context_.open(PageId::Rack); ui.fx_loop = l; break; }
         if (ui.page == PageId::Mixer) { context_.open_mixer_chain(false); break; } // the channel in hand's chain; B1 MIXER back
         {

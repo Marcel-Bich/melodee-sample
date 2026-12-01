@@ -20,6 +20,7 @@
 #include "melodee/engine/arp.h"
 #include "melodee/engine/effect_info.h"
 #include "melodee/engine/pad_fx_info.h"
+#include "melodee/engine/stock_knob_fx.h"
 #include "melodee/shell/name_suggest.h"
 #include "melodee/engine/engine_info.h"
 #include "melodee/engine/macros.h"
@@ -605,6 +606,16 @@ std::array<Binding, 3> plugin_cards(const UiState& ui, unsigned entry) {
 }
 // Knob FX's row (Shift: its second), while the mode is on.
 std::array<Binding, 3> knob_bindings(const Project& project, bool shift) {
+    if (stock_knob_fx()) { // the stock app's insert: its knobs' 0..127 over each value 0..1
+        std::array<Binding, 3> out;
+        const auto& s = project.stock_knob;
+        for (unsigned n = 0; n < 3; ++n) {
+            const unsigned q = (shift ? 3 : 0) + n;
+            const int at = stock_knob_param(s.fx, q);
+            if (at >= 0) out[n] = {Kind::KnobParam, int32_t(q), 0, 127, int(std::lround(s.values[size_t(at)] * 127.0f))};
+        }
+        return out;
+    }
     const auto& k = project.knob_fx;
     const auto& info = effect_info(EffectKind(k.kind));
     std::array<Binding, 3> out;
@@ -615,7 +626,11 @@ std::array<Binding, 3> knob_bindings(const Project& project, bool shift) {
     }
     return out;
 }
-bool knob_owns(const Project& project, const UiState& ui) { return project.knob_fx.on && project.knob_fx.kind && !ui.name.open(); }
+bool knob_owns(const Project& project, const UiState& ui) {
+    // The stock app's: its list page's always (sample-purist's Purist), elsewhere while the mode is on.
+    if (stock_knob_fx()) return (project.knob_fx.on || ui.page == PageId::KnobFx) && !ui.name.open();
+    return project.knob_fx.on && project.knob_fx.kind && !ui.name.open();
+}
 
 // A kit's Sample Mode cards on the last pad hit, as `page` (a sampler page) has them; row 2 where it has one.
 // The sampler pages and Stage's kit pages share them.

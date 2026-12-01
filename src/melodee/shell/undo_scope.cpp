@@ -44,7 +44,7 @@ MasterState master_of(const Project& p) {
     MasterState m {};
     m.knob_choice = p.knob_fx.choice; m.knob_kind = p.knob_fx.kind; m.knob_bypass = p.knob_fx.bypass; m.knob_params = p.knob_fx.params;
     m.knob_a = p.knob_fx.a; m.knob_b = p.knob_fx.b; m.knob_morph = p.knob_fx.morph;
-    m.compressor = p.compressor; m.stock_comp = p.stock_comp; m.stock_pad_fx = p.stock_pad_fx; m.pad_fx = p.pad_fx_params; m.flex = p.flex;
+    m.compressor = p.compressor; m.stock_comp = p.stock_comp; m.stock_pad_fx = p.stock_pad_fx; m.stock_knob = p.stock_knob; m.pad_fx = p.pad_fx_params; m.flex = p.flex;
     m.punch_depth = p.punch_depth; m.punch_snap = p.punch_snap; m.punch_tail = p.punch_tail; m.punch_quantize = p.punch_quantize;
     m.modulators = p.modulators; m.macros = p.macros; // roadmap P4
     m.knob_pads = p.knob_fx.pads;
