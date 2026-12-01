@@ -2,6 +2,27 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## 0.11.0 (2026-12-01)
+
+### New
+
+- **Screen Mirror on firmware 1.4.** With Settings > **SCREEN** > **Screen mirror** on, firmware 1.4 sends the MPC's screen over the USB-C network. Open **melodee.local/mirror** in a browser on the computer, or in OBS add a **Media Source** with `http://melodee.local:8090/stream.mjpg` as its input. The row shows **READY** or **LIVE** and the address. On firmware 1.3.0.12 the MPC is a USB camera, as before. See [Over the network](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/settings.md#over-the-network-firmware-14).
+- **Sample Plugin SDK.** The formats for a plug-in's own screen, companion screens and page files now have their own MIT repository, [sample-plugin-sdk](https://github.com/keremimo/sample-plugin-sdk): the headers, a host library other apps on the MPC Sample can use, Screen Example, and a preview tool that draws a screen on a Mac or Linux computer. Melodee loads plug-ins and screens built against the SDK (`sample.screen/1`, `sampleScreen`, `sample_companion_entry`) and those built against Melodee's earlier header. Page files can be named `sample-pages.json` as well as `melodee-pages.json`. Plug-ins and screens you have work as before.
+
+### Faster
+
+- **The Expansions folder lists at once.** Each expansion's maker, program counts and cover fill in after.
+- **Folders of MPC 3 kits list sooner.** Melodee reads only the start of each `.xty` or `.xtd` kit, and does not open files that are not MPC programs.
+
+### Fixed
+
+- **Firmware 1.4: a moving play head no longer tears** on the screen.
+- **Firmware 1.4 with Developer Mode: the USB-C network and melodee.local stay up.** They were lost when Melodee set up its USB audio. melodee.local also answers when the MPC gets its network address after Melodee has started.
+- **MPC Sample projects from firmware 1.4: Note On pads.** A pad on Note On in the stock app opens with **NOTE ON** on. It opened as a one-shot pad.
+- **MPC Sample projects keep more.** A project opened in Melodee keeps its pads' **PAD LINK** and **OFFSET**, and notes recorded with 16 Levels Tune play at their tuned pitch.
+- **Fine Tune past ±50 cents.** A pad from an MPC Sample project with Fine Tune past ±50 cents (the stock app goes to ±90) keeps its tuning, also through saves. It was cut to ±50. **FINE** still turns within ±50.
+- **Presets in `.xpl` files** with the plug-in's ID written as a decimal number, as inMusic's MPC plug-in SDK writes them, show only for their own plug-in. They showed for every plug-in.
+
 ## 0.10.8 (2026-11-30)
 
 ### New
