@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/bindings.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/shell/song_range.h"
 #include "melodee/shell/motion_points.h"
 #include "melodee/shell/free_length.h"
@@ -926,7 +927,7 @@ std::array<Binding, 3> pattern_shift_cards(const Project& project, const UiState
     const auto& track = project.tracks[ui.track % track_count];
     const Binding speed = track.used() ? Binding {Kind::TrackSpeed, int(ui.track % track_count), 0, int(speed_count) - 1, track.speed % int(speed_count)} : Binding {};
     return {Binding {Kind::PatternSteps, 0, 1, int(pattern_step_max), int(steps)},
-            Binding {Kind::TimeSignature, 0, 0, int(time_signature_count) - 1, project.signature},
+            Binding {Kind::TimeSignature, 0, 0, int(melodee_signature_count) - 1, project.signature},
             speed}; // the track's playback speed (roadmap P1; since the mixer, here: the click level is on Tempo)
 }
 } // namespace
@@ -1001,7 +1002,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         }
         return {length_card(project, ui, pattern),
                 Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)},
-                Binding {Kind::TimeSignature, 0, 0, int(time_signature_count) - 1, project.signature}};
+                Binding {Kind::TimeSignature, 0, 0, int(melodee_signature_count) - 1, project.signature}};
     }
     case PageId::Roll: { // Shift + K1 NUDGE (round 2): the note in focus off its grid line; the TRIG row: Shift + K2 a kit pad's pitch ramp
         int at = roll_focus(pattern, ui, roll_lane(track));
@@ -1079,7 +1080,9 @@ std::array<Binding, 3> page_bindings(const Project& project, const UiState& ui, 
     bool held_key = ui.seq_held || (ui.pad_bank && !stock_controls()) || ui.copying == UiState::Copying::Tracks || sample_held_page(project, ui) != PageId::Count
                  || ui.levels_sheet; // 16 Levels' SET: the chord's cards
     if (knob_owns(project, ui) && !(held_key && !ui.name.open())) return knob_bindings(project, shift);
-    auto cards = base_bindings(project, ui, pattern);
+    std::array<Binding, 3> cards;
+    if (stock_sequencer() && stock_seq_bindings(project, ui, pattern, shift, cards)) return cards; // the stock app's sequencer pages
+    cards = base_bindings(project, ui, pattern);
     if (!shift) return cards;
     auto second = shift_bindings(project, ui, pattern);
     for (unsigned n = 0; n < 3; ++n) if (second[n].bound()) cards[n] = second[n];

@@ -65,6 +65,9 @@ struct Settings {
     uint8_t capture_bars = 0, capture_quantise = 1;
     uint8_t click = 0;        // the metronome: 0 off, 1 on, 2 only while Seq Record (Shift + Tap Tempo)
     uint8_t click_level = 40;
+    // The stock app's Project Defaults an app with app_profile stock_sequencer reads from its settings file (never
+    // written, not in Melodee's file): a sequence not made yet's length in bars and time signature.
+    uint8_t stock_sequence_bars = 2, stock_signature_beats = 4, stock_signature_unit = 4;
     bool full_level() const { return pad_response == 3; }
     // Shift + Pad 1: full level on, or back to the curve it came from.
     void toggle_full_level() {

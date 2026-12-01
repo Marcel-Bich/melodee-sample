@@ -5,6 +5,7 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/fader_job.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/shell/takeover.h"
 #include <algorithm>
 #include <cstdlib>
@@ -79,6 +80,7 @@ void fader_move(Context& c, int value, bool syncing) {
     ui.fader_moved_at = c.now;
     if (ui.erase) ui.erase_used = true; // Erase + fader: its release deletes nothing
     if (ui.ask != UiState::Ask::None) return; // a question open: the fader waits, as the pots do
+    if (stock_sequencer() && ui.page == PageId::StepEdit && !ui.erase) { stock_step_fader(c, value); return; } // the stock app's: the note in hand's place in its step
     if (!job.binding.bound()) return;
     if (ui.erase) { erase_lane(c, job); return; }
     int to = 0;

@@ -99,6 +99,14 @@ struct AppProfile {
     // jump, no trim sheet), Shift + K3 the preview volume (0-100 hundredths of the stock app's 0..1, dB = 40 log10 v + 6,
     // kept until the app stops).
     bool stock_browser = false;
+    // The sequencer as the stock app's (sample-purist docs/PLAN.md, phase 5; shell/stock_seq.h): Sequence mode's K1
+    // 1-128 bars by powers of two (Shift: any), K2 its six Q for every pattern (Shift: its thirteen time signatures),
+    // K3 RT Swing (the pattern's feel at 1/16 and 75 %; Shift: the metronome's level); B1 held the tempo on the wheel,
+    // B2 SEQ / GBL, B3 Rec Quant; the wheel the place by a beat (Shift: 10 ticks); a pad the sequence, Erase + pad
+    // erases it (armed: the pad's notes, asked). Step Edit the notes nearest the step, the fader placing the one in hand
+    // inside it, B1 tapped Preview. Time Correct's pads, All, Q, Shift and Swing as the stock app's, and Note Repeat
+    // swung and shifted by them. The project's Rec Quant and Time Correct swing kept in Project::stock_seq.
+    bool stock_sequencer = false;
 };
 
 
@@ -116,6 +124,7 @@ inline bool stock_levels() { return app_profile().stock_levels; }
 inline bool stock_pad_sound() { return app_profile().stock_pad_sound; }
 inline bool stock_record() { return app_profile().stock_record; }
 inline bool stock_browser() { return app_profile().stock_browser; }
+inline bool stock_sequencer() { return app_profile().stock_sequencer; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

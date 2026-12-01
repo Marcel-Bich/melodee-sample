@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/note_jobs.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/packs.h"
 #include "melodee/shell/motion_points.h"
@@ -217,6 +218,10 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     ui.loading_total = ui.loading_left = uint16_t(ui.loading_samples + ui.loading_files);
     send_click(); // the metronome is Melodee's, and no take is running now
     send_repeat_velocity();
+    if (stock_sequencer()) { // the stock app's Rec Quant is the project's (data.quantiser), and its Note Repeat swings with Time Correct
+        if (project.stock_seq.on) ui.settings.rec_quantize = project.stock_seq.rec_quantize;
+        stock_seq_send(*this);
+    }
     send_mute_kind();
     project_path = path;
     if (store) store->opened(path); // a file of its own: the one the next start resumes
@@ -345,6 +350,7 @@ void Context::browse_for_track() {
 
 void Context::open(PageId page) {
     if (page_hidden(page)) return; // an app built from Melodee's code without this page (shell/app_profile.h)
+    if (stock_sequencer() && page != ui.page) stock_seq_opening(*this, page); // the stock app's Step Edit and Time Correct
     if (page != PageId::Scenes) ui.scene_capture = false; // CAPTURE waits for a pad on Scenes only
     ui.sounds_step = -1; // Step Edit's sounds on the pads close with any page opened (shell/step_sounds.h)
     if (page == PageId::Samples) browse_for_track();
@@ -865,8 +871,22 @@ void Context::apply(const Binding& b, int value) {
         else set_length(pattern_lengths[unsigned(value) % pattern_length_count] * project.bar_ticks());
         break;
     case Kind::TimeSignature: set_signature(unsigned(value)); break;
-    case Kind::TcShift: ui.tc_shift = int16_t(value); break;
-    case Kind::TcSwing: ui.tc_swing = uint8_t(value); break;
+    case Kind::TcShift:
+        ui.tc_shift = int16_t(value);
+        if (stock_sequencer()) stock_seq_send(*this); // the stock app's Note Repeat takes it
+        break;
+    case Kind::TcSwing:
+        ui.tc_swing = uint8_t(value);
+        if (stock_sequencer()) { // the stock app's: the project's, kept in its file (Project::stock_seq), and Note Repeat's
+            project.stock_seq.on = true;
+            project.stock_seq.swing = uint8_t(std::clamp(value, 50, 75));
+            dirty = true;
+            stock_seq_send(*this);
+        }
+        break;
+    case Kind::StockLength: case Kind::StockBars: case Kind::StockDivision: case Kind::StockSignature: case Kind::RtSwing:
+        stock_seq_apply(*this, b, value);
+        break;
     case Kind::Division: set_division(Division(value)); break;
     case Kind::Swing:
         project.swing = uint8_t(value);
@@ -2256,7 +2276,7 @@ void Context::set_seq_tempo(bool on) {
 // the track plays it, at its speed.
 void Context::locate(int way) {
     const auto& p = pattern();
-    unsigned step = ui.shift ? p.q() : project.beat_ticks();
+    unsigned step = ui.shift ? (stock_sequencer() ? 10u : p.q()) : project.beat_ticks(); // the stock app's Shift: 10 ticks
     uint32_t from = host.playing() ? uint32_t(written_ticks(host.ticks(), track().speed)) : ui.locate;
     int64_t at = int64_t(from / step * step) + int64_t(way) * step;
     ui.locate = uint32_t(std::max<int64_t>(at, 0)) % std::max<uint32_t>(p.length, 1);
@@ -2584,6 +2604,7 @@ void Context::set_repeat(unsigned track, bool on) {
     if (on) {
         send({Type::Repeat, n, 0, 2, t.repeat_rate});
         send({Type::Repeat, n, 0, 5, int16_t(ui.settings.repeats_by_pressure())}); // Settings > PADS: Repeat velocity
+        if (stock_sequencer()) stock_seq_send(*this);
     }
     send({Type::Repeat, n, 0, 0, int16_t(on)});
 }

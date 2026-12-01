@@ -8,6 +8,7 @@
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/pad_job.h"
 #include "melodee/pages/common.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/shell/song_range.h"
 #include "melodee/model/print.h"
 #include "melodee/shell/free_length.h"
@@ -456,6 +457,16 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value));
         break;
     case Kind::TcSwing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
+    // The stock app's sequencer (app_profile stock_sequencer): its own pages word them.
+    case Kind::StockLength: c.label = "LENGTH"; c.value = juce::String(1 << std::clamp(b.value, 0, 7)); c.unit = "bars"; break;
+    case Kind::StockBars: c.label = "LENGTH"; c.value = juce::String(b.value); c.unit = "bars"; break;
+    case Kind::StockDivision: c.label = "Q"; c.value = division_name(stock_divisions[unsigned(std::clamp(b.value, 0, int(stock_division_count) - 1))]); break;
+    case Kind::StockSignature: {
+        const auto sig = time_signatures[stock_signatures[unsigned(std::clamp(b.value, 0, int(stock_signature_count) - 1))]];
+        c.label = "TIME SIG"; c.value = juce::String(sig.beats) + "/" + juce::String(sig.unit);
+        break;
+    }
+    case Kind::RtSwing: c.label = "RT SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::Swing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::JamFrom: c.label = "FROM"; c.value = juce::String(b.value); c.unit = "bar"; break;
     case Kind::JamTo: c.label = "TO"; c.value = juce::String(b.value); c.unit = "bar"; break;

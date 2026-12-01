@@ -20,6 +20,7 @@ void repeat_button(Context& c, bool pressed);
 // On Stage only while Note Repeat is held: latched, B1-B3 stay Stage's (its ARP page has the rate on K2).
 inline bool repeat_keys(const Project& project, const UiState& ui) {
     if (ui.page == PageId::Stage && !stock_controls()) return project.tracks[ui.track % track_count].repeat && ui.repeat_held;
+    if (stock_sequencer() && (ui.page == PageId::Scenes || ui.page == PageId::StepEdit || ui.page == PageId::TimeCorrect)) return false; // the stock app: those pages' own keys
     return project.tracks[ui.track % track_count].repeat && ui.page != PageId::Song && ui.page != PageId::Looper;
 }
 // The arp rate (engine/arp.h) B1-B3 pick: 1/8, 1/16, 1/32; with Shift, 1/8T, 1/16T, 1/32T. The lit key again

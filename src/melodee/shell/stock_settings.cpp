@@ -4,6 +4,7 @@
 #include "melodee/model/scales.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 namespace melodee::stock_settings {
@@ -73,6 +74,26 @@ bool put(std::string& xml, const char* name, int v) { return set_value(xml, name
 
 // MIDI Out Channel as the stock app shows it: the entry holds the channel, 1-16, and its factory 0 shows as 1 (stock
 // 1.4.0.8 checked with 0, 4 and 16). 0 when the file has no such entry or holds no channel.
+double real(const std::string& xml, const char* name, double otherwise) {
+    std::string text;
+    if (!value(xml, name, text) || text.empty()) return otherwise;
+    char* end = nullptr;
+    const double v = std::strtod(text.c_str(), &end);
+    return end && *end == '\0' ? v : otherwise;
+}
+
+// A double as the file spells one: the shortest digits that read back as it ("0.5", "0.7079457640647888").
+std::string spelled(double v) {
+    char text[32];
+    for (int digits = 1; digits <= 17; ++digits) {
+        std::snprintf(text, sizeof(text), "%.*g", digits, v);
+        if (std::strtod(text, nullptr) == v) break;
+    }
+    std::string out = text;
+    if (out.find_first_of(".e") == std::string::npos) out += ".0";
+    return out;
+}
+
 int out_channel(const std::string& xml) {
     const int v = number(xml, "AC50MidiProperties.ChannelOut", -1);
     return v == 0 ? 1 : v >= 1 && v <= 16 ? v : 0;
@@ -148,6 +169,20 @@ void read(const std::string& xml, Settings& s) {
     const int fixed = number(xml, "AC5xAudioRecordingProperties.FixedLengthRecordingEnabled", -1);
     if (fixed == 0 || fixed == 1) rec.length = uint8_t(fixed ? rec_seq : rec_free);
     s.preview = true; // the browser's Preview: on at every start, as the stock app's (the file has no entry for it)
+    // The metronome (sample-purist reference/session-1/FINDINGS.md, "The sequencer"): Off, On or Rec, the count-in, its
+    // level (Metro Vol, hundredths of 0..1: 40 log10 v + 6 dB). A sequence not made yet's length and time signature.
+    const int play = number(xml, "metronomePlay", -1);
+    if (play >= 0 && play <= 2) s.click = uint8_t(play);
+    const int count = number(xml, "metronomeCountIn", -1);
+    if (count == 0 || count == 1) s.count_in = count == 1;
+    const double level = real(xml, "metronomeVolume", -1);
+    if (level >= 0 && level <= 1) s.click_level = uint8_t(std::lround(level * 100));
+    const int bars = number(xml, "ProjectDefaults.defaultSequenceLengthBars", -1);
+    if (bars >= 1 && bars <= 128) s.stock_sequence_bars = uint8_t(bars);
+    const int beats = number(xml, "ProjectDefaults.defaultTimeSignatureNumerator", -1);
+    if (beats >= 1 && beats <= 32) s.stock_signature_beats = uint8_t(beats);
+    const int unit = number(xml, "ProjectDefaults.defaultTimeSignatureDenominator", -1); // 2 a quarter (factory), 3 an eighth
+    if (unit >= 1 && unit <= 4) s.stock_signature_unit = uint8_t(1u << unit);
     const int fx = number(xml, "AC5xAudioRecordingProperties.InputEffectsEnabled", -1);
     if (fx == 0 || fx == 1) rec.fx = fx == 1;
 }
@@ -178,6 +213,10 @@ bool write(std::string& xml, const Settings& s) {
     if (rec.length == rec_free || rec.length == rec_seq)
         changed |= put(xml, "AC5xAudioRecordingProperties.FixedLengthRecordingEnabled", rec.length == rec_seq ? 1 : 0);
     changed |= put(xml, "AC5xAudioRecordingProperties.InputEffectsEnabled", rec.fx ? 1 : 0);
+    if (s.click <= 2) changed |= put(xml, "metronomePlay", s.click);
+    changed |= put(xml, "metronomeCountIn", s.count_in ? 1 : 0);
+    const double level = real(xml, "metronomeVolume", -1);
+    if (level >= 0 && std::lround(level * 100) != s.click_level) changed |= set_value(xml, "metronomeVolume", spelled(double(float(s.click_level / 100.0))));
     return changed;
 }
 

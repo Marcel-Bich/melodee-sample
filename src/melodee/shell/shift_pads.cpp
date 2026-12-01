@@ -51,6 +51,7 @@ void shift_pad(Context& c, unsigned pad) {
     case 9: // Rec Quantize: on or off in one press, as the MPC; recorded notes land on the pattern's Q
         settings.rec_quantize = !settings.rec_quantize;
         toggled(c, job.name, settings.rec_quantize);
+        if (stock_sequencer()) { c.project.stock_seq.on = true; c.project.stock_seq.rec_quantize = settings.rec_quantize; c.dirty = true; } // the project's in the stock app
         return;
     case 14: // Warp: Time stretch or Pitch for the kit (its Follow how)
         c.toggle_warp_mode();

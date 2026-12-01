@@ -150,6 +150,10 @@ struct Binding {
         // Sample mode under app_profile stock_steps: a value of the last pad at the stock app's step (id a StockValue,
         // core model/sampler.h), its Fine Tune in tens of cents (-9..9), the kit's volume in hundredths (Track::kit_step).
         PadStep, PadFineStep, KitStep,
+        // The sequencer under app_profile stock_sequencer (shell/stock_seq.h): the sequence's length 1-128 bars as a
+        // power of two (0..7), and in bars (Shift); Q, one of the stock app's six (0..5: 1/8 .. 1/32T); the project's
+        // time signature, one of the stock app's thirteen (model/project.h stock_signatures); RT Swing 0-100 %.
+        StockLength, StockBars, StockDivision, StockSignature, RtSwing,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter

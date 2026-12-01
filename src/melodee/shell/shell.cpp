@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/shell/features.h"
 #include "melodee/crash_log.h"
 #include "melodee/shell/erase_copy.h"
@@ -72,6 +73,7 @@ void let_go(Context& c, Button b) {
     case Button::SixteenLevels: ui.levels_held = ui.levels_used = false; break;
     case Button::NoteRepeat: repeat_button(c, false); break; // held, the repeat ends with it
     case Button::TopMiddle: ui.tc_groove_held = false; break; // Time Correct's GROOVE: the pads play again
+    case Button::TopLeft: ui.bpm_held = false; break;          // the stock app's B1 held: the BPM pop-up
     default: break;
     }
 }
@@ -320,6 +322,7 @@ void Shell::button(Button b, bool pressed) {
 void Shell::press(Button b, bool pressed) {
     auto& ui = ui_;
     if (b == Button::TopMiddle && !pressed) ui.tc_groove_held = false; // Time Correct's B2 GROOVE let go, wherever it went
+    if (b == Button::TopLeft && !pressed && stock_sequencer()) stock_bpm_release(context_); // the stock app's B1: the BPM pop-up closes, a tap Preview
     if (b == Button::Shift) {
         ui.shift = pressed;
         if (pressed) ui.shift_used = false;
@@ -948,17 +951,17 @@ void copy_track_light(Track& to, const Track& from) {
 }
 void copy_light(Project& to, const Project& from) {
     auto& [name, tempo, seq_tempo, pattern_tempo, signature, swing, root, scale, punch_target, punch_bank, punch_depth, punch_snap, punch_tail,
-           punch_quantize, pad_fx_params, flex, tracks, knob_fx, stock_knob, compressor, song, buses, samples, chops, plugins, master, looper, loop_mix, loop_fx,
+           punch_quantize, pad_fx_params, flex, tracks, knob_fx, stock_knob, stock_seq, compressor, song, buses, samples, chops, plugins, master, looper, loop_mix, loop_fx,
            modulators, macros, scenes, scene, subs, master_strip, input_strip, input_wet] = to;
     const auto& [name_, tempo_, seq_tempo_, pattern_tempo_, signature_, swing_, root_, scale_, punch_target_, punch_bank_, punch_depth_, punch_snap_,
-                 punch_tail_, punch_quantize_, pad_fx_params_, flex_, tracks_, knob_fx_, stock_knob_, compressor_, song_, buses_, samples_, chops_, plugins_, master_,
+                 punch_tail_, punch_quantize_, pad_fx_params_, flex_, tracks_, knob_fx_, stock_knob_, stock_seq_, compressor_, song_, buses_, samples_, chops_, plugins_, master_,
                  looper_, loop_mix_, loop_fx_, modulators_, macros_, scenes_, scene_, subs_, master_strip_, input_strip_, input_wet_] = from;
     put(name, name_); put(tempo, tempo_); put(seq_tempo, seq_tempo_); put(pattern_tempo, pattern_tempo_); put(signature, signature_);
     put(swing, swing_); put(root, root_); put(scale, scale_); put(punch_target, punch_target_); put(punch_bank, punch_bank_);
     put(punch_depth, punch_depth_); put(punch_snap, punch_snap_); put(punch_tail, punch_tail_); put(punch_quantize, punch_quantize_);
     put(pad_fx_params, pad_fx_params_); put(flex, flex_);
     for (unsigned t = 0; t < track_count; ++t) copy_track_light(tracks[t], tracks_[t]);
-    put(knob_fx, knob_fx_); put(stock_knob, stock_knob_); put(compressor, compressor_); put(song, song_); put(buses, buses_); put(samples, samples_);
+    put(knob_fx, knob_fx_); put(stock_knob, stock_knob_); put(stock_seq, stock_seq_); put(compressor, compressor_); put(song, song_); put(buses, buses_); put(samples, samples_);
     (void)chops; (void)chops_; // not copied: as the whole copy leaves them
     put(plugins, plugins_); put(master, master_); put(looper, looper_); put(loop_mix, loop_mix_); put(loop_fx, loop_fx_);
     put(modulators, modulators_); put(macros, macros_); put(scenes, scenes_); put(scene, scene_);

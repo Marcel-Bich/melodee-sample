@@ -3,6 +3,7 @@
 // Melodee's model and audio side on the host: pad layouts, knob bindings,
 // the engine host's sequencer and mixer, and synth tracks as plug-ins.
 #include "drivers/direct_monitor.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/engine/effects.h"
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
@@ -14126,8 +14127,53 @@ void expansion_covers() {
     CHECK(paths(soon_after({}, {})).empty() && paths(soon_after(waiting, {})) == "abc");
 }
 
+
+// The stock app's sequencer cards (app_profile stock_sequencer, shell/stock_seq.h): Sequence mode's K1-K3 and their Shift
+// row, Step Edit's velocity, Time Correct's Q, Shift and Swing, each at the stock app's CC mapping; Step Edit's fader.
+void stock_sequencer_cards() {
+    Project project;
+    project.tracks[0].engine = EngineKind::Sampler;
+    UiState ui;
+    Pattern pattern;
+    pattern.length = 2 * project.bar_ticks();
+    pattern.division = Division::Sixteenth;
+    pattern.feel.strength = 76;
+    ui.page = PageId::Scenes;
+    app_profile().stock_sequencer = true;
+    auto cards = page_bindings(project, ui, pattern, false);
+    CHECK(cards[0].kind == Binding::Kind::StockLength && cards[0].value == 1 && cards[0].at(27) == 1 && cards[0].at(36) == 2 && cards[0].at(127) == 7);
+    CHECK(cards[1].kind == Binding::Kind::StockDivision && cards[1].value == 2 && cards[1].at(20) == 1 && cards[1].at(120) == 5);
+    CHECK(cards[2].kind == Binding::Kind::RtSwing && cards[2].value == 76 && cards[2].at(96) == 76 && cards[2].at(16) == 13);
+    cards = page_bindings(project, ui, pattern, true);
+    CHECK(cards[0].kind == Binding::Kind::StockBars && cards[0].at(0) == 1 && cards[0].at(126) == 127);
+    CHECK(cards[1].kind == Binding::Kind::StockSignature && cards[1].value == 2 && cards[1].at(8) == 1 && cards[1].at(127) == 12);
+    CHECK(cards[2].kind == Binding::Kind::ClickLevel && cards[2].at(64) == 50);
+    ui.page = PageId::TimeCorrect;
+    cards = page_bindings(project, ui, pattern, false);
+    CHECK(cards[1].kind == Binding::Kind::TcShift && cards[1].at(0) == -48 && cards[1].at(1) == -47 && cards[1].at(63) == 0 && cards[1].at(64) == 0 &&
+          cards[1].at(65) == 1 && cards[1].at(96) == 25 && cards[1].at(126) == 47 && cards[1].at(127) == 48);
+    CHECK(cards[2].kind == Binding::Kind::TcSwing && cards[2].at(32) == 56 && cards[2].at(64) == 63 && cards[2].at(96) == 69 && cards[2].at(127) == 75);
+    ui.page = PageId::StepEdit;
+    cards = page_bindings(project, ui, pattern, false);
+    CHECK(!cards[2].bound()); // no note in the step: the velocity card grey
+    Event e; e.key = uint8_t(sampler_first_note + 2); e.tick = 5880; e.length = 240; e.velocity = 95;
+    pattern.add(e);
+    ui.step_cursor = 25;
+    cards = page_bindings(project, ui, pattern, false);
+    CHECK(cards[2].kind == Binding::Kind::EventVelocity && cards[2].value == 95 && cards[2].at(64) == 64);
+    const int fader[][2] {{0, -120}, {1, -119}, {32, -57}, {61, 0}, {66, 0}, {96, 58}, {97, 60}, {126, 118}, {127, 119}};
+    for (const auto& f : fader) CHECK(stock_fader_offset(f[0], sixteenth_ticks) == f[1]);
+    CHECK(stock_sequence_label(0) == "A01" && stock_sequence_label(17) == "B02");
+    app_profile().stock_sequencer = false;
+    ui.page = PageId::Scenes;
+    cards = page_bindings(project, ui, pattern, false);
+    CHECK(cards[0].kind != Binding::Kind::StockLength); // Melodee's own
+    std::puts("stock sequencer cards ok");
+}
+
 int main() {
     expansion_covers();
+    stock_sequencer_cards();
     step_sound_cards();
     browse_trim_sheet();
     audio_monitor_choice();

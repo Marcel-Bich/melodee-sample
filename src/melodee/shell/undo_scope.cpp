@@ -92,6 +92,7 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::MarksVelocity:
     case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance: // roadmap P5: a pattern's follow action
     case Kind::PatternProgram: // a MIDI track's pattern's own program
+    case Kind::StockLength: case Kind::StockBars: case Kind::RtSwing: // the stock app's sequence length and RT Swing
         return pattern_scope(project, ui);
     default: return {};
     }

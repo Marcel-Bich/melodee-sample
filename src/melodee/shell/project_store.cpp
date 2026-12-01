@@ -237,6 +237,30 @@ bool stock_load_impls(xpj::Value& data, const std::string& folder) {
     return changed;
 }
 
+// A sequence not made yet as the stock app shows it (app_profile stock_sequencer): the settings' Project Defaults'
+// length (defaultSequenceLengthBars), and in a project with no sequence at all their time signature (Melodee's model
+// has one a project). The factory's (2 bars, 4/4) without the file.
+void stock_sequence_defaults(Project& project, PatternBank& patterns, const MpcProjectMap& map) {
+    Settings defaults;
+    const auto bytes = read_file(stock_settings::file_path);
+    if (!bytes.empty()) stock_settings::read(std::string(bytes.begin(), bytes.end()), defaults);
+    bool made = false;
+    for (unsigned n = 0; n < pattern_count; ++n) made = made || map.sequence[n] >= 0;
+    if (!made)
+        for (unsigned n = 0; n < time_signature_count; ++n)
+            if (time_signatures[n].beats == defaults.stock_signature_beats && time_signatures[n].unit == defaults.stock_signature_unit) project.signature = uint8_t(n);
+    const uint32_t length = std::min<uint32_t>(std::max<unsigned>(defaults.stock_sequence_bars, 1) * project.bar_ticks(), project.max_length());
+    for (unsigned t = 0; t < track_count; ++t) {
+        if (!project.tracks[t].used()) continue;
+        for (unsigned n = 0; n < pattern_count; ++n) {
+            auto& p = patterns.at[t][n];
+            if (map.sequence[n] >= 0 || !p.empty()) continue;
+            p.length = length;
+            p.free = false;
+        }
+    }
+}
+
 // The tempo the stock app gives a sequence it makes, from its settings file (stock_settings.h); 0 without one.
 double stock_new_sequence_bpm() {
     const auto bytes = read_file(stock_settings::file_path);
@@ -690,6 +714,7 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     l.error = import_mpc_project(l.bytes, source, *project, *patterns, report, &open->map, stock_steps());
     l.bytes.clear();
     if (!l.error.empty()) { l.note = l.error; return; }
+    if (stock_sequencer()) stock_sequence_defaults(*project, *patterns, open->map); // a sequence not made yet, as the stock app shows it
     if (source != l.path) // read from the temp project: named after the project it stands for, untitled when none
         std::snprintf(project->name, sizeof(project->name), "%s", fs::path(l.path).stem().string().c_str());
     l.bytes = save_project(*project, *patterns);
