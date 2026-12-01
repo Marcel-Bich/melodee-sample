@@ -4,6 +4,7 @@
 // reference/session-1/FINDINGS.md, "Song").
 #include "melodee/shell/stock_song.h"
 #include "melodee/engine/engine_host.h"
+#include "melodee/model/scene_links.h"
 #include "melodee/model/stock_song.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
@@ -78,6 +79,8 @@ void song_to_sequence(Context& c) {
     }
     if (edit.column_after.empty()) return;
     for (const auto& [t, value] : edit.column_after) c.restore_pattern(t, unsigned(column), value);
+    for (unsigned t = 0; t < track_count; ++t) // the sequence keeps its own number on every track, as one read from a file
+        if (c.project.tracks[t].used()) c.project.tracks[t].in_scene[size_t(column)] = scene_value(column);
     // Its tempo: the first step's, as the stock app writes the new sequence's bpm.
     const auto& s = c.project.stock_song;
     c.project.pattern_tempo[size_t(column)] = uint16_t(stock_sequence_tempo(c.project, s.steps[0], stock_song_fresh_tempo(c)));
@@ -112,7 +115,10 @@ bool stock_song_play(Context& c, bool from_step, bool count) {
 
 void stock_song_follow(Context& c) {
     auto& ui = c.ui;
-    if (c.host.song_playing()) {
+    // Export > Mixdown plays the song out of sight (the stock app's renders it at once): the page keeps its step.
+    if (ui.rendering == 2) { ui.song_rendered = true; return; }
+    if (ui.song_rendered) { ui.song_rendered = false; ui.song_heard = false; ui.song_ended = true; }
+    if (c.host.playing() && c.host.song_playing()) { // (song_playing() stays on after the song ends by itself, until Stop)
         const unsigned bar = c.host.song_bar();
         const int step = stock_step_at(c.project, c.patterns, bar);
         if (step >= 0) {
@@ -127,14 +133,23 @@ void stock_song_follow(Context& c) {
         ui.song_heard = true;
         return;
     }
-    if (!ui.song_heard) return;
-    ui.song_heard = false;
-    if (!ui.song_stopped) { // it ended by itself: back to the first step, the bar at its start
-        ui.song_step = 0;
-        ui.song_permille = 0;
-        keep_in_view(ui, c.project.stock_song.count);
+    if (ui.song_heard) {
+        ui.song_heard = false;
+        if (!ui.song_stopped) { // it ended by itself: back to the first step, the bar at its start
+            ui.song_step = 0;
+            ui.song_permille = 0;
+            keep_in_view(ui, c.project.stock_song.count);
+            ui.song_ended = true;
+        } else if (ui.song_step < c.project.stock_song.count) // stopped by hand: the sequence in hand is the step's, as the stock app's
+            c.launch_scene(c.project.stock_song.steps[ui.song_step], true);
+        ui.song_stopped = false;
     }
-    ui.song_stopped = false;
+    // A song that ended by itself is stopped as STOP stops it (the engine keeps its song on till then, and the project
+    // waits for it to be written), once a mixdown's tail is in; its sounds ring on.
+    if (ui.song_ended && !ui.rendering) {
+        ui.song_ended = false;
+        if (!c.host.playing() && c.host.song_playing()) c.send({Type::Stop});
+    }
 }
 
 void stock_song_pad(Context& c, unsigned pad, uint8_t, bool down) {

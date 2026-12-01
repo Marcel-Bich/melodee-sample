@@ -30,7 +30,7 @@ void stock_song_follow(Context& c);
 
 // The stock app's song mixdown (sample-purist reference/session-1/FINDINGS.md, "Song"): its first note 89 frames in, and
 // the file the song's length and 3 s; the engine host plays the tail (EngineHost::use_stock_song_tail).
-constexpr uint32_t stock_mixdown_lead = 89;
+constexpr uint32_t stock_mixdown_lead = 86; // the engine host's first note comes 3 frames after the render's start
 constexpr uint32_t stock_mixdown_tail = 3 * 44100 - stock_mixdown_lead;
 
 // A new sequence's tempo (tenths): the settings' Project Defaults' (a step of a sequence not made yet plays at it).

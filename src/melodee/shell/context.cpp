@@ -2806,7 +2806,7 @@ void Context::seq_record() {
 
 // Stop ends playback and recording together; Shift + Play carries on from here.
 void Context::stop() {
-    if (stock_song() && host.song_playing()) ui.song_stopped = true; // the Song page keeps the step it stopped in
+    if (stock_song() && host.playing() && host.song_playing()) ui.song_stopped = true; // the Song page keeps the step it stopped in
     if (!host.playing()) send({Type::AllNotesOff, 255});
     else if (!host.song_playing()) ui.locate = uint32_t(std::max(host.position_of(ui.track), 0));
     ui.rec_armed = false;

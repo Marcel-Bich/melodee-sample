@@ -313,7 +313,7 @@ struct UiState {
     // app_profile stock_song (shell/stock_song.h): the step highlighted and the first in view on the stock app's Song
     // page, the place in the step playing (thousandths: the position bar) and how the song stopped.
     uint16_t song_step = 0, song_top = 0, song_permille = 0;
-    bool song_heard = false, song_stopped = false;
+    bool song_heard = false, song_stopped = false, song_ended = false, song_rendered = false;
     uint8_t song_length = 4;    // bars
     // Issue 60 (shell/song_range.h): every lane at once (PAD BANK tap on Song), and the loop's start set by a LOOP tap
     // on empty time waiting for the tap that sets its end (-1 none).

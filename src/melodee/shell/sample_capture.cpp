@@ -205,6 +205,11 @@ void SampleLibrary::drain_render() {
         }
         bool kept = render_file.close() && state == Bounce::State::Done && render_file.frames() > 0;
         render_file.set_dither(true); // an app's own file's plain values were for it alone
+        if (kept && render_job.path[0]) { // as the stock app leaves its files: the folder 755, the file 644
+            std::error_code error;
+            fs::permissions(fs::path(render_path).parent_path(), fs::perms(0755), error);
+            fs::permissions(render_path, fs::perms(0644), error);
+        }
         if (!kept) {
             std::error_code error;
             fs::remove(render_path, error);
