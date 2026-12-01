@@ -1399,6 +1399,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (ui.punch_selected >= 0 && punch_is_mpc(PunchKind(ui.punch_selected))) {
             unsigned mpc = unsigned(ui.punch_selected) - punch_mpc_first;
             std::array<Binding, 3> out;
+            if (stock_pad_fx()) { // the stock app's: its knobs' 0..127 over each value 0..1
+                for (unsigned n = 0; n < 3; ++n)
+                    if (stock_pad_fx_label(mpc, n) != "-")
+                        out[n] = {Kind::PadFxParam, int32_t(mpc * 4 + n), 0, 127, int(std::lround(project.stock_pad_fx.values[mpc][n] * 127.0f))};
+                return out;
+            }
             for (unsigned n = 0; n < punch_params; ++n) {
                 const auto& pi = mpc_pad_fx(mpc).params[n];
                 if (pi.label) out[n] = {Kind::PadFxParam, int32_t(mpc * 4 + n), pi.min, pi.max, project.pad_fx_params[mpc][n]};

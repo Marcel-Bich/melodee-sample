@@ -116,6 +116,10 @@ struct AppProfile {
     // EngineHost::use_stock_comp): its "Color Compressor" with the .xpj's six values (Project::stock_comp), K1-K3 Attack,
     // Release and Amount, Shift + K3 In Boost, B1 Color, B3 Bypass, no Sidechain; SAVE writes the values into its insert.
     bool stock_comp = false;
+    // Pad FX's values as the stock app's (sample-purist docs/PLAN.md, phase 7; core engine/pad_fx_info.h): K1-K3 of
+    // the MPC bank's sixteen on its knobs' 0..127, kept in Project::stock_pad_fx (the .xpj's Trigger FX), Melodee's
+    // values from them.
+    bool stock_pad_fx = false;
 };
 
 
@@ -136,6 +140,7 @@ inline bool stock_browser() { return app_profile().stock_browser; }
 inline bool stock_sequencer() { return app_profile().stock_sequencer; }
 inline bool stock_song() { return app_profile().stock_song; }
 inline bool stock_comp() { return app_profile().stock_comp; }
+inline bool stock_pad_fx() { return app_profile().stock_pad_fx; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

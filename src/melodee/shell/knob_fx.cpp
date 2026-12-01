@@ -12,6 +12,7 @@
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace melodee {
@@ -154,10 +155,11 @@ void Context::set_stock_comp(unsigned k, float value) {
 }
 
 // The master compressor (Shift + Pad 5). Under the stock app's (AppProfile::stock_comp): attack, release, amount and
-// boost are its knobs' 0..127 (value / 127), on its Bypass turned round and Color its Color.
+// boost are its knobs' 0..127 (value / 127 in hundredths), on its Bypass turned round and Color its Color.
 void Context::set_compressor(unsigned what, int value) {
     if (stock_comp()) {
-        if (what >= 2 && what <= 5) set_stock_comp(what - 2, float(std::clamp(value, 0, 127)) / 127.0f);
+        // The stock app takes a knob's 0..127 as value / 127 in hundredths (CC 50: 0.39).
+        if (what >= 2 && what <= 5) set_stock_comp(what - 2, float(std::lround(std::clamp(value, 0, 127) * 100.0 / 127.0)) / 100.0f);
         else if (what == 0) set_stock_comp(5, value ? 0.0f : 1.0f);
         else if (what == 1) set_stock_comp(4, value ? 1.0f : 0.0f);
         return;

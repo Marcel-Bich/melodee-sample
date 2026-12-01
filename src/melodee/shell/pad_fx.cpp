@@ -144,6 +144,12 @@ bool Context::punch_pressure(unsigned pad, uint8_t value) {
 
 void Context::set_pad_fx_param(unsigned mpc, unsigned n, int value) {
     if (mpc >= 16 || n >= punch_params) return;
+    if (stock_pad_fx() && n < 3) { // the stock app's: `value` its knob's 0..127, kept as its 0..1, Melodee's value from it
+        auto& fx = project.stock_pad_fx;
+        fx.on = true;
+        fx.values[mpc][n] = stock_pad_fx_from_knob(mpc, n, value);
+        value = stock_pad_fx_value(mpc, n, fx.values[mpc][n]);
+    }
     const auto& pi = mpc_pad_fx(mpc).params[n];
     if (!pi.label) return;
     project.pad_fx_params[mpc][n] = int16_t(std::clamp<int>(value, pi.min, pi.max));

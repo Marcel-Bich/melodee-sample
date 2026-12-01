@@ -4,6 +4,7 @@
 // shell/undo_scope.h): taking a scope's state, keeping what changed, and
 // restoring it with the commands the audio thread needs.
 #include "melodee/shell/mod_jobs.h"
+#include "melodee/engine/pad_fx_info.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/context.h"
@@ -183,7 +184,13 @@ void Context::restore_master(const MasterState& m) {
     }
     for (unsigned n = 0; n < 16; ++n)
         for (unsigned q = 0; q < 3; ++q)
-            if (project.pad_fx_params[n][q] != m.pad_fx[n][q]) set_pad_fx_param(n, q, m.pad_fx[n][q]);
+            if (stock_pad_fx()) { // the stock app's values as they were, and Melodee's from them
+                if (project.stock_pad_fx.values[n][q] == m.stock_pad_fx.values[n][q]) continue;
+                project.stock_pad_fx.values[n][q] = m.stock_pad_fx.values[n][q];
+                project.pad_fx_params[n][q] = stock_pad_fx_value(n, q, m.stock_pad_fx.values[n][q]);
+                send({Type::PunchParam, 0, uint8_t(q), uint16_t(n), project.pad_fx_params[n][q]});
+                dirty = true;
+            } else if (project.pad_fx_params[n][q] != m.pad_fx[n][q]) set_pad_fx_param(n, q, m.pad_fx[n][q]);
     set_flex(1, m.flex.mode); set_flex(2, m.flex.mix); set_flex(3, m.flex.quantize);
     if (project.punch_depth != m.punch_depth) {
         project.punch_depth = m.punch_depth;
