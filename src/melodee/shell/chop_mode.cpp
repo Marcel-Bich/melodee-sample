@@ -288,9 +288,12 @@ void Context::keep_chop() {
         now.amount = int16_t(ui.chop_amount[size_t(ui.chop_mode) % ui.chop_amount.size()]);
         now.slices = ui.slices;
         now.hand = ui.chop_hand;
-        const bool same = kept.from == now.from && kept.to == now.to && kept.mode == now.mode && kept.amount == now.amount
+        // The stock app's: the type is the pad's (its chopProperties), so a WAV whose slices stay as they were is not
+        // written again (1.4.0.8 left a chopped sample's file alone when Chop opened on it with another type shown).
+        const bool stock = stock_sample_mode() && kept.used();
+        const bool same = kept.from == now.from && kept.to == now.to && (stock || (kept.mode == now.mode && kept.amount == now.amount))
                        && kept.slices.same(now.slices);
-        if (!same || !kept.hand.same(now.hand)) {
+        if (!same || (!stock && !kept.hand.same(now.hand))) {
             now.unwritten = true; // the slices, or the type, amount or hand cuts (Melodee's own chunk of the WAV)
             project.chops.edit(ui.chop_sample) = now;
         }
