@@ -8,6 +8,7 @@
 // master for a bar, from pad 2-16; pad 1 Empty.
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/pad_fx_info.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
 #include <algorithm>
 
@@ -257,6 +258,7 @@ void Context::erase_punches() {
 void Context::flex_pad(unsigned pad) {
     send({Type::FlexBeat, 0, 0, 0, int16_t(pad % flex_pads)});
     ui.flex_chosen = uint8_t(pad % flex_pads);
+    if (stock_flex_beat()) { project.flex.pad = uint8_t(pad % flex_pads + 1); return; } // as the stock app: no notice
     if (pad && !host.playing()) notice("Flex Beat: press Play first");
 }
 

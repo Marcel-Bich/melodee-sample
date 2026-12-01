@@ -70,6 +70,11 @@ struct AppProfile {
     // (dB = 40 log10 v + 6), Fine Tune in tens of cents to 90; an .xpj read with them (and Classic wide open kept), SAVE
     // writing the numbers the stock app writes. Their cards are Binding::Kind::PadStep, PadFineStep and KitStep.
     bool stock_steps = false;
+    // Flex Beat as the stock app's (core engine/flex_shapes.h, EngineHost::use_stock_flex; sample-purist docs/PLAN.md,
+    // phase 3): its fifteen shapes on pads 2-16 in place of Melodee's, read at the song's place in the bar; a pad picked
+    // with Quantize on takes over at the next bar, One Shot plays one bar. No "press Play first" notice. The project
+    // keeps the pad picked last (FlexSettings::pad) for the .xpj's Flex Beat Player.
+    bool stock_flex_beat = false;
 };
 
 
@@ -82,6 +87,7 @@ inline AppProfile& app_profile() {
 inline bool stock_controls() { return app_profile().stock_controls; }
 inline bool stock_sample_mode() { return app_profile().stock_sample_mode; }
 inline bool stock_steps() { return app_profile().stock_steps; }
+inline bool stock_flex_beat() { return app_profile().stock_flex_beat; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {
