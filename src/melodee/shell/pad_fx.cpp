@@ -70,10 +70,17 @@ void Context::punch_pad(unsigned pad, bool down) {
 
 void Context::latch_punch() {
     int at = ui.punch_selected >= 0 ? ui.engaged_at(ui.punch_selected) : -1;
+    if (at < 0 && stock_pad_fx() && ui.punch_selected >= 0 && ui.engaged_count < UiState::engaged_capacity) {
+        // The stock app's: B1 latches the effect in hand whether it is held or not (at the depth K1 of Melodee's sets).
+        ui.engaged[ui.engaged_count++] = {ui.punch_selected, -1, true, project.punch_depth};
+        sync_live();
+        begin_punch(unsigned(ui.punch_selected), punch_target_now(), project.punch_depth);
+        return;
+    }
     if (at < 0) { notice("Hold a punch, then Latch"); return; }
     auto& e = ui.engaged[size_t(at)];
     e.latched = !e.latched;
-    notice(e.latched ? std::string("Latched: ") + punch_title(PunchKind(e.kind)) : std::string("Latch off"));
+    if (!stock_pad_fx()) notice(e.latched ? std::string("Latched: ") + punch_title(PunchKind(e.kind)) : std::string("Latch off"));
     if (!e.latched && e.pad < 0) { // not held either: it lets go
         for (unsigned n = unsigned(at) + 1; n < ui.engaged_count; ++n) ui.engaged[n - 1] = ui.engaged[n];
         --ui.engaged_count;
