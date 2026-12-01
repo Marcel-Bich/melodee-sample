@@ -112,6 +112,10 @@ struct AppProfile {
     // mixdown (24-bit, Samples/User/Export/<name>.wav inside or on the card, the song and 3 s) or as a new sequence (the
     // steps' notes end to end with a tempo change at each step).
     bool stock_song = false;
+    // The Compressor as the stock app's (sample-purist docs/PLAN.md, phase 7; core engine/stock_comp.h,
+    // EngineHost::use_stock_comp): its "Color Compressor" with the .xpj's six values (Project::stock_comp), K1-K3 Attack,
+    // Release and Amount, Shift + K3 In Boost, B1 Color, B3 Bypass, no Sidechain; SAVE writes the values into its insert.
+    bool stock_comp = false;
 };
 
 
@@ -131,6 +135,7 @@ inline bool stock_record() { return app_profile().stock_record; }
 inline bool stock_browser() { return app_profile().stock_browser; }
 inline bool stock_sequencer() { return app_profile().stock_sequencer; }
 inline bool stock_song() { return app_profile().stock_song; }
+inline bool stock_comp() { return app_profile().stock_comp; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

@@ -870,6 +870,7 @@ public:
     void send_knob_state();                               // heard or not, and Rec Input FX
     void send_knob_targets();
     void set_compressor(unsigned what, int value);        // as Command::Compressor's index: on, Color, attack, release, amount, boost, Sidechain, key, key pad (-1 whole)
+    void set_stock_comp(unsigned k, float value);        // the stock app's Compressor (AppProfile::stock_comp): Attack, Release, Amount, In Boost, Color, Bypass 0..1
     // Effects: chain numbers as in model/project.h (tracks, buses, master).
     void set_effect(unsigned chain, unsigned slot, EffectKind kind); // kind None removes it
     void set_effect_param(unsigned chain, unsigned slot, unsigned param, int value);

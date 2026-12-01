@@ -1059,6 +1059,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         return {Binding {Kind::PunchDepth, 0, 0, 100, project.punch_depth}, Binding {Kind::PunchSnap, 0, 0, 3, project.punch_snap},
                 Binding {Kind::PunchTail, 0, 0, 2, project.punch_tail}};
     case PageId::Compressor: // Shift + K3: In Boost
+        if (stock_comp()) return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 127, int(std::lround(project.stock_comp.values[3] * 127.0f))}};
         return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 24, project.compressor.boost}};
     case PageId::Stage: return stage_bindings(project, ui, pattern, true);
     case PageId::Pads: case PageId::Tempo: return project_key(project); // Shift + K1 / K2: the project's key, no synth track needed
@@ -1366,6 +1367,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
                 Binding {Kind::RecThreshold, 0, InputConfig::threshold_min, 0, in.threshold}};
     }
     case PageId::Compressor: { // as on the MPC: K1 attack, K2 release, K3 amount
+        if (stock_comp()) { // the stock app's: its knobs' 0..127
+            const auto& v = project.stock_comp.values;
+            auto at = [&](unsigned k) { return int(std::lround(v[k] * 127.0f)); };
+            return {Binding {Kind::CompAttack, 0, 0, 127, at(0)}, Binding {Kind::CompRelease, 0, 0, 127, at(1)},
+                    Binding {Kind::CompAmount, 0, 0, 127, at(2)}};
+        }
         const auto& c = project.compressor;
         return {Binding {Kind::CompAttack, 0, 0, 100, c.attack}, Binding {Kind::CompRelease, 0, 0, 100, c.release},
                 Binding {Kind::CompAmount, 0, 0, 100, c.amount}};

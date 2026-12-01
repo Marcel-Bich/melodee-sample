@@ -11,6 +11,8 @@
 #include "melodee/engine/effect_info.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
+#include <algorithm>
+#include <cstring>
 
 namespace melodee {
 using Type = Command::Type;
@@ -138,8 +140,28 @@ void Context::send_knob_targets() {
     dirty = true;
 }
 
-// The master compressor (Shift + Pad 5).
+// The stock app's Compressor (AppProfile::stock_comp): value k (Attack, Release, Amount, In Boost, Color, Bypass), 0..1.
+void Context::set_stock_comp(unsigned k, float value) {
+    if (k >= 6) return;
+    auto& c = project.stock_comp;
+    c.on = true;
+    c.values[k] = std::clamp(value, 0.0f, 1.0f);
+    uint32_t bits;
+    std::memcpy(&bits, &c.values[k], 4);
+    send({Type::Compressor, 0, 0, uint16_t(16 + 2 * k), int16_t(uint16_t(bits & 0xffff))});
+    send({Type::Compressor, 0, 0, uint16_t(17 + 2 * k), int16_t(uint16_t(bits >> 16))});
+    dirty = true;
+}
+
+// The master compressor (Shift + Pad 5). Under the stock app's (AppProfile::stock_comp): attack, release, amount and
+// boost are its knobs' 0..127 (value / 127), on its Bypass turned round and Color its Color.
 void Context::set_compressor(unsigned what, int value) {
+    if (stock_comp()) {
+        if (what >= 2 && what <= 5) set_stock_comp(what - 2, float(std::clamp(value, 0, 127)) / 127.0f);
+        else if (what == 0) set_stock_comp(5, value ? 0.0f : 1.0f);
+        else if (what == 1) set_stock_comp(4, value ? 1.0f : 0.0f);
+        return;
+    }
     auto& c = project.compressor;
     switch (what) {
     case 0: c.on = value != 0; break;

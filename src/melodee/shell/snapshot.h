@@ -76,6 +76,9 @@ struct Snapshot {
     std::array<CompBarColumn, comp_bar_columns> comp_bar {}, comp_ghost {}; // compressor B: this bar, and the one before
     int comp_bar_at = -1;                                                   // the column the transport is at; -1 stopped
     unsigned flex_playing = 0;               // Flex Beat's pad playing, 0 Empty (parity phase 7b)
+    // The stock app's Compressor (AppProfile::stock_comp): its input's and output's peaks (left, right), then the gain
+    // it takes (1: none). EngineHost::stock_comp_meter().
+    std::array<float, 5> stock_comp_meter {0, 0, 0, 0, 1};
     std::array<std::array<PatternSketch, pattern_count>, track_count> sketches {};
     LoadedSample sample;               // the sample in hand: the last pad's, or Chop's
     Overview detail {};                // Trim and Chop zoomed in: the frames detail_from..detail_to as peaks (detail_to 0: none)
