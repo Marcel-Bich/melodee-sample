@@ -349,7 +349,7 @@ void PrintEngine::run() {
             if (library) library->release_samples();
             std::lock_guard<std::mutex> held(lock);
             char line[200];
-            std::snprintf(line, sizeof(line), "%s track=%u pad=%u %s seconds=%.2f", made.normalize ? "normalize" : "flatten", made.track + 1u, made.pad + 1u,
+            std::snprintf(line, sizeof(line), "%s track=%u pad=%u %s seconds=%.2f", made.extract ? "extract" : made.normalize ? "normalize" : "flatten", made.track + 1u, made.pad + 1u,
                           made.error.empty() ? ("frames=" + std::to_string(made.frames) + (made.loop ? " loop=" + std::to_string(made.loop_start) : std::string())).c_str()
                                              : ("error=" + made.error).c_str(),
                           made.seconds);
@@ -1221,7 +1221,8 @@ FlattenResult PrintEngine::flatten_one(const PrintJob& job, const std::array<con
 }
 
 // The stock app's Normalize (shell/flatten_jobs.cpp): the file read whole, the region's loudest brought to 0 dB and
-// the rest left as it was, written as 32-bit float with the file's channels and rate.
+// the rest left as it was, written as 32-bit float with the file's channels and rate. Its Extract (PrintJob::extract):
+// the region's frames alone, as they are, so.
 FlattenResult PrintEngine::normalize_one(const PrintJob& job) {
     FlattenResult r;
     r.project_path = job.project_path;
@@ -1229,10 +1230,11 @@ FlattenResult PrintEngine::normalize_one(const PrintJob& job) {
     r.pad = uint8_t(job.pad % sampler_pads);
     r.path = job.flatten_path;
     r.normalize = true;
+    r.extract = job.extract;
     const auto t0 = Clock::now();
     {
         std::lock_guard<std::mutex> held(lock);
-        doing = "track=" + std::to_string(r.track + 1) + " normalize pad=" + std::to_string(r.pad + 1);
+        doing = "track=" + std::to_string(r.track + 1) + (job.extract ? " extract pad=" : " normalize pad=") + std::to_string(r.pad + 1);
     }
     WavReader reader;
     if (const std::string error = reader.open(job.normalize_from, 6 * 3600); !error.empty()) { r.error = error; return r; }
@@ -1244,18 +1246,22 @@ FlattenResult PrintEngine::normalize_one(const PrintJob& job) {
     const uint32_t from = std::min<uint32_t>(frames, uint32_t(std::llround(job.normalize_start * scale)));
     uint32_t to = job.normalize_end ? std::min<uint32_t>(frames, uint32_t(std::llround(job.normalize_end * scale)) + 1) : frames;
     to = std::max(to, from);
-    float peak = 0;
-    for (uint32_t f = from; f < to; ++f) peak = std::max({peak, std::fabs(left[f]), channels > 1 ? std::fabs(right[f]) : 0.0f});
-    if (peak < 1e-5f) { r.error = "silent"; return r; }
-    const float gain = 1.0f / peak;
-    for (uint32_t f = from; f < to; ++f) { left[f] *= gain; right[f] *= gain; }
+    if (!job.extract) { // Extract: the frames as they are
+        float peak = 0;
+        for (uint32_t f = from; f < to; ++f) peak = std::max({peak, std::fabs(left[f]), channels > 1 ? std::fabs(right[f]) : 0.0f});
+        if (peak < 1e-5f) { r.error = "silent"; return r; }
+        const float gain = 1.0f / peak;
+        for (uint32_t f = from; f < to; ++f) { left[f] *= gain; right[f] *= gain; }
+    }
+    const uint32_t first = job.extract ? from : 0, last = job.extract ? to : frames;
+    if (last <= first) { r.error = "empty"; return r; }
     std::error_code e;
     fs::create_directories(fs::path(job.flatten_path).parent_path(), e);
     WavStream wav;
     bool written = wav.open(job.flatten_path, reader.rate(), 32, 0, channels);
     std::vector<float> interleaved(2 * EngineHost::block);
-    for (uint32_t at = 0; written && at < frames; at += EngineHost::block) {
-        const unsigned n = std::min<unsigned>(EngineHost::block, frames - at);
+    for (uint32_t at = first; written && at < last; at += EngineHost::block) {
+        const unsigned n = std::min<unsigned>(EngineHost::block, last - at);
         for (unsigned f = 0; f < n; ++f) {
             if (channels > 1) { interleaved[2 * f] = left[at + f]; interleaved[2 * f + 1] = right[at + f]; }
             else interleaved[f] = left[at + f];
@@ -1265,7 +1271,7 @@ FlattenResult PrintEngine::normalize_one(const PrintJob& job) {
     written = wav.close() && written;
     if (!written) { fs::remove(job.flatten_path, e); r.error = "cannot write " + fs::path(job.flatten_path).filename().string(); return r; }
     fs::permissions(job.flatten_path, fs::perms(0644), e); // as the stock app leaves its samples
-    r.frames = uint32_t(std::llround(frames / scale));
+    r.frames = uint32_t(std::llround((last - first) / scale));
     r.seconds = since(t0);
     return r;
 }

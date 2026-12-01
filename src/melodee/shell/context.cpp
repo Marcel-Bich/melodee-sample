@@ -509,7 +509,8 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
             c.position = uint32_t(level.cutoff + 1);
             send(c);
             follow_zone(t.levels_pad, level.semitones, v);
-            record(pad_keys[pad][0], v, level.cutoff); // with its cutoff (roadmap P3)
+            const bool tuned = t.levels_scale != Track::no_stock_scale && LevelsKind(t.levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Tune;
+            record(pad_keys[pad][0], v, level.cutoff, tuned ? step_tuned : 0); // with its cutoff (roadmap P3), the stock app's Tune marked
             return;
         }
         unsigned kit = t.bank % sampler_banks * 16 + pad;
@@ -559,7 +560,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
 // MIDI thread sees it the playhead has moved on), or with Rec Quantize on
 // (Shift + Pad 10) on the nearest step of the pattern's Q. A note moved ahead of the playhead is skipped
 // once by the audio thread, as it was heard live.
-void Context::record(int key, int velocity, int cutoff) {
+void Context::record(int key, int velocity, int cutoff, uint8_t flags) {
     if (!ui.recording || !host.playing()) return;
     // The count-in's last sixteenth: a hit meant for the first beat, a little early (or seen before the count-in's
     // end reached this thread), goes on the take's first tick, and is not played again there.
@@ -589,7 +590,8 @@ void Context::record(int key, int velocity, int cutoff) {
     }
     Event e;
     e.tick = at; e.length = note_ticks(p.q()); e.key = uint8_t(key); e.pitch = int8_t(key >> 8); e.velocity = uint8_t(std::clamp(velocity, 1, 127));
-    if (cutoff >= 0 && track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // roadmap P3
+    if (cutoff >= 0 && track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, stock_level_cutoff_base + 15) + 1); // roadmap P3 (the stock app's levels past 100)
+    e.flags = flags; // the stock app's 16 Levels Tune (step_tuned)
     if (note_slice(key) >= 0 && track().engine == EngineKind::Sampler) e.slice = uint8_t(note_slice(key) + 1); // issue 24: a slice hit
     if (!p.add(e)) { notice("Pattern full"); return; }
     sync_pattern(ui.track, track().pattern);

@@ -20,6 +20,7 @@
 // held for them; files_landed() puts them on their pads once they are in.
 // Melodee writes only to the card: Trim and Extract go to Samples/Edits;
 // without a card they stay in memory for the session.
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/card_paths.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/new_track.h"
@@ -27,6 +28,7 @@
 #include "melodee/shell/sample_lists.h"
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/history.h"
+#include "melodee/shell/project_store.h"
 #include <cstdio>
 #include <filesystem>
 #include <cstring>
@@ -84,6 +86,12 @@ void Context::drop_file(int slot) {
     for (auto& p : pending_files) if (p.slot == slot) p = PendingFile {};
 }
 
+PadSound Context::empty_pad(unsigned t, unsigned pad) const {
+    t %= track_count; pad %= sampler_pads;
+    if (stock_empty && stock_empty->known[t][pad] && !project.tracks[t].pads[pad].used()) return stock_empty->pad[t][pad];
+    return PadSound {};
+}
+
 int Context::next_empty_pad(unsigned after) const {
     const auto& t = project.tracks[ui.track % track_count];
     for (unsigned k = 1; k <= sampler_pads; ++k) {
@@ -119,6 +127,7 @@ void Context::trim_sample() {
 }
 
 void Context::extract_slice() {
+    if (stock_sample_mode()) { stock_extract(); return; } // into the temp project's folder, as the stock app's
     auto& t = track();
     const auto& sl = ui.slices;
     uint32_t frames = ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].frames : 0;
@@ -200,7 +209,7 @@ void Context::load_file(const std::string& path, const std::string& name, bool n
         sound.start = sound.end = sound.loop_start = 0;
         sound.loop_lock = true;
         sound.gain = 0; sound.own_tempo = 0; sound.beats = 0;
-    } else sound = PadSound {};
+    } else sound = empty_pad(ui.track, unsigned(kit)); // Melodee's new pad; an MPC project's: what its instrument holds
     if (sound.sample != uint16_t(slot)) edit.pad_after.trims.clear(); // round 3: another file's zones are not these
     sound.sample = uint16_t(slot);
     if (start || end) { sound.start = start; sound.end = end; sound.loop_start = start; } // the trim sheet's (shell/browse_trim.h)

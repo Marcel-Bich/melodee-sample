@@ -408,10 +408,14 @@ void Shell::press(Button b, bool pressed) {
         // Held, K1-K3 and − / + are its settings (sample_mode.h); let go after levels_hold_ms, nothing.
         if (b == Button::SixteenLevels && pressed) {
             ui.levels_down = context_.now;
+            ui.levels_plain_down = !ui.shift; // the stock app's: held so, its scale (stock_levels_held)
             auto& t = context_.track();
             if (t.engine == EngineKind::Sampler && !t.levels) t.levels_pad = t.last_pad; // its cards are the last pad's
         }
         if (b == Button::SixteenLevels && !pressed && ui.levels_held && context_.now - ui.levels_down >= levels_hold_ms) ui.levels_used = true;
+        // The stock app's 16 Levels held and let go (its scale shown, maybe stepped): on, as Tune.
+        if (b == Button::SixteenLevels && !pressed && stock_levels() && ui.levels_held && ui.levels_plain_down && ui.levels_used)
+            stock_levels_held_end(context_);
         switch (looper_chord(ui, b, pressed)) {
         case ChordAct::Looper: // Loop + 16 Levels: the Looper (Full's, shell/features.h; Basic: nothing)
             if (ui.shift) ui.shift_used = true;
@@ -567,6 +571,7 @@ void Shell::press(Button b, bool pressed) {
     case Button::Minus:
         if (ui.sample_held && ui.light_show && !ui.shift) { light_style_step(-1); break; } // the light show's style
         if (ui.shift) history_press(history_hold, context_.now); // a tap undoes as it is let go; held, the undo list
+        else if (stock_levels_held(*project_, ui)) { ui.levels_used = true; stock_levels_scale_step(context_, -1); } // the scale before
         else if (levels_held_cards(*project_, ui)) { ui.levels_used = true; levels_nudge(context_, -1); } // 16 Levels held
         else if (record_track_keys()) context_.record_octave(-1); // the source track's pads, while they play
         else if (pad_bank_move(context_, -1)) {}
@@ -576,6 +581,7 @@ void Shell::press(Button b, bool pressed) {
     case Button::Plus:
         if (ui.sample_held && ui.light_show && !ui.shift) { light_style_step(1); break; }
         if (ui.shift) context_.redo();
+        else if (stock_levels_held(*project_, ui)) { ui.levels_used = true; stock_levels_scale_step(context_, 1); }
         else if (levels_held_cards(*project_, ui)) { ui.levels_used = true; levels_nudge(context_, 1); }
         else if (record_track_keys()) context_.record_octave(1);
         else if (pad_bank_move(context_, 1)) {}
@@ -732,6 +738,11 @@ void Shell::wheel(int delta) {
     if (ui_.history) { history_wheel(context_, delta); return; } // the undo list: its rows
     if (ui_.colour_sheet) { track_colour_wheel(context_, delta); return; } // TRACK COLOUR: the next colour
     if (ui_.levels_sheet) { levels_sheet_wheel(context_, delta); return; } // 16 Levels' FILE: its rows (SET: nothing)
+    if (stock_levels_held(*project_, ui_)) { // the stock app's 16 Levels held: its scale, a step a detent
+        ui_.levels_used = true;
+        for (int n = 0; n < std::abs(delta); ++n) stock_levels_scale_step(context_, delta);
+        return;
+    }
     if (levels_held_cards(*project_, ui_) && LevelsKind(context_.track().levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Chords) {
         ui_.levels_used = true; // 16 Levels held, of type Chords: the encoder picks the progression from the card, as on Keys' Prog layout
         prog_wheel(context_, delta);

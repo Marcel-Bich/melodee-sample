@@ -88,6 +88,7 @@ void seq_press(Context& c, bool pressed) {
             return;
         }
         ui.mute = ui.mute_latch = false; // Seq leaves mute mode
+        if (stock_levels()) c.track().levels = false; // and 16 Levels (the stock app's)
         c.open(seq_home);
         return;
     }

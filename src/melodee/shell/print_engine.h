@@ -74,6 +74,8 @@ struct PrintJob {
     bool normalize = false;
     std::string normalize_from;
     uint32_t normalize_start = 0, normalize_end = 0;
+    // With `normalize`: the stock app's Extract instead, those frames alone written as they are (32-bit float).
+    bool extract = false;
 };
 
 // Flatten: the pad's render written, or why not. `loop_start`: where its loop goes round from, 44.1 kHz frames (a
@@ -86,6 +88,7 @@ struct FlattenResult {
     uint32_t loop_start = 0, frames = 0;
     double seconds = 0;
     bool normalize = false; // a Normalize's file (PrintJob::normalize), not a render
+    bool extract = false;   // an Extract's (PrintJob::extract)
     std::string error; // empty: made
 };
 

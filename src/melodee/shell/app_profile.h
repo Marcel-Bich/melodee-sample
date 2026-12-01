@@ -75,6 +75,11 @@ struct AppProfile {
     // with Quantize on takes over at the next bar, One Shot plays one bar. No "press Play first" notice. The project
     // keeps the pad picked last (FlexSettings::pad) for the .xpj's Flex Beat Player.
     bool stock_flex_beat = false;
+    // 16 Levels as the stock app's (core model/scales.h stock_scales(), Track::levels_scale; sample-purist docs/PLAN.md,
+    // phase 3): Velocity, Filter and Tune, Shift stepping them in that order; Tune over the settings' scale from the
+    // origin pad (pad 4); held, the scale on the wheel and Minus / Plus (the type becomes Tune, and it comes on); a tap
+    // on or off; Seq ends it. No held cards or keys.
+    bool stock_levels = false;
 };
 
 
@@ -88,6 +93,7 @@ inline bool stock_controls() { return app_profile().stock_controls; }
 inline bool stock_sample_mode() { return app_profile().stock_sample_mode; }
 inline bool stock_steps() { return app_profile().stock_steps; }
 inline bool stock_flex_beat() { return app_profile().stock_flex_beat; }
+inline bool stock_levels() { return app_profile().stock_levels; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

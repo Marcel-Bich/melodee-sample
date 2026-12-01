@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/stock_settings.h"
+#include "melodee/model/scales.h"
 #include <cstdlib>
 
 namespace melodee::stock_settings {
@@ -116,6 +117,15 @@ void read(const std::string& xml, Settings& s) {
     takeover("AC5xSoftTakeoverProperties.Mode", s.knob_takeover);
     takeover("AC5xSoftTakeoverProperties.KnobFxMode", s.knob_fx_takeover);
     takeover("AC5xSoftTakeoverProperties.FaderMode", s.fader_takeover);
+    // 16 Levels: the scale by its name, the pad of the sample's own pitch. The stock app reads both at its start (its
+    // SixteenLevelsType it does not: it starts on Tune whatever the entry holds).
+    std::string scale;
+    if (value(xml, "SixteenLevelsScale", scale)) {
+        const int n = stock_scale_named(scale);
+        if (n >= 0) s.stock_levels_scale = uint8_t(n);
+    }
+    const int origin = number(xml, "SixteenLevelsOriginalPad", -1);
+    if (origin >= 0 && origin < 16) s.stock_levels_origin = uint8_t(origin);
 }
 
 bool write(std::string& xml, const Settings& s) {
@@ -134,6 +144,7 @@ bool write(std::string& xml, const Settings& s) {
     changed |= put(xml, "AC5xSoftTakeoverProperties.Mode", int(s.knob_takeover));
     changed |= put(xml, "AC5xSoftTakeoverProperties.KnobFxMode", int(s.knob_fx_takeover));
     changed |= put(xml, "AC5xSoftTakeoverProperties.FaderMode", int(s.fader_takeover));
+    changed |= set_value(xml, "SixteenLevelsScale", stock_scales()[s.stock_levels_scale % stock_scales().size()].name);
     return changed;
 }
 

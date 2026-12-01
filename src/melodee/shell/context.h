@@ -45,6 +45,7 @@ struct PluginFile;
 class SampleLibrary;
 struct FrameView;
 class ProjectStore;
+struct StockEmptyPads;
 class InputRoute;
 struct CardLink;
 class UpdateLink;
@@ -508,7 +509,7 @@ public:
     void flatten_tick();
     void flatten_landed();
     struct FlattenFrom { uint8_t track = 0, pad = 0; PadSound sound {}; Chain chain {}; unsigned tempo = 0; bool loop = false; uint32_t loop_start = 0;
-                         bool stock = false, normalize = false; };
+                         bool stock = false, normalize = false, extract = false; };
     FlattenFrom flatten_from;
     // A MIDI track's instrument outside (engine/external_notes.h): the job under way is one; the input whose sound
     // the input's ring and meter are given while the sheet is on a MIDI track or its job runs (-1: Input Config's own).
@@ -627,6 +628,10 @@ public:
     bool autosave(); // background save (shell/autosave.h): false with no card
     void autosave_temp(); // stock_projects: the background save into the stock app's temp project (shell/project_store.h)
     uint32_t temp_serial = 0; // stock_projects: the store's opening this project came from (LoadedProject::serial); 0 none
+    // stock_projects: the values the open project's empty pads hold (shell/project_store.h StockEmptyPads); a sample
+    // loaded onto one starts from them, as in the stock app. Null: Melodee's new pad (PadSound {}).
+    std::shared_ptr<const StockEmptyPads> stock_empty;
+    PadSound empty_pad(unsigned track, unsigned pad) const;
     bool save_internal = true; // stock_projects: the Save sheet's last place, Internal after a start, as the stock app's
     void save_project();              // to its file, or a new one
     void new_project(bool kit = false); // every track empty (kit: track 1 an empty kit)
@@ -791,6 +796,7 @@ public:
     // a pad's audio on the service thread, and the browser's loads.
     void trim_sample();                                  // Shift + Pad 13: the last pad's region as a file of its own, one undo
     void extract_slice();                                // Chop, Shift + B1: the slice as a file, onto the next empty pad
+    void stock_extract();                                // the stock app's (stock_sample_mode; shell/flatten_jobs.cpp)
     void save_sample_as(const std::string& name);        // Save Sample's Name sheet, Done: the region as Samples/<name>.wav
     // The browser's Push, Shift + pad; `start`, `end` (frames, end 0 the file's end): the trim sheet's, onto the pad.
     void load_file(const std::string& path, const std::string& name, bool next_empty, uint32_t start = 0, uint32_t end = 0);
@@ -949,7 +955,7 @@ private:
     unsigned held_pads() const { unsigned n = 0; for (auto& pad : pad_keys) n += pad[0] >= 0; return n; }
     std::array<uint32_t, 4> taps {};
     unsigned tap_count = 0;
-    void record(int key, int velocity, int cutoff = -1); // cutoff: 16 Levels Filter's, kept with the note (roadmap P3)
+    void record(int key, int velocity, int cutoff = -1, uint8_t flags = 0); // cutoff: 16 Levels Filter's, kept with the note (roadmap P3); flags: the note's (step_tuned)
     void record_release(int key);
     std::array<std::bitset<128>, track_count> pressure_taken {}; // keys whose PRESSURE lane took a press above none
 };

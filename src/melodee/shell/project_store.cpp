@@ -184,6 +184,59 @@ bool stock_defaults_into(xpj::Value& data) {
                                                                : stock_settings::new_project_defaults(std::string(bytes.begin(), bytes.end())));
 }
 
+// The values of the project's empty pads (StockEmptyPads), their envelopes' Attack and Decay at the settings' Project
+// Defaults, as the stock app sets them on a pad a sample is loaded onto (1.4.0.8: a WAV loaded onto an empty pad kept
+// its instrument's volume, pan, filter, tune and the rest, its envelopes went to defaultEnvAttack and defaultEnvDecay).
+std::shared_ptr<const StockEmptyPads> stock_empty_pads(const MpcProjectMap& map) {
+    const auto bytes = read_file(stock_settings::file_path);
+    const auto defaults = bytes.empty() ? xpj::NewProjectDefaults {} : stock_settings::new_project_defaults(std::string(bytes.begin(), bytes.end()));
+    auto table = std::make_shared<StockEmptyPads>();
+    for (unsigned t = 0; t < track_count; ++t)
+        for (unsigned n = 0; n < std::min<unsigned>(MpcProjectMap::pads, sampler_pads); ++n) {
+            const auto& pad = map.tracks[t].pad[n];
+            if (!pad.has_empty) continue;
+            PadSound sound = pad.empty;
+            set_stock_step(sound, StockValue::Attack, int(std::lround(defaults.env_attack)));
+            set_stock_step(sound, StockValue::Decay, int(std::lround(defaults.env_decay)));
+            set_stock_step(sound, StockValue::FAttack, int(std::lround(defaults.env_attack)));
+            set_stock_step(sound, StockValue::FDecay, int(std::lround(defaults.env_decay)));
+            table->pad[t][n] = sound;
+            table->known[t][n] = true;
+        }
+    return table;
+}
+
+// A WAV file's length in seconds (a new samples entry's loadImpl); 0 when it cannot be read.
+double wav_seconds(const std::string& path) {
+    WavReader reader;
+    return reader.open(path, 6 * 3600).empty() && reader.rate() ? double(reader.frames()) / double(reader.rate()) : 0;
+}
+
+// Each samples entry's loadImpl as the stock app works it out from the WAV file when it loads a project: 1 for one
+// longer than 2.0 s (streamed from the card), else 0 (all 127 samples of its own temp project). An entry whose file is
+// not in `folder` keeps its own. True when any changed.
+bool stock_load_impls(xpj::Value& data, const std::string& folder) {
+    if (folder.empty()) return false;
+    bool changed = false;
+    auto in_list = [&](xpj::Value* list) {
+        if (!list || !list->is_array()) return;
+        for (auto& entry : list->items) {
+            const xpj::Value* path = entry.find("path");
+            xpj::Value* impl = entry.find("loadImpl");
+            if (!path || !path->is_string() || path->text.empty() || !impl) continue;
+            const double seconds = wav_seconds((fs::path(folder) / path->text).string());
+            if (seconds <= 0) continue;
+            const int64_t now = seconds > 2.0 ? 1 : 0;
+            if (impl->integer() != now) { impl->set_integer(now); changed = true; }
+        }
+    };
+    in_list(data.find("samples"));
+    if (xpj::Value* tracks = data.find("tracks"); tracks && tracks->is_array())
+        for (auto& track : tracks->items)
+            if (xpj::Value* program = track.find("program")) in_list(program->find("samples"));
+    return changed;
+}
+
 // The tempo the stock app gives a sequence it makes, from its settings file (stock_settings.h); 0 without one.
 double stock_new_sequence_bpm() {
     const auto bytes = read_file(stock_settings::file_path);
@@ -627,9 +680,10 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     // Any project as the stock app loads it: its sequences named by their place and in its order. Written with the
     // next change, as the stock app writes it.
     xpj::Value* data = open->document.root.find("data");
+    const bool impls = data && stock_load_impls(*data, open->source_data); // read again from the WAV files, as the stock app does
     const bool loaded = data && xpj::stock_load(*data);
     const bool defaults = blank && data && stock_defaults_into(*data); // a new project: the settings' Project Defaults
-    if (upgraded || loaded || defaults) l.bytes = mpc_file_bytes(xpj::write(open->document));
+    if (upgraded || loaded || defaults || impls) l.bytes = mpc_file_bytes(xpj::write(open->document));
     auto project = std::make_unique<Project>();
     auto patterns = std::make_unique<PatternBank>();
     MpcImport report;
@@ -640,6 +694,7 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
         std::snprintf(project->name, sizeof(project->name), "%s", fs::path(l.path).stem().string().c_str());
     l.bytes = save_project(*project, *patterns);
     open->baseline = l.bytes;
+    l.empty_pads = stock_empty_pads(open->map);
     l.stock = true;
     l.serial = open->serial = ++stock_serial;
     if (report.missing) l.note = std::to_string(report.missing) + " samples missing";
@@ -696,7 +751,7 @@ bool ProjectStore::save_stock(const Request& r) {
         return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
     };
     save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, frames,
-                          [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm());
+                          [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm(), wav_seconds);
     if (!fs::is_directory(data, error) && fs::create_directories(data, error)) fs::permissions(data, fs::perms(0755), error);
     error.clear();
     // Every sample the project lists, in its data folder under the name the list gives it: a WAV file put on a pad
@@ -823,7 +878,7 @@ void ProjectStore::run(Request& r) {
             save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, [](const std::string& path) {
                 WavReader reader;
                 return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
-            }, [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm());
+            }, [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm(), wav_seconds);
             write_temp(document, {}, report.copy);
         }();
         saved.fetch_add(1, std::memory_order_release); // written or not: an exit or an update waiting on it goes on

@@ -1540,6 +1540,34 @@ void button_remap() {
         CHECK(one.midi.out_channel == 1 && !stock_settings::write(factory, one) && factory.find("val=\"0\"") != std::string::npos);
         one.midi.out_channel = 16;
         CHECK(stock_settings::write(factory, one) && factory.find("val=\"16\"") != std::string::npos);
+        // 16 Levels: the scale by name and the origin pad, read; the scale written in place, nothing added.
+        {
+            std::string levels = "  <VALUE name=\"SixteenLevelsType\" val=\"1\"/>\r\n  <VALUE name=\"SixteenLevelsOriginalPad\" val=\"3\"/>\r\n"
+                                 "  <VALUE name=\"SixteenLevelsScale\" val=\"Dorian\"/>\r\n";
+            Settings ls;
+            CHECK(ls.stock_levels_scale == 0 && ls.stock_levels_origin == 3);
+            CHECK(ls.text().find("stock_levels") == std::string::npos); // Melodee's own file: no such row
+            stock_settings::read(levels, ls);
+            CHECK(ls.stock_levels_scale == 6 && std::string(stock_scales()[ls.stock_levels_scale].name) == "Dorian");
+            std::string same = levels;
+            CHECK(!stock_settings::write(same, ls) && same == levels);
+            ls.stock_levels_scale = 18;
+            CHECK(stock_settings::write(levels, ls) && levels.find("SixteenLevelsScale\" val=\"Whole Tone\"/>\r\n") != std::string::npos);
+            CHECK(levels.find("SixteenLevelsType\" val=\"1\"") != std::string::npos); // the type the stock app keeps: left alone
+            Settings back;
+            back.read(ls.text());
+            CHECK(back.stock_levels_scale == 18 && back.stock_levels_origin == 3);
+            UiState held; held.levels_held = true; held.levels_plain_down = true;
+            auto lp = std::make_unique<Project>();
+            lp->tracks[0].engine = EngineKind::Sampler;
+            lp->tracks[0].pads[0].sample = 0;
+            CHECK(levels_held_cards(*lp, held) && !stock_levels_held(*lp, held));
+            app_profile().stock_levels = true; // the stock app's: no cards while held, the wheel its scale
+            CHECK(!levels_held_cards(*lp, held) && stock_levels_held(*lp, held));
+            held.levels_plain_down = false; // Shift came first: the type, not the scale
+            CHECK(!stock_levels_held(*lp, held));
+            app_profile().stock_levels = false;
+        }
         // What the stock app writes from them into every project: MIDI Port's device, the channel entries as held.
         const auto usb = stock_settings::project_midi(xml);
         CHECK(usb.port_name == "USB MIDI Port" && usb.port_id == "28-0" && usb.in_channel == 0 && usb.out_channel == 4 && usb.os == "Linux");

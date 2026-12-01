@@ -48,6 +48,14 @@ inline bool on_card_top(const std::string& folder) { return folder.compare(0, 5,
 // projects as "MPC Sample...", anything else ":card/...". `card` is the card's path, `root` Melodee/Projects.
 std::string card_folder_of(const std::string& card, const std::string& root, const std::string& dir);
 
+// The values an MPC project's pads with no sample hold (core mpc_project.h MpcProjectMap::Pad::empty, read with
+// stock_steps), their amp and filter envelopes' Attack and Decay at the stock settings' Project Defaults: what the stock
+// app gives a pad a sample is loaded onto (1.4.0.8; sample-purist reference/session-1/FINDINGS.md).
+struct StockEmptyPads {
+    std::array<std::array<PadSound, sampler_pads>, track_count> pad {};
+    std::array<std::array<bool, sampler_pads>, track_count> known {};
+};
+
 struct LoadedProject {
     std::string path, error;
     std::vector<uint8_t> bytes;
@@ -65,6 +73,8 @@ struct LoadedProject {
     // stock_projects, Load: the sample files the project's layers name that its data folder does not have. The
     // project is not opened yet: the store waits for settle_missing(), as the stock app asks "Sample not found".
     std::vector<std::string> missing = {};
+    // stock: what a sample put on one of its empty pads starts from (Context::empty_pad).
+    std::shared_ptr<const StockEmptyPads> empty_pads = {};
 };
 
 class ProjectStore {

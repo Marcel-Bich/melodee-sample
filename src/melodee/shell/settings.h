@@ -159,6 +159,10 @@ struct Settings {
     SamplingPrefs sampling;   // how Audio Recall cuts the ring, and when a Free take ends on its own
     MidiConfig midi;          // MIDI Config (Shift + Pad 8, parity phase 9)
     bool scale_keys = false;  // MIDI Config's Scale on white keys: MIDI in's white keys play the scale (shell/scale_keys.h)
+    // The stock app's 16 Levels (app_profile stock_levels): its scale (core model/scales.h stock_scales(), 0 Chromatic)
+    // and the pad of the sample's own pitch (0-15, pad 4), its settings file's SixteenLevelsScale and
+    // SixteenLevelsOriginalPad. Written into Settings' text only when not these, so Melodee's file has neither.
+    uint8_t stock_levels_scale = 0, stock_levels_origin = 3;
     // Starred factory sounds, by engine (EngineKind's order), for the Sounds page's FAVOURITES.
     static constexpr unsigned engines = 11, sounds = 256; // a row per EngineKind (MIDI the eighth, PLUGIN the ninth, KEYGROUP the tenth, AUDIO the eleventh)
     std::array<std::bitset<sounds>, engines> favourites {};
@@ -473,6 +477,8 @@ struct Settings {
             << "\nscreen_mirror=" << int(mirror) << "\nmirror_size=" << int(mirror_size) << "\nmirror_fps=" << int(mirror_fps)
             << "\nfile_sharing=" << int(file_sharing) << "\nscreensaver=" << int(screensaver) << "\nscreensaver_art=" << int(saver_cover)
             << "\nscale_keys=" << int(scale_keys) << '\n';
+        if (stock_levels_scale) out << "stock_levels_scale=" << int(stock_levels_scale) << '\n';
+        if (stock_levels_origin != 3) out << "stock_levels_origin=" << int(stock_levels_origin) << '\n';
         write_midi_config(out, midi);
         for (unsigned e = 0; e < engines; ++e) {
             if (favourites[e].none()) continue;
@@ -567,6 +573,8 @@ struct Settings {
             else if (key == "mirror_size") mirror_size = uint8_t(std::clamp(value, 0, int(ScreenMirror::size_count) - 1)); // 1920 x 1440 and up: 1280 x 960
             else if (key == "mirror_fps") mirror_fps = value >= 60 ? 60 : 30;
             else if (key == "scale_keys") scale_keys = value != 0;
+            else if (key == "stock_levels_scale") stock_levels_scale = uint8_t(std::clamp(value, 0, 18));
+            else if (key == "stock_levels_origin") stock_levels_origin = uint8_t(std::clamp(value, 0, 15));
             else if (read_midi_config(midi, key, value)) {}
             else if (key.rfind("favourites", 0) == 0) { // favourites3=0,4,12
                 unsigned e = unsigned(std::atoi(key.c_str() + 10));

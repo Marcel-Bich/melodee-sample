@@ -268,6 +268,19 @@ void Context::chop_jump(int delta) {
 // The slices Chop holds as its sample's chop, written into the sample's WAV file when they changed (as the MPC
 // keeps them): before the region changes, and at a save.
 void Context::keep_chop() {
+    if (stock_sample_mode() && ui.chop_sample < sample_slots && ui.slices.count) {
+        // The stock app's chopProperties of the pad chopped (PadSound::stock_chop): its type, threshold and the last
+        // Regions count, written into the project with its next write, as the stock app writes them.
+        auto& t = track();
+        auto& pad = t.pads[t.last_pad % sampler_pads];
+        const int mode = ui.chop_mode == ChopMode::Regions ? 2 : ui.chop_mode == ChopMode::Threshold ? 1 : ui.chop_mode == ChopMode::Manual ? 0 : -1;
+        if (t.engine == EngineKind::Sampler && pad.sample == ui.chop_sample && mode >= 0) {
+            pad.stock_chop = uint8_t(mode);
+            const int amount = ui.chop_amount[size_t(ui.chop_mode) % ui.chop_amount.size()];
+            if (mode == 2) pad.stock_regions = uint8_t(stock_chop_regions(stock_chop_type(ChopMode::Regions, amount)));
+            if (mode == 1) pad.stock_threshold = uint8_t(std::clamp(amount, 0, 100));
+        }
+    }
     if (ui.chop_sample < sample_slots && ui.slices.count) {
         const auto& kept = project.chops[ui.chop_sample];
         SampleChop now;

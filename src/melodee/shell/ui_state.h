@@ -541,6 +541,10 @@ struct UiState {
     // release does nothing either.
     bool levels_held = false, levels_used = false;
     uint32_t levels_down = 0; // ms: when 16 Levels went down
+    // The stock app's 16 Levels (app_profile stock_levels): the type Shift steps (Velocity, Filter, Tune; it starts on
+    // Tune, as the stock app's does), and whether 16 Levels went down without Shift (a hold of it is the scale's).
+    uint8_t stock_levels_kind = 2; // LevelsKind::Tune (core model/scales.h)
+    bool levels_plain_down = false;
     int8_t loop_clear = -1;
     uint32_t loop_clear_at = 0;
     int8_t fx_loop = -1;
