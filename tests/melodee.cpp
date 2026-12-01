@@ -1540,6 +1540,25 @@ void button_remap() {
         CHECK(one.midi.out_channel == 1 && !stock_settings::write(factory, one) && factory.find("val=\"0\"") != std::string::npos);
         one.midi.out_channel = 16;
         CHECK(stock_settings::write(factory, one) && factory.find("val=\"16\"") != std::string::npos);
+        // Sample Record's entries (stock_record), one of them broken before val as the stock app writes it: read, and
+        // written in place only where a value changed (the threshold as "-40.0").
+        {
+            std::string rec = "  <VALUE name=\"AC5xAudioRecordingProperties.InputSource\" val=\"4\"/>\r\n"
+                              "  <VALUE name=\"AC5xAudioRecordingProperties.ThresholdInDecibels\" val=\"-40.0\"/>\r\n"
+                              "  <VALUE name=\"AC5xAudioRecordingProperties.Monitor\" val=\"1\"/>\r\n"
+                              "  <VALUE name=\"AC5xAudioRecordingProperties.FixedLengthRecordingEnabled\"\r\n         val=\"1\"/>\r\n"
+                              "  <VALUE name=\"AC5xAudioRecordingProperties.InputEffectsEnabled\" val=\"0\"/>\r\n";
+            Settings rs;
+            stock_settings::read(rec, rs);
+            CHECK(rs.input.source == InputSource::Resample && rs.input.threshold == -40 && rs.input.monitor == Monitor::Auto);
+            CHECK(rs.input.length == rec_seq && !rs.input.fx);
+            std::string same = rec;
+            CHECK(!stock_settings::write(same, rs) && same == rec);
+            rs.input.threshold = -12; rs.input.length = rec_free; rs.input.source = InputSource::Mic;
+            CHECK(stock_settings::write(rec, rs));
+            CHECK(rec.find("ThresholdInDecibels\" val=\"-12.0\"/>") != std::string::npos && rec.find("\r\n         val=\"0\"/>") != std::string::npos);
+            CHECK(rec.find("InputSource\" val=\"0\"") != std::string::npos && rec.find("Monitor\" val=\"1\"") != std::string::npos);
+        }
         // 16 Levels: the scale by name and the origin pad, read; the scale written in place, nothing added.
         {
             std::string levels = "  <VALUE name=\"SixteenLevelsType\" val=\"1\"/>\r\n  <VALUE name=\"SixteenLevelsOriginalPad\" val=\"3\"/>\r\n"

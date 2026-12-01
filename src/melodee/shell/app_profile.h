@@ -86,6 +86,19 @@ struct AppProfile {
     // precision, a pad's End frame played and its filter ringing out, Note On notes held for their whole length, and
     // its Knob FX insert (the LP Filter every stock project has) on the pads that pass it; prints too.
     bool stock_pad_sound = false;
+    // Sample Record, Recall and Input Config as the stock app's (sample-purist docs/PLAN.md, phase 4): K1 the eight
+    // sources (no track), K2 Free or Seq, K3 the threshold, no Shift cards, no B2 or B3; a pad waiting tapped again stops
+    // waiting, the pad in hand tapped again ends the take and an earlier one is cut to again; STOP opens the take's pad
+    // in Sample mode; no auto end. A take or a Recall is "Sample NNN.wav" in the temp project's folder (mono from the
+    // mic), its pads keep their values (the cut ones in mute group 1), and a Seq take made while playing writes a note
+    // for its pad at the sequence's start. Recall: the last 25 s, whole, onto the first empty pad. The settings file's
+    // AudioRecordingProperties entries are shared (shell/stock_settings.h).
+    bool stock_record = false;
+    // Sample Select as the stock app's browser (sample-purist docs/PLAN.md, phase 4): the card's side opens at
+    // MPC-Sample/Samples and goes up to the card's top, folders and WAV files only, no STARRED or RECENT; no K1-K3 (no
+    // jump, no trim sheet), Shift + K3 the preview volume (0-100 hundredths of the stock app's 0..1, dB = 40 log10 v + 6,
+    // kept until the app stops).
+    bool stock_browser = false;
 };
 
 
@@ -101,6 +114,8 @@ inline bool stock_steps() { return app_profile().stock_steps; }
 inline bool stock_flex_beat() { return app_profile().stock_flex_beat; }
 inline bool stock_levels() { return app_profile().stock_levels; }
 inline bool stock_pad_sound() { return app_profile().stock_pad_sound; }
+inline bool stock_record() { return app_profile().stock_record; }
+inline bool stock_browser() { return app_profile().stock_browser; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

@@ -417,6 +417,11 @@ struct UiState {
     std::array<uint8_t, rec_chop_capacity> rec_chop_pad {};
     std::array<uint32_t, rec_chop_capacity> rec_chop_at {}; // frames into the take
     uint8_t rec_chops = 0;
+    bool rec_cued = false; // the take is a Seq take armed while playing (app_profile stock_record: its note after it)
+    // Input Config as the stock app's list (stock_record): the row in hand and whether Push has it in edit.
+    uint8_t input_row = 0;
+    bool input_editing = false;
+    int8_t preview_volume = -1; // the stock browser's Preview Vol (app_profile stock_browser), hundredths; -1 the start's 0.7079
     // Resample (Shift + Pad 11): waiting for the pad to render onto; then the render's pad (-1 none).
     bool resample_pick = false;
     bool resample_song = false;          // roadmap P3: the pick is the song's (Resample on Song), not the pattern's

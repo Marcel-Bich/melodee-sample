@@ -20,6 +20,7 @@
 // held for them; files_landed() puts them on their pads once they are in.
 // Melodee writes only to the card: Trim and Extract go to Samples/Edits;
 // without a card they stay in memory for the session.
+#include "melodee/engine/engine_host.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/card_paths.h"
 #include "melodee/shell/context.h"
@@ -154,6 +155,11 @@ void Context::save_sample_as(const std::string& name) {
     const auto& t = track();
     const auto& pad = t.pads[t.last_pad % sampler_pads];
     if (t.engine != EngineKind::Sampler || !pad.used() || !library) { notice("Save Sample: no sample"); return; }
+    if (stock_record()) { // the stock app's: <place>/Samples/User (SampleLibrary::make), the page under it as it was
+        if (!save_sample_internal && library->root().empty()) { notice("Save Sample: no card"); return; }
+        if (!library->write(job(SampleJob::Kind::Save, pad.sample, -1, pad.start, pad.end, name, save_sample_internal ? "I" : "E"))) notice("Save Sample: busy");
+        return;
+    }
     if (library->root().empty()) { notice("Save Sample: no card"); return; }
     if (!library->write(job(SampleJob::Kind::Save, pad.sample, -1, pad.start, pad.end, name, ""))) { notice("Save Sample: busy"); return; }
     notice("Saving " + name);
@@ -314,7 +320,9 @@ void Context::files_landed() {
             edit.pad = int16_t(kit);
             edit.pad_before = pad_state(t, kit);
             edit.pad_after = edit.pad_before;
-            edit.pad_after.sound = PadSound {};
+            // The stock app's Recall: the empty pad's instrument values kept (stock_record).
+            const bool recall = stock_record() && loaded.name.rfind("RESAMPLE", 0) != 0 && loaded.name.find(" Loop") == std::string::npos;
+            edit.pad_after.sound = recall && !t.pads[kit].used() ? empty_pad(was.track, kit) : PadSound {};
             edit.pad_after.sound.sample = uint16_t(was.slot);
             edit.what = pad_text(loaded.name.rfind("RESAMPLE", 0) == 0 ? "Resample to" : loaded.name.find(" Loop") != std::string::npos ? "Commit to"
                                  : "Audio Recall to", kit);
@@ -346,7 +354,8 @@ void Context::files_landed() {
             edit.what = pad_text("Extract to", unsigned(kit));
         }
         restore_pad(was.track, unsigned(edit.pad), edit.pad_after);
-        notice(was.trim ? pad_text("Trimmed", unsigned(edit.pad)) : edit.what);
+        if (!(stock_record() && edit.what.rfind("Audio Recall to", 0) == 0)) // the stock app's Recall said so as it began
+            notice(was.trim ? pad_text("Trimmed", unsigned(edit.pad)) : edit.what);
         if (was.land == 1) send_pad(was.track, unsigned(edit.pad));
         edits.push(std::move(edit));
     }
@@ -371,8 +380,15 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
         pad %= sampler_pads;
         edit.pads_before.emplace_back(uint8_t(pad), pad_state(track, pad));
         auto& sound = track.pads[pad];
-        sound = PadSound {};
-        sound.sample = uint16_t(slot); sound.start = start; sound.end = end;
+        if (stock_record()) { // the stock app's take keeps the pad's values (an empty pad its instrument's); a cut take's pads in mute group 1
+            PadSound kept = sound.used() ? sound : empty_pad(t, pad);
+            kept.sample = uint16_t(slot); kept.start = start; kept.end = end; kept.loop_start = start;
+            if (cuts) kept.group = 1;
+            sound = kept;
+        } else {
+            sound = PadSound {};
+            sound.sample = uint16_t(slot); sound.start = start; sound.end = end;
+        }
         send_pad(t, pad);
         edit.pads_after.emplace_back(uint8_t(pad), pad_state(track, pad));
     };
@@ -394,6 +410,18 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
     if (ui.rec_slot == int(slot)) { ui.rec_slot = ui.rec_pad = -1; ui.rec_chops = 0; }
     edits.push(std::move(edit));
     dirty = true;
+    // The stock app's Seq take made while playing: a note for its pad at the sequence's start (velocity 127, 4 ticks),
+    // so it plays from the next time round; here it plays at once too, as the stock app's take is heard as it ends.
+    if (stock_record() && ui.rec_cued) {
+        ui.rec_cued = false;
+        auto& p = patterns.at[t % track_count][track.pattern % pattern_count];
+        Event e;
+        e.tick = 0; e.length = 4; e.key = uint8_t(kit % sampler_pads); e.velocity = 127;
+        if (p.add(e)) sync_pattern(t % track_count, track.pattern % pattern_count);
+        if (host.playing() && t % track_count == ui.track && kit / 16 == track.bank % sampler_banks) { play_pad(kit % 16, 127, true); play_pad(kit % 16, 0, false); }
+        return;
+    }
+    if (stock_record()) return; // the stock app shows nothing
     notice(placed ? pad_text("Take on", kit) + ", " + std::to_string(placed) + (placed == 1 ? " cut" : " cuts") : pad_text("Take on", kit));
 }
 

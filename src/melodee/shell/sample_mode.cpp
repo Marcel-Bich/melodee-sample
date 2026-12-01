@@ -34,7 +34,8 @@ void sample_button(Context& c, bool pressed) {
     if (pressed) {
         if (ui.shift) { // as printed; again closes it (T-a)
             ui.shift_used = true; ui.sample_held = false;
-            if (ui.page == PageId::InputConfig) c.back(); else c.open(PageId::InputConfig);
+            if (ui.page == PageId::InputConfig) { if (!stock_record()) c.back(); } // the stock app's stays
+            else c.open(PageId::InputConfig);
             return;
         }
         ui.sample_held = true; ui.sample_used = false; ui.sample_down = c.now;

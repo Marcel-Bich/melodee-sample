@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/stock_settings.h"
 #include "melodee/model/scales.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace melodee::stock_settings {
@@ -10,10 +12,14 @@ namespace {
 
 // Where the value of entry `name` starts and ends (between its val quotes); npos when the file has no such entry.
 std::pair<size_t, size_t> find_value(const std::string& xml, const std::string& name) {
-    const std::string key = "<VALUE name=\"" + name + "\" val=\"";
+    // The file breaks a long entry's line before val (AC5xAudioRecordingProperties.FixedLengthRecordingEnabled).
+    const std::string key = "<VALUE name=\"" + name + "\"";
     const size_t at = xml.find(key);
     if (at == std::string::npos) return {std::string::npos, std::string::npos};
-    const size_t start = at + key.size();
+    size_t val = at + key.size();
+    while (val < xml.size() && (xml[val] == ' ' || xml[val] == '\r' || xml[val] == '\n')) ++val;
+    if (val == at + key.size() || xml.compare(val, 5, "val=\"") != 0) return {std::string::npos, std::string::npos};
+    const size_t start = val + 5;
     const size_t end = xml.find('"', start);
     if (end == std::string::npos) return {std::string::npos, std::string::npos};
     return {start, end};
@@ -126,6 +132,23 @@ void read(const std::string& xml, Settings& s) {
     }
     const int origin = number(xml, "SixteenLevelsOriginalPad", -1);
     if (origin >= 0 && origin < 16) s.stock_levels_origin = uint8_t(origin);
+    // Sample Record and Input Config (reference/session-1/FINDINGS.md in sample-purist, phase 4): the source 0-7 in
+    // InputSource's order, Monitor 0-2 in Monitor's, the threshold in dB ("-40.0"), Free or Seq, Rec Input Effects.
+    auto& rec = s.input;
+    const int source = number(xml, "AC5xAudioRecordingProperties.InputSource", -1);
+    if (source >= 0 && source < int(InputSource::Track)) rec.source = InputSource(source);
+    const int monitor = number(xml, "AC5xAudioRecordingProperties.Monitor", -1);
+    if (monitor >= 0 && monitor < int(Monitor::Count)) rec.monitor = Monitor(monitor);
+    std::string db;
+    if (value(xml, "AC5xAudioRecordingProperties.ThresholdInDecibels", db) && !db.empty()) {
+        char* end = nullptr;
+        const double v = std::strtod(db.c_str(), &end);
+        if (end && *end == '\0') rec.threshold = int8_t(std::clamp<long>(std::lround(v), InputConfig::threshold_min, 0));
+    }
+    const int fixed = number(xml, "AC5xAudioRecordingProperties.FixedLengthRecordingEnabled", -1);
+    if (fixed == 0 || fixed == 1) rec.length = uint8_t(fixed ? rec_seq : rec_free);
+    const int fx = number(xml, "AC5xAudioRecordingProperties.InputEffectsEnabled", -1);
+    if (fx == 0 || fx == 1) rec.fx = fx == 1;
 }
 
 bool write(std::string& xml, const Settings& s) {
@@ -145,6 +168,15 @@ bool write(std::string& xml, const Settings& s) {
     changed |= put(xml, "AC5xSoftTakeoverProperties.KnobFxMode", int(s.knob_fx_takeover));
     changed |= put(xml, "AC5xSoftTakeoverProperties.FaderMode", int(s.fader_takeover));
     changed |= set_value(xml, "SixteenLevelsScale", stock_scales()[s.stock_levels_scale % stock_scales().size()].name);
+    const auto& rec = s.input;
+    if (rec.source < InputSource::Track) changed |= put(xml, "AC5xAudioRecordingProperties.InputSource", int(rec.source));
+    changed |= put(xml, "AC5xAudioRecordingProperties.Monitor", int(rec.monitor));
+    std::string db;
+    if (!value(xml, "AC5xAudioRecordingProperties.ThresholdInDecibels", db) || std::strtod(db.c_str(), nullptr) != double(rec.threshold))
+        changed |= set_value(xml, "AC5xAudioRecordingProperties.ThresholdInDecibels", std::to_string(int(rec.threshold)) + ".0");
+    if (rec.length == rec_free || rec.length == rec_seq)
+        changed |= put(xml, "AC5xAudioRecordingProperties.FixedLengthRecordingEnabled", rec.length == rec_seq ? 1 : 0);
+    changed |= put(xml, "AC5xAudioRecordingProperties.InputEffectsEnabled", rec.fx ? 1 : 0);
     return changed;
 }
 

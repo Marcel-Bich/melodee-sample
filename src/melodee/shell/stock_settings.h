@@ -14,7 +14,8 @@
 // Mapped: MIDI Config's MIDI Port, MIDI In Channel, MIDI Out Channel, Pad MIDI In, Pad MIDI Out (Never, Always), MIDI
 // Sync In and Out (Off, MIDI Clock), MIDI Thru, CV/Sync Out; Parameter, Knob FX and Fader Takeover (Pickup, Scaled,
 // Instant); 16 Levels' scale (SixteenLevelsScale, by name) and the pad of the sample's own pitch
-// (SixteenLevelsOriginalPad, read only). A value the stock app has no choice for (Pad MIDI Out Empty, MTC) is not
+// (SixteenLevelsOriginalPad, read only); Sample Record's source, monitor, threshold, Free or Seq and Rec Input Effects
+// (AC5xAudioRecordingProperties). A value the stock app has no choice for (Pad MIDI Out Empty, MTC) is not
 // written: its entry stays.
 namespace melodee::stock_settings {
 

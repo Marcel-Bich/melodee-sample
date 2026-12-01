@@ -633,6 +633,7 @@ public:
     std::shared_ptr<const StockEmptyPads> stock_empty;
     PadSound empty_pad(unsigned track, unsigned pad) const;
     bool save_internal = true; // stock_projects: the Save sheet's last place, Internal after a start, as the stock app's
+    bool save_sample_internal = true; // stock_record: Save Sample's last place, Internal after a start
     void save_project();              // to its file, or a new one
     void new_project(bool kit = false); // every track empty (kit: track 1 an empty kit)
     // Parity phase 10 (shell/project_jobs.cpp): New project asks first (B3 / B1); Load Kit.

@@ -11,6 +11,7 @@
 #include "melodee/shell/sample_memory.h"
 #include "melodee/shell/sample_lists.h"
 #include "melodee/shell/packs.h"
+#include "melodee/shell/project_store.h"
 #include "drivers/mixer.h"
 #include "drivers/platform.h"
 #include "runtime/app.h"
@@ -478,8 +479,9 @@ bool is_midi_file(const fs::path& path) { auto e = upper(path.extension().string
 bool entry_of(const fs::directory_entry& it, SampleFile& f, bool card_top) {
     std::error_code error;
     auto name = it.path().filename().string();
-    if (name.empty() || name[0] == '.' || name == "lost+found" || (card_top && name == "autorun")) return false;
+    if (name.empty() || name[0] == '.' || name == "lost+found" || (card_top && name == "autorun" && !stock_browser())) return false;
     bool folder_here = it.is_directory(error);
+    if (stock_browser() && !folder_here && upper(it.path().extension().string()) != ".WAV") return false; // the stock app's: folders and WAV files
     if (folder_here && melodee_own_folder(it.path(), app_profile().card_folder)) return false; // Melodee/Cache, Melodee/Crashes
     if (folder_here && name == "[Previews]") return false; // an expansion's program previews: Preview plays them on the program
     if (folder_here && owned_data(it.path())) return false;  // a program's or project's own samples: it is the row
@@ -596,7 +598,11 @@ void SampleLibrary::scan() {
     auto tops = internal_tops();
     std::error_code error;
     // A drive's start: the card's top (most keep their sounds in folders of their own there), the internal drive's list.
-    auto start_of = [&](Drive d) { return d == Drive::Internal ? std::string() : !card_top.empty() ? card_top : root_seen; };
+    auto start_of = [&](Drive d) {
+        if (d == Drive::Internal) return std::string();
+        if (stock_browser() && !card_top.empty() && fs::is_directory(card_top + "/MPC-Sample/Samples", error)) return card_top + "/MPC-Sample/Samples"; // the stock app's
+        return !card_top.empty() ? card_top : root_seen;
+    };
     std::string left; // going up: the folder left, to put the cursor on
     if (ask.pending && ask.up && list_folder(folder)) { // out of STARRED or RECENT: back where it was opened
         left = folder;
@@ -669,7 +675,7 @@ void SampleLibrary::scan() {
     packs::read_soon(later);
     for (auto& f : files) f.starred = !f.folder && std::find(starred_paths.begin(), starred_paths.end(), f.path) != starred_paths.end();
     // STARRED and RECENT open from the card's Samples folder, where the browser starts, and from the card's top.
-    if (!in_list && drive == Drive::Card && !card_top.empty() && (folder == card_top || folder == root_seen)) {
+    if (!in_list && drive == Drive::Card && !card_top.empty() && (folder == card_top || folder == root_seen) && !stock_browser()) {
         SampleFile star, recent;
         star.path = starred_list; star.name = "STARRED"; star.folder = true; star.list = 1; star.where = std::to_string(starred_paths.size());
         recent.path = recent_list; recent.name = "RECENT"; recent.folder = true; recent.list = 2; recent.where = std::to_string(recent_paths.size());
@@ -806,7 +812,21 @@ void SampleLibrary::make(const SampleJob& job) {
     std::string root;
     { std::lock_guard<std::mutex> guard(lock); root = known.root; }
     std::string name(job.name), path, error;
-    if (!root.empty()) {
+    const bool stock_save = stock_record() && job.kind == SampleJob::Kind::Save; // folder "I" inside, "E" on the card
+    std::string stock_folder;
+    if (stock_save) {
+        std::lock_guard<std::mutex> guard(lock);
+        stock_folder = job.folder[0] == 'I' ? std::string("/data/UserContent/Samples/User") : card_top.empty() ? std::string() : card_top + "/MPC-Sample/Samples/User";
+    }
+    if (stock_save && !stock_folder.empty()) {
+        std::error_code made;
+        fs::create_directories(stock_folder, made);
+        path = free_name(stock_folder, name);
+        error = path.empty() ? std::string("no free name") : write_wav(path, *data);
+        if (!error.empty()) path.clear();
+        else name = fs::path(path).stem().string();
+    } else if (stock_save) error = "no card";
+    else if (!root.empty()) {
         std::string folder = job.folder[0] ? root + "/" + job.folder : root;
         std::error_code made;
         fs::create_directories(folder, made);
@@ -817,7 +837,7 @@ void SampleLibrary::make(const SampleJob& job) {
     } else error = "no card";
     if (job.kind == SampleJob::Kind::Save) {
         if (path.empty()) { fail(error); return; }
-        finish("Saved " + upper(name));
+        finish(stock_save ? "Saved as " + name : "Saved " + upper(name)); // the stock app's pop-up: "Saved as <name>"
         scan_wanted.store(true); // it shows in the browser
         return;
     }
@@ -854,11 +874,17 @@ void SampleLibrary::make_streamed(const SampleJob& job, const SampleData& source
     const uint32_t all = source.frames, end = job.to && job.to < source.model_frames() ? source.own(job.to) : all;
     const uint32_t first = std::min(source.own(job.from), end);
     if (end - first < 2) { fail("too short"); return; }
-    if (root.empty()) { fail("no card"); return; } // its region is copied from card to card
+    const bool stock_save = stock_record() && job.kind == SampleJob::Kind::Save; // as make(): "I" inside, "E" on the card
+    std::string stock_folder;
+    if (stock_save) {
+        std::lock_guard<std::mutex> guard(lock);
+        stock_folder = job.folder[0] == 'I' ? std::string("/data/UserContent/Samples/User") : card_top.empty() ? std::string() : card_top + "/MPC-Sample/Samples/User";
+    }
+    if (stock_save ? stock_folder.empty() : root.empty()) { fail("no card"); return; } // its region is copied from card to card
     WavReader in;
     if (!in.open(from_path, stream_most_seconds).empty() || !in.seek(first)) { fail("cannot read it"); return; }
     const WavLayout layout = in.layout();
-    const std::string folder = job.folder[0] ? root + "/" + job.folder : root;
+    const std::string folder = stock_save ? stock_folder : job.folder[0] ? root + "/" + job.folder : root;
     std::error_code made;
     fs::create_directories(folder, made);
     const std::string path = free_name(folder, job.name);
@@ -887,7 +913,7 @@ void SampleLibrary::make_streamed(const SampleJob& job, const SampleData& source
     }
     if (!out.close() || out.frames() != frames) { fs::remove(path, made); fail("cannot write"); return; }
     scan_wanted.store(true); // it shows in the browser
-    if (job.kind == SampleJob::Kind::Save) { finish("Saved " + upper(fs::path(path).stem().string())); return; }
+    if (job.kind == SampleJob::Kind::Save) { finish(stock_save ? "Saved as " + fs::path(path).stem().string() : "Saved " + upper(fs::path(path).stem().string())); return; }
     load_written(job.target, path);
 }
 
@@ -948,6 +974,30 @@ void SampleLibrary::stop_hearing() {
     hearing.reset();
 }
 
+namespace {
+bool take_mono = false; // the take in progress written as one channel (the service thread's)
+
+// The stock app's name for a take or a Recall (app_profile stock_record): "<dir>/Sample NNN.wav", the first number no
+// file there has, case set aside (reference/session-1/FINDINGS.md in sample-purist, phase 4).
+std::string stock_take_path(const std::string& dir) {
+    std::error_code error;
+    std::vector<std::string> taken;
+    for (const auto& item : fs::directory_iterator(dir, error)) {
+        std::string name = item.path().filename().string();
+        for (auto& ch : name) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        taken.push_back(name);
+    }
+    for (unsigned n = 1; n < 1000; ++n) {
+        char name[24];
+        std::snprintf(name, sizeof(name), "sample %03u.wav", n);
+        if (std::find(taken.begin(), taken.end(), name) != taken.end()) continue;
+        std::snprintf(name, sizeof(name), "Sample %03u.wav", n);
+        return dir + "/" + name;
+    }
+    return {};
+}
+} // namespace
+
 // Sample Record's take. With a card it is drained into Samples/Recorded/TAKE n.wav while it records (24-bit, its own
 // rate, the values as they came), so it can go on past the 60 s the recorder's buffer holds; once done the file is
 // loaded into the slot the take was armed for (a long one read from the card as it plays). Without a card (or a file
@@ -967,7 +1017,8 @@ void SampleLibrary::take_service() {
         std::string root;
         { std::lock_guard<std::mutex> guard(lock); root = known.root; }
         take_path.clear();
-        if (!root.empty()) {
+        if (stock_record()) take_path = stock_take_path(stock_temp_data()); // the stock app's: in the temp project's folder
+        else if (!root.empty()) {
             std::error_code error;
             fs::create_directories(root + "/Recorded", error);
             for (unsigned n = 1; n < 10000 && take_path.empty(); ++n) { // the first free number, so earlier sessions' stay
@@ -976,7 +1027,9 @@ void SampleLibrary::take_service() {
             }
         }
         take_file.set_dither(false);
-        take_open = !take_path.empty() && take_file.open(take_path, recorder.take_rate(), 24);
+        take_mono = stock_record() && host.record_source() == unsigned(InputSource::Mic); // the stock app's mic take: one channel
+        take_open = !take_path.empty() && take_file.open(take_path, recorder.take_rate(), 24, 0, take_mono ? 1 : 2);
+        if (take_open && stock_record()) { std::error_code error; fs::permissions(take_path, fs::perms(0644), error); }
         recorder.spill(take_open);
     }
     if (take_open && !take_failed) { // what came since, into the file
@@ -984,9 +1037,10 @@ void SampleLibrary::take_service() {
         std::vector<float> both;
         while (take_drained < frames) {
             const uint32_t n = std::min<uint32_t>(16384, frames - take_drained);
-            both.resize(size_t(n) * 2);
+            both.resize(size_t(n) * (take_mono ? 1 : 2));
             for (uint32_t k = 0; k < n; ++k) {
                 const uint32_t at = (take_drained + k) % TakeRecorder::capacity;
+                if (take_mono) { both[k] = recorder.left()[at]; continue; }
                 both[2 * k] = recorder.left()[at]; both[2 * k + 1] = recorder.right()[at];
             }
             if (!take_file.add(both.data(), n)) { take_failed = true; recorder.spill(false); break; } // the card: it stops as the buffer fills
@@ -1038,7 +1092,10 @@ void SampleLibrary::land(unsigned slot, std::unique_ptr<SampleData> data, unsign
     loaded.name = std::string(stem) + " " + std::to_string(number);
     std::string root, path;
     { std::lock_guard<std::mutex> guard(lock); root = known.root; }
-    if (!root.empty()) {
+    if (stock_record() && (std::strcmp(stem, "TAKE") == 0 || std::strcmp(stem, "RECALL") == 0)) { // the stock app's
+        path = stock_take_path(stock_temp_data());
+        if (!path.empty()) loaded.name = fs::path(path).stem().string();
+    } else if (!root.empty()) {
         std::error_code error;
         std::string dir = root + "/" + folder;
         fs::create_directories(dir, error);

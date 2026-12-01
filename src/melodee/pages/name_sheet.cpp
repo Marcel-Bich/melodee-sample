@@ -13,12 +13,14 @@
 #include "melodee/engine/engine_info.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
+#include "melodee/ui/app_look.h"
 #include <iterator>
 
 namespace melodee {
 using namespace ui;
 
 void draw_name_sheet(Paint& p, const Snapshot& s) {
+    if (app_look().name_sheet && app_look().name_sheet(p, s)) return; // an app's own (ui/app_look.h)
     const auto& e = s.ui.name;
     bool sound = e.target == NameTarget::Sound || e.target == NameTarget::Sample || e.target == NameTarget::Bank;
     auto accent = sound ? colour_of(s) : colour::text;

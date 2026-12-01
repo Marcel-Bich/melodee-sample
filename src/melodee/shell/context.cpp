@@ -1147,6 +1147,12 @@ void Context::apply(const Binding& b, int value) {
         settings_save_at = std::max<uint32_t>(now, 1) + 1000; // pots move in many steps: the card gets the last
         break;
     case Kind::PreviewLevel: // the fader on Samples: the preview sounding now glides there, the next starts there
+        if (stock_browser() && ui.page == PageId::Samples && b.max == 100) { // the stock app's Preview Vol, hundredths of its 0..1, kept until the app stops
+            ui.preview_volume = int8_t(std::clamp(value, 0, 100));
+            ui.settings.preview_level = level_of_volume(value / 100.0);
+            if (previewing >= 0) send({Type::AuditionLevel, uint8_t(previewing), 0, 0, int16_t(ui.settings.preview_level)});
+            break;
+        }
         ui.settings.preview_level = uint8_t(value);
         if (previewing >= 0) send({Type::AuditionLevel, uint8_t(previewing), 0, 0, int16_t(value)});
         settings_save_at = std::max<uint32_t>(now, 1) + 1000; // the fader moves in many steps: the file gets the last
@@ -1377,6 +1383,14 @@ void Context::save_sample() {
     if (t.engine != EngineKind::Sampler || !sound.used()) { notice("Save Sample: no sample"); return; }
     if (refuse_instrument("Save Sample")) return;
     const auto& ref = project.samples[sound.sample % sample_slots];
+    if (stock_record()) { // the stock app's: its file's name, the cursor on its first character, the place kept from the last
+        const std::string path(ref.path, strnlen(ref.path, sizeof(ref.path)));
+        open_name(NameTarget::Sample, path.empty() ? std::string(ref.name) : std::filesystem::path(path).stem().string(), sizeof(project.name) - 1, false);
+        ui.name.place = true;
+        ui.name.internal = save_sample_internal;
+        ui.name.cursor = 0;
+        return;
+    }
     open_name(NameTarget::Sample, ref.name, sizeof(project.name) - 1, false); // a file's name may run as long as a project's
 }
 
@@ -1475,7 +1489,10 @@ void Context::finish_name() {
         store->save_sound(text, melodee::save_sound(sound_of(t, text.c_str())));
         break;
     }
-    case NameTarget::Sample: save_sample_as(text); break;
+    case NameTarget::Sample:
+        if (stock_record()) save_sample_internal = e.internal; // the stock app's Save Sample: the place kept for the next
+        save_sample_as(text);
+        break;
     case NameTarget::Bank: { // one bank as a build from before writes it; several in one file (model/project_file.h)
         auto& t = track();
         if (!library || t.engine != EngineKind::Sampler) break;

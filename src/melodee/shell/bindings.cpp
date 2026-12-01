@@ -953,6 +953,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
                 Binding {Kind::LoopThen, 0, 0, int(looper::Then::Count) - 1, project.looper.then}};
     }
     case PageId::Record: case PageId::InputConfig: { // Shift + K1: a track's tap (before or after its effects); Shift + K3: Melodee's input gain
+        if (stock_record()) return {}; // the stock app's: no Shift cards
         const auto& in = ui.settings.input;
         Binding tap = in.source == InputSource::Track ? Binding {Kind::RecTap, 0, 0, 1, int(in.post)} : Binding {};
         return {tap, Binding {}, Binding {Kind::RecGain, 0, -12, 24, in.gain}};
@@ -964,6 +965,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
                                 : std::array<Binding, 3> {};
         return pattern_shift_cards(project, ui, pattern);
     case PageId::Samples: { // Shift + K2 / K3: the trim sheet's zoom at START or END, as on Trim
+        if (stock_browser()) return {Binding {}, Binding {}, Binding {Kind::PreviewLevel, 0, 0, 100, ui.preview_volume < 0 ? 71 : ui.preview_volume}}; // the stock app's Preview Vol
         if (ui.sheet_open || !(ui.browse.up() || ui.files_audio)) return {};
         const auto zoom = browse_zoom_cards(project, ui.browse);
         return {Binding {}, zoom[0], zoom[1]};
@@ -1347,6 +1349,13 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     }
     case PageId::Record: case PageId::InputConfig: { // as on the MPC's Sample Record: K1 source, K2 rec length, K3 threshold
         const auto& in = ui.settings.input;
+        if (stock_record()) { // the stock app's: the eight sources, Free or Seq; Input Config's pots are Knob FX's
+            if (ui.page == PageId::InputConfig) return knob_bindings(project, false);
+            const unsigned source = std::min(unsigned(in.source), input_track_code - 1);
+            return {Binding {Kind::RecSource, 0, 0, int(input_track_code) - 1, int(source)},
+                    Binding {Kind::RecLength, 0, 0, int(rec_seq), in.length == rec_seq ? int(rec_seq) : int(rec_free)},
+                    Binding {Kind::RecThreshold, 0, InputConfig::threshold_min, 0, in.threshold}};
+        }
         auto choices = input_choices(project, ui.track, in);
         return {Binding {Kind::RecSource, 0, 0, int(choices.count) - 1, int(choices.index_of(input_code(in)))},
                 Binding {Kind::RecLength, 0, 0, int(rec_lengths) - 1, in.length},
@@ -1391,6 +1400,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::FlexBeat: // K1 One Shot / Loop, K3 mix (as on the MPC)
         return {Binding {Kind::FlexMode, 0, 0, 1, project.flex.mode}, Binding {}, Binding {Kind::FlexMix, 0, 0, 100, project.flex.mix}};
     case PageId::Samples: { // every list: K1 jumps; on an audio file K2 START, K3 END (the trim sheet, shell/browse_trim.h)
+        if (stock_browser()) return {}; // the stock app's: no cards
         const Binding jump {Kind::FileJump, 0, 0, std::max(int(ui.files_count) - 1, 1), ui.files_cursor};
         if (ui.sheet_open || !(ui.browse.up() || ui.files_audio)) return {jump, Binding {}, Binding {}};
         const auto trim = browse_cards(project, ui.browse);
