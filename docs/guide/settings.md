@@ -168,10 +168,13 @@ Firmware 1.4 does not let apps load the camera's kernel driver, so the MPC
 sends the screen as a video stream over the USB-C network instead:
 
 - In a browser on the computer, open **melodee.local/mirror**. The screen
-  fills the window, its pixels kept sharp.
-- In OBS, add a **Media Source**, turn off **Local File** and enter
-  `http://melodee.local:8090/stream.mjpg` as the input. VLC opens the same
-  address (**File** > **Open Network**).
+  fills the window, its pixels kept sharp. In the corner are the steps for
+  OBS and the stream's address: click it to copy it. The corner hides once
+  the mouse rests; move the mouse to bring it back.
+- In OBS, add a **Media Source**, turn off **Local File** and paste
+  `http://melodee.local:8090/stream.mjpg` as the input. For sharp pixels,
+  right-click the source and choose **Scale Filtering** > **Point**. VLC
+  opens the same address (**File** > **Open Network**).
 
 Apps that only take cameras, such as QuickTime Player or a video call, do
 not see it. OBS's **Virtual Camera** can pass it on to them.
