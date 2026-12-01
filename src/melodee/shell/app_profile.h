@@ -80,6 +80,12 @@ struct AppProfile {
     // origin pad (pad 4); held, the scale on the wheel and Minus / Plus (the type becomes Tune, and it comes on); a tap
     // on or off; Seq ends it. No held cards or keys.
     bool stock_levels = false;
+    // A kit's pads as the stock app plays them (core engine/stock_pad.h, EngineHost::use_stock_pads; sample-purist
+    // docs/PLAN.md, "a pad's sound"): its pad filters (Classic wide open heard, type 6's one-pole high pass), its
+    // envelopes worked out every 64 frames, pan as a balance, the kit's volume a straight gain, the pitch in single
+    // precision, a pad's End frame played and its filter ringing out, Note On notes held for their whole length, and
+    // its Knob FX insert (the LP Filter every stock project has) on the pads that pass it; prints too.
+    bool stock_pad_sound = false;
 };
 
 
@@ -94,6 +100,7 @@ inline bool stock_sample_mode() { return app_profile().stock_sample_mode; }
 inline bool stock_steps() { return app_profile().stock_steps; }
 inline bool stock_flex_beat() { return app_profile().stock_flex_beat; }
 inline bool stock_levels() { return app_profile().stock_levels; }
+inline bool stock_pad_sound() { return app_profile().stock_pad_sound; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

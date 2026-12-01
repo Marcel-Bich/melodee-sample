@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/print_engine.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/engine/auto_probe.h"
 #include "melodee/engine/effects.h"
 #include "melodee/engine/external_notes.h"
@@ -130,6 +131,7 @@ PrintHost open_print_host(const Project& project, const PatternBank& bank, const
     PrintHost h;
     h.host = std::make_unique<EngineHost>(EngineHost::Lean {delay_blocks_for(track)});
     auto& host = h.host;
+    if (stock_pad_sound()) host->use_stock_pads(); // the stock app's Resample Pad renders the pad as it plays it
     host->load(project, bank);
     host->set_audio_format(dsp::sample_rate(), EngineHost::block);
     Command reload {Command::Type::Reload};

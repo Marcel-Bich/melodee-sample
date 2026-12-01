@@ -70,6 +70,7 @@ MelodeeApp::MelodeeApp()
     shell.set_store(&store);
     shell.set_input(&input_route);
     if (melodee::stock_flex_beat()) host.use_stock_flex(); // before the first block: it makes the shapes' history
+    if (melodee::stock_pad_sound()) host.use_stock_pads(); // before the first block: its filters' tables
     // MIDI played by hand goes out as the audio thread emits it, not at the MIDI loop's next pass.
     host.set_hand_waker([](void* app) { static_cast<MelodeeApp*>(app)->session().wake_midi(); }, this);
     // The card's settings now, not first on the service thread: the runtime opens the audio device with
