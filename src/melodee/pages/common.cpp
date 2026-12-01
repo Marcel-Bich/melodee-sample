@@ -758,6 +758,19 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     case Kind::ProjectSort: c.label = "SORT"; c.value = b.value ? "Name" : "Newest"; break;
     case Kind::PadFine: c.label = "FINE"; c.value = juce::String(b.value); c.unit = "ct"; c.bipolar = true; break;
+    // An app's Sample mode at the stock app's steps (app_profile stock_steps; core model/sampler.h StockValue): its
+    // own pages word them; here the value as a number, Volume and the kit's in dB (40 log10 v + 6).
+    case Kind::PadStep: case Kind::KitStep: {
+        static const char* const names[] {"VOLUME", "ATTACK", "DECAY", "RELEASE", "VEL SENS", "CUTOFF", "RESO", "ATTACK", "DECAY", "RELEASE", "DEPTH"};
+        static_assert(sizeof(names) / sizeof(names[0]) == stock_values, "a name a StockValue");
+        const auto k = b.kind == Kind::KitStep ? StockValue::Volume : StockValue(std::clamp(b.id, 0, int(stock_values) - 1));
+        c.label = b.kind == Kind::KitStep ? "KIT VOLUME" : names[size_t(k)];
+        if (k != StockValue::Volume) { c.value = juce::String(b.value); break; }
+        c.value = b.value > 0 ? juce::String::formatted("%+.2f", double(stock_volume_db(b.value))) : juce::String("-INF");
+        c.unit = b.value > 0 ? "dB" : "";
+        break;
+    }
+    case Kind::PadFineStep: c.label = "FINE"; c.value = juce::String(b.value * 10); c.unit = "ct"; c.bipolar = true; break;
     case Kind::PadPlayMode: c.label = "NOTE ON"; c.value = b.value ? "Off" : "On"; break;
     case Kind::PadGroup: c.label = "MUTE GROUP"; c.value = b.value ? juce::String(b.value) : juce::String("Off"); break;
     case Kind::PadColour: // Stage's COLOUR: the last pad's by name (the card keeps the track's colours); Kit: the kit's own
