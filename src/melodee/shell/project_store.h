@@ -209,6 +209,12 @@ private:
     std::atomic<unsigned> load_count {0};
 };
 
+// The stock app's temp project's data folder (app_profile stock_projects): its samples while it is open, where the
+// stock app writes a sample's slices and an edit's new files (Normalize, Resample Pad).
+const char* stock_temp_data();
+// A project file's data folder: "<folder>/<name>_[ProjectData]".
+std::string mpc_data_folder(const std::string& project);
+
 // The Project list's rows, the one count its list, K1's range and the shell agree on: SD card access at the
 // top of every folder, then the folder's entries (New project and Save are tiles before the list).
 inline unsigned project_rows(size_t entries) { return unsigned(entries) + 1; }

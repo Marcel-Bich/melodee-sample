@@ -84,7 +84,10 @@ bool ask_button(Context& c, SurfaceButton button) {
     }
     else if (kind == UiState::Ask::InstallUpdate) begin_update(c); // shell/update.h
     else if (kind == UiState::Ask::MissingSamples && c.store) c.store->settle_missing(true); // RESOLVE: opened without them
-    else if (kind == UiState::Ask::Flatten) c.flatten_pad(); // the stock app's Resample Pad (the tail is not Melodee's: it renders until the sound ends)
+    else if (kind == UiState::Ask::Flatten) { // the stock app's Resample Pad, with the tail asked (offered again next time)
+        ui.flatten_tail = std::clamp<int32_t>(ui.ask_target, 0, flatten_tail_max);
+        c.flatten_pad();
+    }
     else if (kind == UiState::Ask::Rechop) { // issue 24 (3b): the change asked about, and no more asking this visit
         ui.chop_rechop_ok = true;
         auto change = std::move(c.chop_pending);

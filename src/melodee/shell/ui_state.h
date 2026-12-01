@@ -385,6 +385,9 @@ struct UiState {
     ChopMode chop_mode = ChopMode::Threshold;
     std::array<int, 5> chop_amount {{50, 8, int(quarter_division), 0, int(auto_default_count)}}; // per mode: threshold, slice count, Beats' division (shell/chop.h; Manual: none), Auto's SLICES (8 << it)
     Slices slices;              // Chop's slices of the sample in hand
+    // The stock app's Chop mode (app_profile stock_sample_mode): on from Chop until Chop is pressed again or another
+    // mode opens, kept across the Sample mode pages (B1 Chop / Mix / Amp Env); its pads play the slices there too.
+    bool chop_held = false;
     HandCuts chop_hand;         // its cuts made or moved by hand: a new chop keeps them (model/chop_slices.h)
     uint16_t chop_sample = no_sample;
     uint32_t chop_from = 0, chop_to = 0; // the pad's region it chops (to 0: the end)
@@ -597,6 +600,7 @@ struct UiState {
     // Flatten (shell/flatten_jobs.cpp): the kit pad whose render is under way (track -1: none), for the pad EFFECTS
     // page's header and its Shift + B1, which calls it off then.
     int8_t flatten_track = -1;
+    int32_t flatten_tail = 0;   // the stock app's Resample Pad: the tail asked last, offered again (seconds)
     uint8_t flatten_pad = 0;
     // Seq held + Sample Record: each pattern pad freezes or thaws its pattern of the selected track until Seq is let
     // go (`seq_frozen`: the patterns as they will be then); the prints are made on the release.

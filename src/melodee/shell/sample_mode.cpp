@@ -7,6 +7,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/stock_chop.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -88,9 +89,11 @@ void chop_button(Context& c) {
     if (ui.shift) { c.toggle_note_on(); return; } // Note On, as printed
     if (ui.page == PageId::Chop) { // Erase + Chop: every cut out (one undo step); else back to Trim
         if (ui.erase && ui.slices.count > 1) c.chop_change(0, [&c] { c.chop_clear(); }); // slice hits on any slice: asked first (issue 24)
-        else c.open(PageId::Trim);
+        else { ui.chop_held = false; c.open(PageId::Trim); }
         return;
     }
+    // The stock app's Chop mode (stock_sample_mode), on another Sample mode page: Chop ends it, the page stays.
+    if (ui.chop_held && ui.page == PageId::Stage) { ui.chop_held = false; return; }
     if (c.track().engine != EngineKind::Sampler || !c.pad().used()) return;
     if (c.refuse_instrument("Chop")) return;
     const auto& pad = c.pad();
@@ -101,10 +104,12 @@ void chop_button(Context& c) {
         ui.chop_hand.clear(); ui.slices.reverse = {}; // another region: none of the last one's hand cuts or reversed slices
         if (!c.restore_chop()) { // as it was left, else cut afresh by the type picked last
             ui.chop_mode = ChopMode(ui.settings.chop_mode % unsigned(ChopMode::Count));
+            if (stock_sample_mode()) ui.chop_mode = stock_chop_mode(stock_chop_type(ui.chop_mode, ui.chop_amount[size_t(ChopMode::Regions)]));
             c.rechop();
         }
     }
     ui.chop_rechop_ok = false; // a new visit: a change under slice hits asks again (issue 24)
+    ui.chop_held = stock_sample_mode(); // the stock app's Chop mode: on until Chop again or another mode
     c.open(PageId::Chop);
 }
 
@@ -237,6 +242,7 @@ void Context::layer_clear() {
 // The region's loudest sample to 0 dB: a gain on the pad (the file is not
 // touched), one undo.
 void Context::normalize() {
+    if (stock_sample_mode()) { stock_normalize(); return; } // the stock app's: a new file, "<name>-Normalized" (shell/flatten_jobs.cpp)
     auto* pad = kit_pad(*this, "Normalize");
     if (!pad || refuse_instrument("Normalize")) return;
     float peak = library ? library->peak(pad->sample, pad->start, pad->end) : -1.0f;

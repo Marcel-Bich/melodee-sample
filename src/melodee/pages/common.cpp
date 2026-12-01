@@ -12,6 +12,7 @@
 #include "melodee/model/print.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/step_sounds.h"
+#include "melodee/shell/stock_chop.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/midi_ports.h"
 #include "melodee/shell/midi_config_rows.h"
@@ -725,7 +726,10 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "PLAY";
         c.value = b.value >= int(LayerPlay::Cc) ? "CC " + juce::String(b.value - int(LayerPlay::Cc) + 1) : name_case(juce::String(layer_play_name(LayerPlay(b.value))));
         break;
-    case Kind::ChopMode: c.label = "CHOP TYPE"; c.value = chop_mode_name(ChopMode(b.value)); break;
+    case Kind::ChopMode: // id 1: the stock app's five (shell/stock_chop.h)
+        c.label = "CHOP TYPE";
+        c.value = b.id == 1 ? stock_chop_name(unsigned(std::max(b.value, 0))) : chop_mode_name(ChopMode(b.value));
+        break;
     case Kind::ChopAmount: {
         auto mode = ChopMode(b.id);
         c.label = mode == ChopMode::Threshold ? "THRESHOLD" : mode == ChopMode::Regions || mode == ChopMode::Auto ? "SLICES" : "DIVISION";

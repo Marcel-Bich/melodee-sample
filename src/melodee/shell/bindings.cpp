@@ -30,6 +30,7 @@
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/sample_mode.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/stock_chop.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/step_edit.h"
@@ -1036,7 +1037,11 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         static const int lows[] {0, 2, 0, 0, 0}, highs[] {100, int(max_slices), int(beat_divisions) - 1, 0, int(auto_counts) - 1};
         unsigned mode = unsigned(ui.chop_mode);
         Binding amount {};
-        if (mode < unsigned(ChopMode::Count) && ChopMode(mode) != ChopMode::Manual)
+        if (stock_sample_mode()) { // the stock app's: Shift + K3 Threshold on Threshold only, else K3's type as without Shift
+            amount = ui.chop_mode == ChopMode::Threshold ? Binding {Kind::ChopAmount, int32_t(mode), 0, 100, ui.chop_amount[mode]}
+                                                         : Binding {Kind::ChopMode, 1, 0, int(stock_chop_types) - 1,
+                                                                    int(stock_chop_type(ui.chop_mode, ui.chop_amount[size_t(ChopMode::Regions)]))};
+        } else if (mode < unsigned(ChopMode::Count) && ChopMode(mode) != ChopMode::Manual)
             amount = {Kind::ChopAmount, int32_t(mode), lows[mode], highs[mode], ui.chop_amount[mode]};
         return {Binding {Kind::ChopZoom, 0, 0, zoom_top, ui.chop_zoom}, Binding {Kind::ChopZoom, 1, 0, zoom_top, ui.chop_zoom}, amount};
     }
@@ -1326,6 +1331,8 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::Chop: { // K1 the slice's start, K2 its end (the neighbours' end and start with them), K3 the type
         uint32_t frames = ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].frames : 0;
         Binding type {Kind::ChopMode, 0, 0, int(ChopMode::Count) - 1, int(ui.chop_mode)};
+        if (stock_sample_mode()) // the stock app's five types (id 1: shell/stock_chop.h)
+            type = {Kind::ChopMode, 1, 0, int(stock_chop_types) - 1, int(stock_chop_type(ui.chop_mode, ui.chop_amount[size_t(ChopMode::Regions)]))};
         unsigned n = ui.chop_slice;
         if (!frames || n >= ui.slices.count) return {Binding {}, Binding {}, type};
         const auto& sl = ui.slices; // in frames; zoomed in, each pot turns across the view on screen

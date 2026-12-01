@@ -417,6 +417,7 @@ void soft(Context& c, int key) {
             auto& ui = c.ui;
             uint32_t frames = ui.chop_sample < sample_slots ? c.project.samples[ui.chop_sample].frames : 0;
             if (ui.slices.split(ui.chop_slice, frames)) {
+                if (stock_sample_mode()) ui.chop_mode = ChopMode::Manual; // the stock app's: a slice edited makes the type Manual
                 unsigned cut = ui.chop_slice + 1u; // the new cut, onto a zero crossing with Zero Snap on
                 ui.slices.move_start(cut, c.zero_cut(ui.slices.start[cut]), frames);
                 ui.chop_hand.pin(ui.slices.start[cut]); // a cut by hand: it stays through a new chop
@@ -428,6 +429,7 @@ void soft(Context& c, int key) {
             c.chop_change(ui.chop_slice - 1u, [&c] { // slice hits on the one before and after: asked first (issue 24)
                 auto& ui = c.ui;
                 if (ui.chop_slice == 0 || ui.chop_slice >= ui.slices.count) return;
+                if (stock_sample_mode()) ui.chop_mode = ChopMode::Manual;
                 ui.chop_hand.take_out(ui.slices.start[ui.chop_slice]); // a new chop leaves it out
                 ui.slices.remove(ui.chop_slice);
                 ui.chop_slice = uint8_t(ui.chop_slice - 1);

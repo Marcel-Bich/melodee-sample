@@ -37,6 +37,7 @@
 #include "melodee/shell/shell.h"
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/stock_chop.h"
 #include "melodee/shell/pad_gap.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/shell/slices_to_pads.h"
@@ -147,6 +148,7 @@ bool Context::autosave() {
 // app keeps one; the project's own file is written only by SAVE.
 void Context::autosave_temp() {
     if (!store) return;
+    keep_chop(); // the stock app writes Chop's slices into the temp project's copy of the sample as it goes
     PluginStates states;
     if (plugins) states = plugins->states();
     store->save_temp(melodee::save_project(project, patterns, &states, &prints), temp_serial);
@@ -358,6 +360,7 @@ void Context::open(PageId page) {
     }
     if (page != ui.page) punch_release(); // a pad held over a page change would never let go
     if (page != ui.page && ui.page == PageId::Chop) for (unsigned n = 0; n < 16; ++n) slice_release(n); // and a slice hit held (issue 24)
+    if (page != PageId::Stage && page != PageId::Chop) ui.chop_held = false; // the stock app's Chop mode ends with Sample mode
     if (page == PageId::Tracks || page == PageId::Sends) page = PageId::Mixer; // gone with the mixer (docs/MIXER_PLAN.md step 6)
     if (page != PageId::Stage && page != PageId::Plugins && page != PageId::Samples && page != PageId::Record)
         ui.new_for = -1; // an empty track's Stage left: no going back to where it was picked
@@ -1016,6 +1019,19 @@ void Context::apply(const Binding& b, int value) {
         break;
     }
     case Kind::ChopMode: // the same type again (a pot's noise): nothing, the cuts as they are
+        if (b.id == 1) { // the stock app's five (shell/stock_chop.h): a type, and Regions' count with it
+            const unsigned type = unsigned(std::clamp(value, 0, int(stock_chop_types) - 1));
+            if (type == stock_chop_type(ui.chop_mode, ui.chop_amount[size_t(ChopMode::Regions)])) break;
+            chop_change(0, [this, type] {
+                ui.chop_mode = stock_chop_mode(type);
+                if (ui.chop_mode == ChopMode::Regions) ui.chop_amount[size_t(ChopMode::Regions)] = stock_chop_regions(type);
+                ui.chop_hand.clear(); // the stock app's types cut afresh: no cut by hand kept
+                rechop();
+                ui.settings.chop_mode = uint8_t(ui.chop_mode); // the next sample with no chop of its own opens on it
+                settings_save_at = std::max<uint32_t>(now, 1) + 1000;
+            });
+            break;
+        }
         if (ChopMode(value) == ui.chop_mode) break;
         chop_change(0, [this, value] { // slice hits on any slice: asked first (issue 24)
             ui.chop_mode = ChopMode(value); rechop();
@@ -1028,6 +1044,7 @@ void Context::apply(const Binding& b, int value) {
         chop_change(0, [this, value] { ui.chop_amount[size_t(ui.chop_mode) % ui.chop_amount.size()] = value; rechop(); });
         break;
     case Kind::ChopStart: case Kind::ChopEnd: { // a cut moved by hand: it stays through a new chop by type or amount (in frames)
+        if (stock_sample_mode()) ui.chop_mode = ChopMode::Manual; // the stock app's: a slice edited makes the type Manual
         auto was = chop_view(project, ui);
         uint32_t frames = chop_frames(project, ui), at = std::min(uint32_t(value), frames);
         if (!exact_cut) at = zero_cut(at); // onto a zero crossing near where the pot is
@@ -2270,6 +2287,8 @@ Slices Context::type_chop(bool* capped) const {
         const auto read = chop_cut_slot() == ui.chop_sample ? loaded : library->slot(chop_cut_slot());
         return auto_chop(read.autos, auto_slice_count(amount), ui.chop_from, ui.chop_to, loaded.frames, read.hits, read.hit_count, read.beats, capped);
     }
+    if (ui.chop_mode == ChopMode::Regions && stock_sample_mode()) // the stock app's even steps, not moved onto a crossing
+        return stock_regions(ui.chop_from, ui.chop_to, loaded.frames, unsigned(std::max(amount, 1)));
     return chop(ui.chop_mode, amount, ui.chop_from, ui.chop_to, loaded.frames, loaded.hits, loaded.hit_count, project.tempo, &loaded.beats, capped);
 }
 

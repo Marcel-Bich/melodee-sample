@@ -7,6 +7,8 @@
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
 #include "melodee/model/song_steps.h"
+#include "melodee/shell/stock_chop.h"
+#include "melodee/shell/stock_edit_name.h"
 #include "melodee/model/jam_log.h"
 #include "melodee/engine/macros.h"
 #include <sstream>
@@ -1673,6 +1675,33 @@ void button_remap() {
                 app_profile().stock_steps = false;
                 CHECK(stage_bindings(kp, u, kpat, false)[0].kind == Binding::Kind::PadFAttack);
                 stage_go(u, 0, 0);
+            }
+            { // Chop as the stock app's (shell/stock_chop.h, stock_edit_name.h; sample-purist FINDINGS "Chop, Normalize and
+              // Flatten"): K3's five types at the stock run's CCs, Shift + K3 Threshold on Threshold only, Regions' cuts,
+              // and the names of Normalize's and Resample Pad's files.
+                UiState c; c.track = 0; c.page = PageId::Chop; c.chop_sample = 0; c.settings.full_features = false;
+                c.chop_mode = ChopMode::Regions; c.chop_amount[size_t(ChopMode::Regions)] = 8;
+                c.slices = stock_regions(0, 0, 44100, 8);
+                const auto k3 = page_bindings(kp, c, kpat)[2];
+                CHECK(k3.kind == Binding::Kind::ChopMode && k3.id == 1 && k3.max == 4 && k3.value == 2);
+                CHECK(k3.at(0) == 0 && k3.at(10) == 0 && k3.at(20) == 1 && k3.at(45) == 1 && k3.at(60) == 2 && k3.at(75) == 2 && k3.at(90) == 3 && k3.at(110) == 3 && k3.at(120) == 4);
+                CHECK(page_bindings(kp, c, kpat, true)[2].kind == Binding::Kind::ChopMode); // Regions: Shift + K3 the type
+                c.chop_mode = ChopMode::Threshold;
+                const auto threshold = page_bindings(kp, c, kpat, true)[2];
+                CHECK(threshold.kind == Binding::Kind::ChopAmount && threshold.max == 100 && threshold.at(64) == 50);
+                CHECK(stock_chop_type(ChopMode::Regions, 16) == 3 && stock_chop_type(ChopMode::Beats, 4) == 0 && stock_chop_mode(4) == ChopMode::Manual
+                      && stock_chop_regions(1) == 4 && std::string(stock_chop_name(2)) == "Regions 8");
+                const auto r8 = stock_regions(0, 0, 176400, 8), r16 = stock_regions(0, 0, 176400, 16), r4 = stock_regions(0, 0, 176400, 4);
+                CHECK(r8.count == 8 && r8.start[1] == 22049 && r8.start[7] == 154343 && r8.end(7, 176400) == 176400 && r8.end(0, 176400) == 22049);
+                CHECK(r16.count == 16 && r16.start[15] == 165360 && r4.count == 4 && r4.start[3] == 132297);
+                std::vector<std::string> files;
+                auto taken = [&](const std::string& n) { return std::find(files.begin(), files.end(), n) != files.end(); };
+                CHECK(stock_edit_name("PT Steps", "-Normalized", taken) == "PT Steps-Normalized");
+                files = {"PT Steps-Normalized"};
+                CHECK(stock_edit_name("PT Steps-Normalized", "-Normalized", taken) == "PT Steps-Normalized-001");
+                files.push_back("PT Steps-Normalized-001");
+                CHECK(stock_edit_name("PT Steps-Normalized-001", "-Normalized", taken) == "PT Steps-Normalized-002");
+                CHECK(stock_edit_name("PT Tone", "-Flattened", taken) == "PT Tone-Flattened" && stock_edit_name("a/b", "-Flattened", taken) == "a-b-Flattened");
             }
             app_profile().stock_sample_mode = false;
             CHECK(stage_bindings(kp, u, kpat, false)[2].min > 0); // Melodee's: from the start up (a turn lets go of the lock)

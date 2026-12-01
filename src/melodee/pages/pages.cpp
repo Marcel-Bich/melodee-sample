@@ -7,6 +7,7 @@
 namespace melodee {
 
 PadJob pad_job(const UiState& ui) {
+    if (ui.chop_held && ui.page == PageId::Stage) return page_spec(PageId::Chop).pad; // the stock app's Chop mode: slices on every Sample mode page
     return page_spec(ui.page).pad;
 }
 

@@ -207,6 +207,7 @@ public:
     void normalize();         // Shift + B2 on Trim: the region's loudest point to 0 dB, one undo
     void keep_chop();         // Chop's slices as its sample's chop, written into the WAV when changed: before its region changes or a save
     void write_chops();       // every chop changed since, into its sample's WAV file (shell/mpc_wav_slices.h), off this thread
+    std::string chop_file(const std::string& path) const; // the file a sample's chop goes into ("": none yet)
     unsigned free_unused_samples(); // roadmap P3, as the project is saved: slots nothing uses any more freed; how many
     bool restore_chop();      // the sample's chop (its WAV's slices, or changed here), whatever the pad's region; false: none
     void layer_load();        // Shift + B1 on Layers (roadmap P3): Samples, its Push onto the layer in hand
@@ -499,10 +500,15 @@ public:
     // in hand once into Samples/Flattened/<sample> FLAT.wav on the print engine, and once the file is read it plays on
     // that pad with the values it baked back as a new pad has them, its chain empty and its baked Motion lanes gone:
     // one undo. Shift + B1 again while it renders calls it off. flatten_from: the pad as it was when it started.
+    // The stock app's Resample Pad and Normalize (app_profile stock_sample_mode): the file made in the temp project's
+    // folder as "<name>-Flattened" (the pad's volume, pan and Knob FX in it, the tail asked) or "<name>-Normalized" (the
+    // region up to 0 dB), and the pad on it, every pad of the kit on the sample for Normalize; one undo.
     void flatten_pad();
+    void stock_normalize();
     void flatten_tick();
     void flatten_landed();
-    struct FlattenFrom { uint8_t track = 0, pad = 0; PadSound sound {}; Chain chain {}; unsigned tempo = 0; bool loop = false; uint32_t loop_start = 0; };
+    struct FlattenFrom { uint8_t track = 0, pad = 0; PadSound sound {}; Chain chain {}; unsigned tempo = 0; bool loop = false; uint32_t loop_start = 0;
+                         bool stock = false, normalize = false; };
     FlattenFrom flatten_from;
     // A MIDI track's instrument outside (engine/external_notes.h): the job under way is one; the input whose sound
     // the input's ring and meter are given while the sheet is on a MIDI track or its job runs (-1: Input Config's own).

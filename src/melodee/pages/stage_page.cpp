@@ -1230,7 +1230,7 @@ void soft(Context& c, int key) {
     if (c.ui.shift && (page.kind == StageKind::Trim || stock_kit) && c.track().engine == EngineKind::Sampler && !zones) {
         if (key == 0) c.toggle_loop_lock(); // Shift + B1, as on the MPC's Trim
         if (key == 1) c.normalize();        // Shift + B2
-        if (key == 2 && stock_kit) { if (c.pad().used()) ask(c, UiState::Ask::Flatten, 0); } // Shift + B3 FLATTEN: the tail asked first
+        if (key == 2 && stock_kit) { if (c.pad().used()) ask(c, UiState::Ask::Flatten, c.ui.flatten_tail); } // Shift + B3 FLATTEN: the tail asked first, the last one offered
         else if (key == 2) c.open_stems_sheet(); // Shift + B3: the pad's sample into its stems
         return;
     }
@@ -1253,6 +1253,10 @@ void soft(Context& c, int key) {
         return;
     }
     if (stage_opens_edit(c.track(), unsigned(key))) { c.open(PageId::Edit); return; } // a MIDI track's B3 EDIT
+    if (c.ui.chop_held && key == 0 && c.track().engine == EngineKind::Sampler) { // the stock app's Chop mode: B1 Chop, Mix, Amp Env
+        const auto at = stage_at(c.ui, c.track(), stage_skip(c.project, c.ui, c.track()));
+        if (at.group != 0 || at.sub + 1 >= stage_count(stage_table(c.track().engine), 0)) { c.open(PageId::Chop); return; }
+    }
     stage_press(c.ui, c.track(), unsigned(key), stage_skip(c.project, c.ui, c.track()));
 }
 

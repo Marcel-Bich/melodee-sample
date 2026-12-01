@@ -1090,4 +1090,7 @@ void ProjectStore::scan() {
     changes.fetch_add(1, std::memory_order_release);
 }
 
+const char* stock_temp_data() { return temp_data; }
+std::string mpc_data_folder(const std::string& project) { return data_folder_of(project); }
+
 } // namespace melodee
