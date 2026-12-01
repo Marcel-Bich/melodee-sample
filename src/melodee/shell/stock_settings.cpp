@@ -179,6 +179,8 @@ void read(const std::string& xml, Settings& s) {
     if (level >= 0 && level <= 1) s.click_level = uint8_t(std::lround(level * 100));
     const int bars = number(xml, "ProjectDefaults.defaultSequenceLengthBars", -1);
     if (bars >= 1 && bars <= 128) s.stock_sequence_bars = uint8_t(bars);
+    const double fresh = real(xml, "ProjectDefaults.defaultTempo", -1);
+    if (fresh >= 30 && fresh <= 300) s.stock_sequence_tempo = uint16_t(std::lround(fresh * 10));
     const int beats = number(xml, "ProjectDefaults.defaultTimeSignatureNumerator", -1);
     if (beats >= 1 && beats <= 32) s.stock_signature_beats = uint8_t(beats);
     const int unit = number(xml, "ProjectDefaults.defaultTimeSignatureDenominator", -1); // 2 a quarter (factory), 3 an eighth

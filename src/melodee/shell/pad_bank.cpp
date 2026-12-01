@@ -92,7 +92,7 @@ void pad_bank_button(Context& c, bool pressed) {
     if (!pad_bank_tap(ui, c.now)) return; // held (for a track, a jump, a copy, or just long): no step; only a tap steps
     if (ui.shift) ui.shift_used = true;
     if (ui.page == PageId::TimeCorrect && ui.tc_groove_held && !ui.seq_held) { step_groove_bank(c, ui.shift ? -1 : 1); return; } // B2 GROOVE held
-    if (ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes) { step_pattern_bank(c, ui.shift ? -1 : 1); return; } // the patterns' bank (Seq's layer)
+    if (ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes || (ui.page == PageId::Song && stock_song())) { step_pattern_bank(c, ui.shift ? -1 : 1); return; } // the patterns' bank (Seq's layer)
     if (ui.page == PageId::Punch) { c.step_punch_bank(ui.shift ? -1 : 1); return; } // the next bank of punches
     if (ui.page == PageId::Mixer) { ui.mixer_bank = ui.mixer_bank ? 0 : 1; return; } // the tracks, or the submixes, buses, input and master
     if (ui.page == PageId::Song && !ui.song_export && !ui.jam_sheet) { song_view_all(c); return; } // issue 60: every lane, or the track's

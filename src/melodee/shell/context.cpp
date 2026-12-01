@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/stock_seq.h"
+#include "melodee/shell/stock_song.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/packs.h"
 #include "melodee/shell/motion_points.h"
@@ -1521,7 +1522,10 @@ void Context::finish_name() {
         library->write_bank(text, set.banks.size() == 1 ? melodee::save_bank(set.banks[0].bank) : save_banks(set));
         break;
     }
-    case NameTarget::Mixdown: mixdown(text); break;
+    case NameTarget::Mixdown:
+        if (stock_song()) mixdown_internal = e.internal; // the stock app's: the place kept for the next
+        mixdown(text);
+        break;
     case NameTarget::Scene: project.scenes[name_scene_at % pattern_count].set_name(text.c_str()); dirty = true; break; // roadmap P5
     case NameTarget::Track: { // one undo step: the name alone, nothing sent to the engine
         auto& tr = project.tracks[name_track_at % track_count];
@@ -1792,6 +1796,7 @@ void Context::record_launch(unsigned t, unsigned p) {
 // Each bar the clips being written grow by one, so the song always holds the
 // bar after the one playing; past 128 bars (max_bars) a new clip carries on.
 void Context::song_tick() {
+    if (stock_song()) stock_song_follow(*this);
     bool on = ui.recording && host.song_playing();
     if (!on) {
         if (recording_tracks) finish_launches();
@@ -2634,7 +2639,12 @@ void Context::send_click() {
 void Context::play(bool external) {
     if (host.playing()) return;
     if (ui.jam_sheet && ui.page == PageId::Song && !external) { audition_jam(); return; } // JAMS: the picked jam
-    played_song = ui.page == PageId::Song;
+    if (stock_song() && ui.page == PageId::Song && !external && project.stock_song.count) { // the stock app's: from the first step
+        played_song = true; song_started = 0; ui.span_count = 0;
+        stock_song_play(*this, false, false);
+        return;
+    }
+    played_song = ui.page == PageId::Song && !stock_song();
     if (played_song) song_started = ui.song_cursor;
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
@@ -2656,6 +2666,12 @@ void Context::fill(bool on) {
 // Shift + Play: on from where it stopped (or where the wheel moved it on Patterns).
 void Context::play_continue(bool external) {
     if (host.playing()) return;
+    if (stock_song() && ui.page == PageId::Song && !external && project.stock_song.count) { // the stock app's: from the step in hand
+        played_song = true; ui.span_count = 0;
+        stock_song_play(*this, true, false);
+        song_started = host.song_bar();
+        return;
+    }
     if (played_song) song_started = host.song_bar(); // from the bar it stopped in
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
@@ -2790,6 +2806,7 @@ void Context::seq_record() {
 
 // Stop ends playback and recording together; Shift + Play carries on from here.
 void Context::stop() {
+    if (stock_song() && host.song_playing()) ui.song_stopped = true; // the Song page keeps the step it stopped in
     if (!host.playing()) send({Type::AllNotesOff, 255});
     else if (!host.song_playing()) ui.locate = uint32_t(std::max(host.position_of(ui.track), 0));
     ui.rec_armed = false;

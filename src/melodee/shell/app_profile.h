@@ -107,6 +107,11 @@ struct AppProfile {
     // inside it, B1 tapped Preview. Time Correct's pads, All, Q, Shift and Swing as the stock app's, and Note Repeat
     // swung and shifted by them. The project's Rec Quant and Time Correct swing kept in Project::stock_seq.
     bool stock_sequencer = false;
+    // Song as the stock app's (sample-purist docs/PLAN.md, phase 6; shell/stock_song.h): the Song page a list of steps
+    // (Project::stock_song), each a sequence played once at its own tempo, which Melodee's Song plays; Export as a
+    // mixdown (24-bit, Samples/User/Export/<name>.wav inside or on the card, the song and 3 s) or as a new sequence (the
+    // steps' notes end to end with a tempo change at each step).
+    bool stock_song = false;
 };
 
 
@@ -125,6 +130,7 @@ inline bool stock_pad_sound() { return app_profile().stock_pad_sound; }
 inline bool stock_record() { return app_profile().stock_record; }
 inline bool stock_browser() { return app_profile().stock_browser; }
 inline bool stock_sequencer() { return app_profile().stock_sequencer; }
+inline bool stock_song() { return app_profile().stock_song; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

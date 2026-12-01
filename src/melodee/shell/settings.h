@@ -68,6 +68,7 @@ struct Settings {
     // The stock app's Project Defaults an app with app_profile stock_sequencer reads from its settings file (never
     // written, not in Melodee's file): a sequence not made yet's length in bars and time signature.
     uint8_t stock_sequence_bars = 2, stock_signature_beats = 4, stock_signature_unit = 4;
+    uint16_t stock_sequence_tempo = 1280; // and its tempo (tenths: ProjectDefaults.defaultTempo)
     bool full_level() const { return pad_response == 3; }
     // Shift + Pad 1: full level on, or back to the curve it came from.
     void toggle_full_level() {

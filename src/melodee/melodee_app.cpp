@@ -10,6 +10,7 @@
 #include "drivers/power_button.h"
 #include "drivers/sd_update.h"
 #include "melodee/shell/app_profile.h"
+#include "melodee/shell/stock_song.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
 #include "melodee/pages/page.h"
@@ -78,6 +79,7 @@ MelodeeApp::MelodeeApp()
         host.use_stock_launch();
         melodee::set_feel_grid(melodee::sixteenth_ticks);
     }
+    if (melodee::stock_song()) host.use_stock_song_tail(melodee::stock_mixdown_tail); // the song's mixdown as the stock app's (shell/stock_song.h)
     // MIDI played by hand goes out as the audio thread emits it, not at the MIDI loop's next pass.
     host.set_hand_waker([](void* app) { static_cast<MelodeeApp*>(app)->session().wake_midi(); }, this);
     // The card's settings now, not first on the service thread: the runtime opens the audio device with

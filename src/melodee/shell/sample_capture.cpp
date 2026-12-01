@@ -94,6 +94,24 @@ void SampleLibrary::drain_render() {
                     stems_done_.store(-1, std::memory_order_release);
                     finish(top.empty() ? "Mixdown: no card" : "Mixdown: cannot write");
                 }
+            } else if (render_job.to_file && render_job.path[0]) { // an app's own file (the stock app's Export): replaced
+                std::error_code error;
+                render_path = render_job.path;
+                fs::create_directories(fs::path(render_path).parent_path(), error);
+                fs::remove(render_path, error);
+                render_file.set_dither(false);
+                bool opened = render_file.open(render_path, render_rate, render_job.bits);
+                if (opened && render_job.lead) { // silence first, as the stock app's file starts
+                    std::vector<float> quiet(size_t(render_job.lead) * 2, 0.0f);
+                    opened = render_file.add(quiet.data(), render_job.lead);
+                }
+                if (!opened) {
+                    render_file.close();
+                    fs::remove(render_path, error);
+                    render_path.clear();
+                    render_file.set_dither(true);
+                    finish("Mixdown: cannot write");
+                }
             } else if (render_job.to_file) {
                 std::string top = card();
                 std::error_code error;
@@ -186,6 +204,7 @@ void SampleLibrary::drain_render() {
             return;
         }
         bool kept = render_file.close() && state == Bounce::State::Done && render_file.frames() > 0;
+        render_file.set_dither(true); // an app's own file's plain values were for it alone
         if (!kept) {
             std::error_code error;
             fs::remove(render_path, error);
