@@ -80,7 +80,7 @@ void Shell::autosave_tick(uint32_t now) {
                || ui.auto_sheet.sampling || ui.auto_sheet.checking || (store_ && store_->exporting());
     f.sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || card_owns_controls(ui) || ui.update.phase != 0;
     f.loading = ui.loading || context_.samples_to_load < sample_slots;
-    f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || ui.page == PageId::Record || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
+    f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || (ui.page == PageId::Record && !stock_record()) || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
     const bool stock = app_profile().stock_projects; // the MPC's own projects: only SAVE writes them; the background save
     if (stock) f.dirty = f.dirty && temp_for_ != last_input_; // goes to the stock app's temp project, once after each input
     f.failed = autosave_failed_;

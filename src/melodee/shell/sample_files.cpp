@@ -21,6 +21,7 @@
 // Melodee writes only to the card: Trim and Extract go to Samples/Edits;
 // without a card they stay in memory for the session.
 #include "melodee/engine/engine_host.h"
+#include "melodee/engine/sampler.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/card_paths.h"
 #include "melodee/shell/context.h"
@@ -30,6 +31,7 @@
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/history.h"
 #include "melodee/shell/project_store.h"
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <cstring>
@@ -416,7 +418,7 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
         ui.rec_cued = false;
         auto& p = patterns.at[t % track_count][track.pattern % pattern_count];
         Event e;
-        e.tick = 0; e.length = 4; e.key = uint8_t(kit % sampler_pads); e.velocity = 127;
+        e.tick = 0; e.length = 4; e.key = uint8_t(sampler_first_note + kit % sampler_pads); e.velocity = 127;
         if (p.add(e)) sync_pattern(t % track_count, track.pattern % pattern_count);
         if (host.playing() && t % track_count == ui.track && kit / 16 == track.bank % sampler_banks) { play_pad(kit % 16, 127, true); play_pad(kit % 16, 0, false); }
         return;
@@ -513,11 +515,17 @@ void Context::browse_tick(uint32_t ms) {
     const auto h = browse_handles(project, b);
     if (!ui.settings.preview || !h.frames) return; // B3 off: nothing heard
     const auto [from, to] = browse_heard(h, b.focus);
-    Command a {Command::Type::Audition, ui.track, 0, 0, int16_t(ui.audition_velocity)};
+    Command a {Command::Type::Audition, ui.track, 0, 0, int16_t(stock_browser() ? 127 : ui.audition_velocity)};
     a.pad.sample = uint16_t(b.slot); a.pad.start = from; a.pad.end = to;
-    a.pad.level = ui.settings.preview_level; // the fader's, on Samples
+    a.pad.level = stock_browser() ? stock_preview_level() : ui.settings.preview_level; // the fader's, on Samples
     send(a);
     previewing = ui.track;
+}
+
+uint8_t Context::stock_preview_level() const {
+    const double v = ui.preview_volume < 0 ? 0.7079457843841379 : ui.preview_volume / 100.0;
+    const double kit = kit_fraction(project.tracks[ui.track % track_count]);
+    return level_of_volume(std::min(1.0, kit > 0 ? v / std::sqrt(kit) : v)); // the kit's straight gain taken back out
 }
 
 void Context::browser_tick() {
@@ -545,9 +553,9 @@ void Context::browser_tick() {
     previews_seen = arrived;
     auto files = library->files();
     if (!here || !ui.settings.preview || ui.files_cursor >= files.size() || files[ui.files_cursor].path != library->previewed()) return;
-    Command a {Command::Type::Audition, ui.track, 0, 0, int16_t(ui.audition_velocity)};
+    Command a {Command::Type::Audition, ui.track, 0, 0, int16_t(stock_browser() ? 127 : ui.audition_velocity)};
     a.pad.sample = uint16_t(preview_slot); a.pad.start = 0; a.pad.end = 0;
-    a.pad.level = ui.settings.preview_level; // the fader's, on Samples
+    a.pad.level = stock_browser() ? stock_preview_level() : ui.settings.preview_level; // the fader's, on Samples
     send(a);
     previewing = ui.track;
 }

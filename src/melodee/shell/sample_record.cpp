@@ -113,6 +113,7 @@ void Context::set_input_tap(bool post) {
 }
 
 bool Context::record_keys() const {
+    if (stock_record()) return false; // the stock app's pads cut the take and end it, whatever the source
     const auto& in = ui.settings.input;
     if (ui.page != PageId::Record || !internal_source(in.source)) return false;
     if (ui.rec_slot < 0 || ui.rec_track != ui.track) return false;

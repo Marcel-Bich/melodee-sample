@@ -1109,6 +1109,7 @@ void SampleLibrary::land(unsigned slot, std::unique_ptr<SampleData> data, unsign
     }
     // Kept and written at its own rate.
     auto failed = keep_capture(*data, rate, path);
+    if (stock_record() && !path.empty() && failed.empty()) { std::error_code mode; fs::permissions(path, fs::perms(0644), mode); } // the stock app's 0644
     if (!path.empty()) { if (failed.empty()) loaded.path = path; else loaded.error = "not saved: " + failed; }
     if (!loaded.path.empty() && uint64_t(data->frames) > uint64_t(stream_seconds) * rate) { // long: from its file, as any long WAV
         scan_wanted.store(true);

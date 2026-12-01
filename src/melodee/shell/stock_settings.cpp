@@ -147,6 +147,7 @@ void read(const std::string& xml, Settings& s) {
     }
     const int fixed = number(xml, "AC5xAudioRecordingProperties.FixedLengthRecordingEnabled", -1);
     if (fixed == 0 || fixed == 1) rec.length = uint8_t(fixed ? rec_seq : rec_free);
+    s.preview = true; // the browser's Preview: on at every start, as the stock app's (the file has no entry for it)
     const int fx = number(xml, "AC5xAudioRecordingProperties.InputEffectsEnabled", -1);
     if (fx == 0 || fx == 1) rec.fx = fx == 1;
 }

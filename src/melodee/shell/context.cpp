@@ -1149,8 +1149,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::PreviewLevel: // the fader on Samples: the preview sounding now glides there, the next starts there
         if (stock_browser() && ui.page == PageId::Samples && b.max == 100) { // the stock app's Preview Vol, hundredths of its 0..1, kept until the app stops
             ui.preview_volume = int8_t(std::clamp(value, 0, 100));
-            ui.settings.preview_level = level_of_volume(value / 100.0);
-            if (previewing >= 0) send({Type::AuditionLevel, uint8_t(previewing), 0, 0, int16_t(ui.settings.preview_level)});
+            if (previewing >= 0) send({Type::AuditionLevel, uint8_t(previewing), 0, 0, int16_t(stock_preview_level())});
             break;
         }
         ui.settings.preview_level = uint8_t(value);
