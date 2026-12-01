@@ -21,7 +21,7 @@
 // place bar sits, the audio
 // device's rate and buffer, whether USB-C's main mix follows the main volume knob, and the MPC's recording toggles
 // (Shift + Pad 4 Count-In, Shift + Pad 10 Rec Quantize), what Double Seq puts in the new half and Input Config (Shift + Sample), and Screen Mirror
-// (the screen as a USB webcam, drivers/screen_mirror.h, and its size), and File sharing (the card as a network drive,
+// (the screen as a USB webcam, or a network stream on firmware 1.4, drivers/screen_mirror.h, and its size), and File sharing (the card as a network drive,
 // drivers/file_share.h). Kept as key=value lines in the
 // `settings` file next to the projects (with the project to open at start).
 namespace melodee {
@@ -143,6 +143,8 @@ struct Settings {
     // Screen Mirror: the screen offered to a computer over USB-C as a webcam, at one of ScreenMirror's sizes, the
     // screen times a whole number (0 320 x 240, 1 640 x 480, 2 1280 x 720, 3 1280 x 960), 30 or 60 fps. Off until
     // asked for: on or off, another size or rate rebinds the USB gadget (about a second without USB audio and MIDI).
+    // Firmware 1.4 has no webcam: the same rows serve an MJPEG stream over the USB-C network instead
+    // (base drivers/mirror_stream.h), shown at melodee.local/mirror (web/web_app.h); no rebind.
     bool mirror = false;
     // File sharing: the card as a network drive (SMB) for the computer on USB-C, at smb://melodee.local, while it is
     // the MPC's (base drivers/file_share.h). On unless turned off; off closes the computer's connection.

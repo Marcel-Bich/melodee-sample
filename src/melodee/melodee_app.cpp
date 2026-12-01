@@ -520,6 +520,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
     frame->mirror_height = session().mirror.height.load(std::memory_order_relaxed);
     frame->mirror_fallback = session().mirror.fallback.load(std::memory_order_relaxed);
     frame->mirror_held = session().mirror.held.load(std::memory_order_relaxed);
+    frame->mirror_network = session().mirror.network.load(std::memory_order_relaxed);
     { // About: how the machine is doing
         auto& m = frame->machine;
         m.cores = machine.cores.load(std::memory_order_relaxed);
@@ -851,6 +852,9 @@ void MelodeeApp::web_service(Hardware& hardware) {
     facts.card_free = machine.card_free.load(std::memory_order_relaxed);
     facts.card_total = machine.card_total.load(std::memory_order_relaxed);
     facts.file_sharing = FileShareState(session().file_share.load()) == FileShareState::Serving;
+    auto mirror_state = MirrorState(session().mirror.state.load());
+    if (session().mirror.network.load() && (mirror_state == MirrorState::Waiting || mirror_state == MirrorState::Streaming))
+        facts.mirror_port = session().mirror.port.load();
     web.publish(facts);
     std::string note;
     if (web.take_note(note)) link.note(note);

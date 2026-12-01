@@ -2464,7 +2464,12 @@ while following.
   then the change waits (IN USE, amber, a lock) until the computer closes
   it, Card Access says CAMERA IN USE (CardNote::Camera) and lends nothing,
   and the USB rate follows later; a restart mid-stream resumes the stream.
-  Kept as `screen_mirror=` and `mirror_size=`. **AUDIO**: sample rate
+  On firmware 1.4 (LoadPin: no webcam module) the same rows serve an MJPEG
+  stream over the USB-C network instead (base `drivers/mirror_stream.h`, port
+  8090: `/` a page, `/stream.mjpg`, `/screen.jpg`; JPEG made by the CPU at
+  quality 90, `drivers/screen_jpeg.h`), with nothing rebound; the web page's
+  `/mirror` goes there, and the line under the rows shows READY or LIVE and
+  melodee.local/mirror. Kept as `screen_mirror=` and `mirror_size=`. **AUDIO**: sample rate
   (44.1, 48, 96 kHz) and audio buffer (256, 384, 512, 768, 1024 frames, shown with the
   delay it makes: longer rides out a busy moment without a crackle, shorter
   is heard sooner) and USB volume (Full, Knob: what a computer records over

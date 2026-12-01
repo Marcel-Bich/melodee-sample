@@ -120,10 +120,14 @@ drawn only at whole sizes of its grid, so its edges stay sharp.
 
 ## Screen Mirror
 
-Screen Mirror needs MPC firmware 1.3.0.12. On firmware 1.4 the rows stay,
-but the computer sees no camera.
+In **SCREEN**, with **Screen mirror** on, a computer connected by USB-C can
+show the MPC's screen. On firmware 1.3.0.12 the MPC is a USB camera. On
+firmware 1.4 it sends the screen over the USB-C network instead: see
+[Over the network](#over-the-network-firmware-14).
 
-In **SCREEN**, with **Screen mirror** on, a computer connected by USB-C sees the MPC as a
+### As a camera (firmware 1.3.0.12)
+
+A computer connected by USB-C sees the MPC as a
 camera named **MPC Sample**. Choose it in any camera app (QuickTime Player,
 OBS, a video call) to show the screen. Macs, Windows and Linux computers
 and iPads with USB-C take it; iPhones do not take USB cameras.
@@ -157,6 +161,27 @@ camera is closed. If Melodee restarts while an app shows the camera, the
 picture stops for a moment and then goes on.
 
 ![Screen Mirror in SCREEN](../images/screens/settingsmirror.png)
+
+### Over the network (firmware 1.4)
+
+Firmware 1.4 does not let apps load the camera's kernel driver, so the MPC
+sends the screen as a video stream over the USB-C network instead:
+
+- In a browser on the computer, open **melodee.local/mirror**. The screen
+  fills the window, its pixels kept sharp.
+- In OBS, add a **Media Source**, turn off **Local File** and enter
+  `http://melodee.local:8090/stream.mjpg` as the input. VLC opens the same
+  address (**File** > **Open Network**).
+
+Apps that only take cameras, such as QuickTime Player or a video call, do
+not see it. OBS's **Virtual Camera** can pass it on to them.
+
+**Resolution** and **Frame rate** work as above; every size is JPEG. The
+MPC makes the pictures itself, only while a browser or an app shows them
+and only when the screen changed. Under the rows: **READY** (nobody
+watching) or **LIVE** (a browser or an app shows it), and the address on
+the right. Nothing reconnects when you turn it on or off or change the
+resolution: USB audio and MIDI go on.
 
 ---
 

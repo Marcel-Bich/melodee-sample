@@ -2643,6 +2643,11 @@ const Preview previews[] {
         s.ui.settings.mirror = true; s.ui.settings.mirror_size = 3; s.ui.settings.mirror_fps = 60;
         s.mirror_state = uint8_t(MirrorState::Streaming); s.mirror_width = 1280; s.mirror_height = 960;
     }},
+    {"settingsmirrornetwork", [](Shell&, Snapshot& s) { // firmware 1.4: no webcam, the stream over the network, a browser showing it
+        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Mirror;
+        s.ui.settings.mirror = true; s.ui.settings.mirror_size = 1; s.ui.settings.mirror_fps = 60;
+        s.mirror_state = uint8_t(MirrorState::Streaming); s.mirror_width = 640; s.mirror_height = 480; s.mirror_network = true;
+    }},
     {"settingsmirrorheld", [](Shell&, Snapshot& s) { // turned off while a computer shows it: it waits for the computer to close the camera
         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Mirror;
         s.ui.settings.mirror = false; s.ui.settings.mirror_size = 3;
