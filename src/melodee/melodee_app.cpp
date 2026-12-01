@@ -74,6 +74,8 @@ MelodeeApp::MelodeeApp()
     if (melodee::stock_sequencer()) { // the stock app's Note Repeat, metronome and RT Swing (shell/stock_seq.h), before the first block
         host.use_stock_repeat();
         host.use_stock_click();
+        host.use_stock_sync();
+        host.use_stock_launch();
         melodee::set_feel_grid(melodee::sixteenth_ticks);
     }
     // MIDI played by hand goes out as the audio thread emits it, not at the MIDI loop's next pass.
