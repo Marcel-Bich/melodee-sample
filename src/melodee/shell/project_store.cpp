@@ -633,7 +633,7 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     auto project = std::make_unique<Project>();
     auto patterns = std::make_unique<PatternBank>();
     MpcImport report;
-    l.error = import_mpc_project(l.bytes, source, *project, *patterns, report, &open->map);
+    l.error = import_mpc_project(l.bytes, source, *project, *patterns, report, &open->map, stock_steps());
     l.bytes.clear();
     if (!l.error.empty()) { l.note = l.error; return; }
     if (source != l.path) // read from the temp project: named after the project it stands for, untitled when none

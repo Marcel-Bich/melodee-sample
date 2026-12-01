@@ -1642,6 +1642,38 @@ void button_remap() {
             kp.samples.edit(0).frames = 44100; kit.pads[0].start = 4410; kit.pads[0].loop_lock = true; // Trim: under Loop Lock, Loop turns Start both ways
             stage_go(u, 0, 0);
             CHECK(stage_bindings(kp, u, kpat, false)[2].kind == Binding::Kind::PadLoopPoint && stage_bindings(kp, u, kpat, false)[2].min == 0);
+            { // Sample mode's values at the stock app's steps (stock_steps): Volume and Kit Volume in hundredths, the 0-127
+              // values, Fine Tune in tens, each pot's CC giving the stock app's value (its stock run); Melodee's cards without.
+                stage_go(u, 0, 1); // Mix
+                CHECK(stage_bindings(kp, u, kpat, false)[0].kind == Binding::Kind::PadLevel);
+                app_profile().stock_steps = true;
+                set_stock_step(kit.pads[0], StockValue::Volume, 50);
+                const auto mix = stage_bindings(kp, u, kpat, false);
+                CHECK(mix[0].kind == Binding::Kind::PadStep && mix[0].id == int(StockValue::Volume) && mix[0].max == 100 && mix[0].value == 50);
+                CHECK(mix[0].at(64) == 50 && mix[0].at(63) == 50 && mix[0].at(3) == 2 && mix[0].at(126) == 99 && mix[0].at(127) == 100);
+                set_kit_stock_step(kit, 43);
+                const auto kit_volume = stage_bindings(kp, u, kpat, true)[1];
+                CHECK(kit_volume.kind == Binding::Kind::KitStep && kit_volume.max == 100 && kit_volume.value == 43);
+                stage_go(u, 0, 2); // Amp Env, a Note On pad: K2 Release
+                set_stock_step(kit.pads[0], StockValue::Attack, 3);
+                const auto amp = stage_bindings(kp, u, kpat, false);
+                CHECK(amp[0].kind == Binding::Kind::PadStep && amp[0].id == int(StockValue::Attack) && amp[0].max == 127 && amp[0].value == 3);
+                CHECK(amp[0].at(64) == 64 && amp[1].id == int(StockValue::Release) && amp[2].id == int(StockValue::VelSense));
+                stage_go(u, 1, 0); // Tune: Fine Tune in tens of cents
+                kit.pads[0].fine = 36;
+                const auto fine = stage_bindings(kp, u, kpat, false)[1];
+                CHECK(fine.kind == Binding::Kind::PadFineStep && fine.min == -9 && fine.max == 9 && fine.value == 4);
+                CHECK(fine.at(64) == 0 && fine.at(63) == 0 && fine.at(70) == 1 && fine.at(100) == 5 && fine.at(32) == -4 && fine.at(126) == 9 && fine.at(3) == -9);
+                stage_go(u, 2, 0); // Filter
+                const auto filter = stage_bindings(kp, u, kpat, false);
+                CHECK(filter[0].id == int(StockValue::Cutoff) && filter[1].id == int(StockValue::Resonance) && filter[2].kind == Binding::Kind::PadFilterType);
+                stage_go(u, 2, 1); // Flt Env
+                const auto fenv = stage_bindings(kp, u, kpat, false);
+                CHECK(fenv[0].id == int(StockValue::FAttack) && fenv[1].id == int(StockValue::FRelease) && fenv[2].id == int(StockValue::FAmount));
+                app_profile().stock_steps = false;
+                CHECK(stage_bindings(kp, u, kpat, false)[0].kind == Binding::Kind::PadFAttack);
+                stage_go(u, 0, 0);
+            }
             app_profile().stock_sample_mode = false;
             CHECK(stage_bindings(kp, u, kpat, false)[2].min > 0); // Melodee's: from the start up (a turn lets go of the lock)
             app_profile() = AppProfile {};

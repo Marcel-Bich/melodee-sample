@@ -121,6 +121,32 @@ Binding filter_second(const PadSound& pad, bool other) {
     bool decay = (pad.play == PadPlay::OneShot) != other;
     return decay ? Binding {Kind::PadFDecay, 0, 0, 100, pad.filter_decay} : Binding {Kind::PadFRelease, 0, 0, 100, pad.filter_release};
 }
+// A kit card under app_profile stock_steps: the value at the stock app's step (model/sampler.h StockValue), Fine Tune
+// in tens of cents, the kit's volume in hundredths; any other card as it is.
+Binding stock_step_card(const Track& track, const Binding& b) {
+    const auto& pad = track.pads[track.last_pad % sampler_pads];
+    auto step = [&](StockValue k) { return Binding {Kind::PadStep, int32_t(k), 0, stock_top(k), stock_step(pad, k)}; };
+    switch (b.kind) {
+    case Kind::PadLevel: return step(StockValue::Volume);
+    case Kind::PadAttack: return step(StockValue::Attack);
+    case Kind::PadDecay: return step(StockValue::Decay);
+    case Kind::PadRelease: return step(StockValue::Release);
+    case Kind::PadVelSense: return step(StockValue::VelSense);
+    case Kind::PadCutoff: return step(StockValue::Cutoff);
+    case Kind::PadResonance: return step(StockValue::Resonance);
+    case Kind::PadFAttack: return step(StockValue::FAttack);
+    case Kind::PadFDecay: return step(StockValue::FDecay);
+    case Kind::PadFRelease: return step(StockValue::FRelease);
+    case Kind::PadFAmount: return step(StockValue::FAmount);
+    case Kind::PadFine: { // the nearest ten
+        const int tens = pad.fine >= 0 ? (pad.fine + 5) / 10 : -((5 - pad.fine) / 10);
+        return Binding {Kind::PadFineStep, 0, -9, 9, std::clamp(tens, -9, 9)};
+    }
+    case Kind::Param: if (b.id == sampler::Level) return Binding {Kind::KitStep, 0, 0, 100, kit_stock_step(track)}; break;
+    default: break;
+    }
+    return b;
+}
 } // namespace
 
 // The mod wheel's lane, as Motion shows it (parity phase 8), and a plug-in track's or a kit's pitch bend.
@@ -735,7 +761,11 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
     const auto& page = stage_page_now(ui, track, stage_skip(project, ui, track));
     using SK = StageKind;
     if (PageId kit = stage_kit_page(page.kind); kit != PageId::Count) {
-        if (stock_sample_mode() && track.engine == EngineKind::Sampler) return stock_kit_cards(project, track, ui, kit, shift_row);
+        if (stock_sample_mode() && track.engine == EngineKind::Sampler) {
+            auto cards = stock_kit_cards(project, track, ui, kit, shift_row);
+            if (stock_steps()) for (auto& c : cards) c = stock_step_card(track, c);
+            return cards;
+        }
         if (shift_row) return page.kind == SK::PadMix ? std::array<Binding, 3> {} : pad_page_shift(project, track, ui, kit);
         auto cards = pad_page_bindings(project, track, ui, kit, false);
         if (page.kind == SK::PadMix && track.pads[track.last_pad % sampler_pads].used()) cards[1] = param(track, sampler::Level); // K2 the kit's volume

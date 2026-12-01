@@ -65,6 +65,11 @@ struct AppProfile {
     // volume; Play's Shift + K3 Offset; Release under Shift on the envelopes of a Note On pad. Chop's B1-B3 open the
     // Sample mode groups (B1 Mix, B2 Tune, B3 Filter), with no CANCEL, PREVIEW or TO PADS.
     bool stock_sample_mode = false;
+    // Sample mode's values at the stock app's steps (core model/sampler.h StockValue; sample-purist docs/PLAN.md, phase
+    // 3): Attack, Decay, Release, Vel Sens, Cutoff, Reso and Depth in 128 steps, Volume and Kit Volume in hundredths
+    // (dB = 40 log10 v + 6), Fine Tune in tens of cents to 90; an .xpj read with them (and Classic wide open kept), SAVE
+    // writing the numbers the stock app writes. Their cards are Binding::Kind::PadStep, PadFineStep and KitStep.
+    bool stock_steps = false;
 };
 
 
@@ -76,6 +81,7 @@ inline AppProfile& app_profile() {
 
 inline bool stock_controls() { return app_profile().stock_controls; }
 inline bool stock_sample_mode() { return app_profile().stock_sample_mode; }
+inline bool stock_steps() { return app_profile().stock_steps; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

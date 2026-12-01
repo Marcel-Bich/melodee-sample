@@ -147,6 +147,9 @@ struct Binding {
         // slot, a CC) 0..127, turning nothing.
         MotionLane,
         NamePlace, // the Name sheet saving a project under stock_projects, K3: where it goes, 0 Internal, 1 the card (External)
+        // Sample mode under app_profile stock_steps: a value of the last pad at the stock app's step (id a StockValue,
+        // core model/sampler.h), its Fine Tune in tens of cents (-9..9), the kit's volume in hundredths (Track::kit_step).
+        PadStep, PadFineStep, KitStep,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter

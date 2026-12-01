@@ -620,6 +620,25 @@ void Context::record_release(int key) {
     }
 }
 
+namespace {
+// The Motion lane a stock step's value (app_profile stock_steps) lands on, in Melodee's units.
+PadParam stock_lane(StockValue k) {
+    switch (k) {
+    case StockValue::Volume: return PadParam::Level;
+    case StockValue::Attack: return PadParam::Attack;
+    case StockValue::Decay: return PadParam::Decay;
+    case StockValue::Release: return PadParam::Release;
+    case StockValue::VelSense: return PadParam::VelocitySense;
+    case StockValue::Cutoff: return PadParam::FilterCutoff;
+    case StockValue::Resonance: return PadParam::FilterResonance;
+    case StockValue::FAttack: return PadParam::FilterAttack;
+    case StockValue::FDecay: return PadParam::FilterDecay;
+    case StockValue::FRelease: return PadParam::FilterRelease;
+    default: return PadParam::FilterAmount;
+    }
+}
+} // namespace
+
 void Context::set_param(unsigned t, int id, int value) {
     auto& tr = project.tracks[t % track_count];
     if (id < 0 || unsigned(id) >= max_params) return;
@@ -1044,6 +1063,23 @@ void Context::apply(const Binding& b, int value) {
     case Kind::PadDecay: pad().decay = uint8_t(value); send_pad(ui.track, t.last_pad); record_pad_motion(PadParam::Decay, value); break;
     case Kind::PadRelease: pad().release = uint8_t(value); send_pad(ui.track, t.last_pad); record_pad_motion(PadParam::Release, value); break;
     case Kind::PadSustain: pad().sustain = uint8_t(value); send_pad(ui.track, t.last_pad); record_pad_motion(PadParam::Sustain, value); break;
+    case Kind::PadStep: { // the stock app's step of a Sample mode value (app_profile stock_steps), Melodee's the nearest
+        const auto k = StockValue(std::clamp(b.id, 0, int(stock_values) - 1));
+        set_stock_step(pad(), k, value);
+        send_pad(ui.track, t.last_pad);
+        record_pad_motion(stock_lane(k), melodee_value(pad(), k));
+        break;
+    }
+    case Kind::PadFineStep: // the stock app's Fine Tune, tens of cents
+        pad().fine = int8_t(std::clamp(value, -9, 9) * 10);
+        send_pad(ui.track, t.last_pad);
+        record_pad_motion(PadParam::Fine, std::clamp(int(pad().fine), -50, 50));
+        break;
+    case Kind::KitStep: // the stock app's Kit Volume, hundredths: the kit's Level the nearest
+        set_param(ui.track, sampler::Level, melodee_of_step(StockValue::Volume, std::clamp(value, 0, 100)));
+        t.kit_step = uint8_t(std::clamp(value, 0, 100));
+        record_motion(sampler::Level, t.params[sampler::Level]);
+        break;
     case Kind::ModWheel: // the fader's mod wheel, recorded as its own lane
         t.wheel = uint8_t(value);
         send({Type::Wheel, ui.track, 0, 0, int16_t(value * 1000 / 127)});
