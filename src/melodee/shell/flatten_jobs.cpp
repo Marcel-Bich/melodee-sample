@@ -42,6 +42,13 @@ std::string flatten_base(const SampleRef& ref) {
     return base.empty() ? std::string("SAMPLE") : base;
 }
 
+// A sample's name as the stock app's project lists it: its file's name less the extension (the library's own name is
+// set in capitals and cut short), else its name here.
+std::string stock_name(const SampleRef& ref) {
+    const std::string stem = ref.path[0] ? fs::path(ref.path).stem().string() : std::string();
+    return stem.empty() ? std::string(ref.name) : stem;
+}
+
 // The file of an edit's new sample as the stock app writes it (shell/stock_edit_name.h), in the temp project's folder;
 // a name is taken by a file there in any case. Empty: no free name.
 std::string stock_edit_path(const std::string& name, const std::string& suffix) {
@@ -87,7 +94,7 @@ void Context::flatten_pad() {
     const bool stock = stock_sample_mode(); // the stock app's Resample Pad: "<name>-Flattened" in the temp project's folder
     std::string path;
     if (stock) {
-        path = stock_edit_path(ref.name, "-Flattened");
+        path = stock_edit_path(stock_name(ref), "-Flattened");
     } else {
         const std::string root = library->root();
         if (root.empty()) { notice("No card"); return; }
@@ -136,7 +143,7 @@ void Context::stock_normalize() {
     if (ui.flatten_track >= 0 || printer->busy()) { notice("A print is under way"); return; }
     const auto& ref = project.samples[sound.sample % sample_slots];
     if (!ref.frames || ref.path[0] != '/') { notice("Normalize: still loading"); return; }
-    const std::string path = stock_edit_path(ref.name, "-Normalized");
+    const std::string path = stock_edit_path(stock_name(ref), "-Normalized");
     if (path.empty()) { notice("Normalize: no free name"); return; }
     PrintJob job;
     job.project_path = project_path;
@@ -200,7 +207,7 @@ void Context::flatten_landed() {
             continue;
         }
         std::snprintf(ref.path, sizeof(ref.path), "%s", loaded.path.c_str());
-        std::snprintf(ref.name, sizeof(ref.name), "%s", loaded.name.c_str());
+        std::snprintf(ref.name, sizeof(ref.name), "%s", flatten_from.stock ? fs::path(loaded.path).stem().string().c_str() : loaded.name.c_str()); // the stock app's: the file's name as it is
         ref.frames = loaded.frames;
         ref.root = loaded.root;
         close_gesture(); // a pot's turns came before it

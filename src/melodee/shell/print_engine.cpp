@@ -1212,6 +1212,7 @@ FlattenResult PrintEngine::flatten_one(const PrintJob& job, const std::array<con
     }
     written = wav.close() && written;
     if (!written) { fs::remove(job.flatten_path, e); r.error = "cannot write " + fs::path(job.flatten_path).filename().string(); return r; }
+    if (stock) fs::permissions(job.flatten_path, fs::perms(0644), e); // as the stock app leaves its samples
     r.loop = made.loop_at >= 0;
     r.loop_start = r.loop ? model_frames_of(uint64_t(made.loop_at), rate) : 0;
     r.frames = model_frames_of(made.left.size(), rate);
@@ -1263,6 +1264,7 @@ FlattenResult PrintEngine::normalize_one(const PrintJob& job) {
     }
     written = wav.close() && written;
     if (!written) { fs::remove(job.flatten_path, e); r.error = "cannot write " + fs::path(job.flatten_path).filename().string(); return r; }
+    fs::permissions(job.flatten_path, fs::perms(0644), e); // as the stock app leaves its samples
     r.frames = uint32_t(std::llround(frames / scale));
     r.seconds = since(t0);
     return r;
