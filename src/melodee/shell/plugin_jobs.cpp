@@ -13,6 +13,7 @@
 // of the rest, so undo, a project switch or a removed effect need nothing more.
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/delete_jobs.h"
 #include "melodee/engine/effect_info.h"
@@ -414,6 +415,7 @@ void Context::plugins_tick(uint32_t at) {
         if (const auto at = plugin_screen_place(project, ui); at.entry >= 0) {
             view.entry = uint8_t(at.entry);
             view.area = at.area;
+            view.rows = at.area ? app_profile().plugin_strip_rows : app_profile().plugin_page_rows;
             view.shift = ui.shift;
             view.playing = host.playing();
             view.colour = ui::track_colour(ui.track).getARGB() & 0xffffffu;

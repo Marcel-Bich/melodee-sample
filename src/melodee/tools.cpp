@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/tools.h"
 #include "melodee/plugin/clap_instance.h"
+#include "melodee/shell/app_profile.h"
 #include <sample_host/companion_host.h>
 #include "melodee/plugin/companion_screen.h"
 #include "melodee/plugin/vst2_instance.h"
@@ -1031,7 +1032,7 @@ void keygroup_scene(Snapshot& s, StageKind kind, bool wav = false) {
 // A stand-in plug-in's own picture for the previews (plugin/plugin_screen.h), drawn here with JUCE as a plug-in would
 // draw its own: its name, a wave and three knobs in its own colours, so the pages around it can be seen.
 ScreenPicturePtr preview_screen(unsigned entry, uint8_t area) {
-    const int w = int(picture_width), h = int(area ? picture_strip_rows : picture_page_rows);
+    const int w = int(picture_width), h = int(area ? app_profile().plugin_strip_rows : app_profile().plugin_page_rows);
     juce::Image image(juce::Image::ARGB, w, h, true);
     {
         juce::Graphics g(image);
@@ -3895,11 +3896,11 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
     std::snprintf(panel.name, sizeof(panel.name), "%s", plugin->getName().toRawUTF8());
     std::snprintf(panel.format, sizeof(panel.format), "%s", clap ? "CLAP" : "VST2");
     panel.has_screen = panel.screen = true;
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0u);
     sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
-    frame.height = picture_page_rows;
+    frame.height = app_profile().plugin_page_rows;
     frame.stride = picture_width;
     frame.redraw_all = 1;
     frame.colour = ui::track_colour(s->ui.track).getARGB() & 0xffffffu;
@@ -3940,8 +3941,10 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
         auto picture = std::make_shared<ScreenPicture>();
         picture->entry = 0;
         picture->serial = ++serial;
-        picture->pixels.resize(canvas.size());
-        for (size_t n = 0; n < canvas.size(); ++n) picture->pixels[n] = canvas[n] | 0xff000000u;
+        picture->width = uint16_t(frame.width);
+        picture->height = uint16_t(frame.height);
+        picture->pixels.resize(size_t(frame.width) * frame.height);
+        for (size_t n = 0; n < picture->pixels.size(); ++n) picture->pixels[n] = canvas[n] | 0xff000000u;
         s->plugin_picture = picture;
         screen->screenControls(controls);
         for (unsigned k = 0; k < 3; ++k) {
@@ -4040,11 +4043,11 @@ int companion_pair(const char* path, const std::string& folder) {
     if (!companion_package(*a, folder, pack)) return 1;
     CompanionHost helper;
     CompanionScreen sa(*a, helper, pack, 1), sb(*b, helper, pack, 2);
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0u);
     sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
-    frame.height = picture_page_rows;
+    frame.height = app_profile().plugin_page_rows;
     frame.stride = picture_width;
     frame.redraw_all = 1;
     for (auto& p : frame.pots) p = -1;
@@ -4100,11 +4103,11 @@ int companion_render(const char* path, const std::string& out, const char* folde
         screen = std::make_unique<CompanionScreen>(*plugin, *helper, std::move(pack), 1);
     }
     plugin->prepareToPlay(48000.0, 256);
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0u);
     sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
-    frame.height = picture_page_rows;
+    frame.height = app_profile().plugin_page_rows;
     frame.stride = picture_width;
     for (auto& p : frame.pots) p = -1;
     std::ofstream raw(out + ".raw", std::ios::binary | std::ios::trunc);

@@ -126,6 +126,12 @@ struct AppProfile {
     // page always, elsewhere while the mode is on); its pads the kit's routes through the submix (PadSound::stock_direct,
     // all 128: with all on, a pad leaves that pad alone on; B2 all on), B3 the insert off.
     bool stock_knob_fx = false;
+    // The rows a plug-in's own screen gets (sdk/sample-plugin-sdk, sample_screen.h): its page under B1-B3 and an
+    // effect's strip under the chain's slots, both down to the screen's bottom. An app whose top row or chain row is
+    // another height sets its own, within the SDK's limits (sample_host::screen_size_ok); skin pages drawn for
+    // another size are not shown.
+    uint16_t plugin_page_rows = 218;
+    uint16_t plugin_strip_rows = 144;
 };
 
 

@@ -1931,12 +1931,13 @@ void PluginRack::screen_run() {
     using std::chrono::milliseconds;
     constexpr milliseconds gap {16}, tick {16}, missing {100}, rest {500};
     const auto start = Clock::now();
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0);
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0);
     std::array<std::shared_ptr<ScreenPicture>, 3> pool {};
     std::deque<std::pair<unsigned, ScreenInput>> inputs;
     const PluginHandle* drawn = nullptr;
     unsigned drawn_entry = no_plugin;
     uint8_t drawn_area = 0;
+    uint16_t drawn_rows = 0;
     uint32_t serial = 0;
     bool whole = true, owed = false, ask_controls = false;
     Clock::time_point last = start - std::chrono::seconds(1);
@@ -1997,8 +1998,8 @@ void PluginRack::screen_run() {
             return true;
         };
         if (stopped()) { drawn = nullptr; wait = missing; continue; }
-        if (h != drawn || view.entry != drawn_entry || view.area != drawn_area) {
-            drawn = h; drawn_entry = view.entry; drawn_area = view.area;
+        if (h != drawn || view.entry != drawn_entry || view.area != drawn_area || view.rows != drawn_rows) {
+            drawn = h; drawn_entry = view.entry; drawn_area = view.area; drawn_rows = view.rows;
             whole = owed = ask_controls = true;
         }
         if (source->takeRedraw()) owed = true;
@@ -2017,7 +2018,7 @@ void PluginRack::screen_run() {
         if (owed && now - last < gap) {
             wait = std::chrono::duration_cast<milliseconds>(gap - (now - last)) + milliseconds(1);
         } else if (owed) {
-            const unsigned height = view.area ? picture_strip_rows : picture_page_rows;
+            const unsigned height = std::clamp<unsigned>(view.rows, 1, picture_rows_most);
             if (whole) std::fill(canvas.begin(), canvas.end(), 0u);
             sample_screen_frame_t frame {};
             frame.pixels = canvas.data();
