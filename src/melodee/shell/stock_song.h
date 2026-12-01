@@ -33,6 +33,10 @@ void stock_song_follow(Context& c);
 constexpr uint32_t stock_mixdown_lead = 86; // the engine host's first note comes 3 frames after the render's start
 constexpr uint32_t stock_mixdown_tail = 3 * 44100 - stock_mixdown_lead;
 
+// Export > Mixdown's name sheet, offering `name` (the stock app's offers "Song"; No on its overwrite question, the name
+// typed).
+void stock_song_rename(Context& c, const char* name);
+
 // A new sequence's tempo (tenths): the settings' Project Defaults' (a step of a sequence not made yet plays at it).
 unsigned stock_song_fresh_tempo(const Context& c);
 

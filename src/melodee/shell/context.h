@@ -635,6 +635,7 @@ public:
     bool save_internal = true; // stock_projects: the Save sheet's last place, Internal after a start, as the stock app's
     bool save_sample_internal = true; // stock_record: Save Sample's last place, Internal after a start
     bool mixdown_internal = true;     // stock_song: the song's mixdown's last place, Internal after a start
+    bool mixdown_overwrite = false;   // stock_song: the mixdown's file there already, Yes answered
     // stock_browser: the preview's level for the stock app's Preview Vol (UiState::preview_volume) heard at full velocity
     // through the kit's volume, as the stock app plays a preview at the file's own level (40 log10 v + 6 dB).
     uint8_t stock_preview_level() const;

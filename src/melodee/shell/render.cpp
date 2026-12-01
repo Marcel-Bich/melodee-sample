@@ -21,6 +21,7 @@
 // samples) and no second core is pinned while the live engine runs. The
 // render takes as long as the music; Stop drops it.
 #include "melodee/shell/app_profile.h"
+#include "melodee/shell/ask.h"
 #include "melodee/shell/stock_song.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/context.h"
@@ -189,6 +190,14 @@ void Context::mixdown(const std::string& name) {
         const std::string place = mixdown_internal ? std::string("/data/UserContent/Samples/User/Export/")
                                                    : library->card() + "/MPC-Sample/Samples/User/Export/";
         std::snprintf(job.path, sizeof(job.path), "%s%s.wav", place.c_str(), name.c_str());
+        std::error_code error;
+        const bool there = std::filesystem::exists(job.path, error);
+        if (there && !mixdown_overwrite) { // the stock app asks first: "Sample Already Exists", No / Yes
+            ask(*this, UiState::Ask::OverwriteMixdown, 0);
+            std::snprintf(ui.ask_name.data(), ui.ask_name.size(), "%s", name.c_str());
+            return;
+        }
+        mixdown_overwrite = false;
         job.bits = 24;
         job.lead = stock_mixdown_lead;
     }

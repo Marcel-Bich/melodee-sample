@@ -9,6 +9,7 @@
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/step_edit.h"
+#include "melodee/shell/stock_song.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/shell/update.h"
 #include <algorithm>
@@ -53,6 +54,11 @@ bool ask_button(Context& c, SurfaceButton button) {
         if (ui.ask == UiState::Ask::InstallUpdate && c.updates) c.updates->decline();
         if (ui.ask == UiState::Ask::Rechop) c.chop_pending = nullptr; // the slices stay as they are
         if (ui.ask == UiState::Ask::MissingSamples && c.store) { c.store->settle_missing(false); c.kit_from.clear(); } // ABORT: the open project stays
+        if (ui.ask == UiState::Ask::OverwriteMixdown) { // No: the name sheet again, as the stock app's
+            ui.ask = UiState::Ask::None;
+            stock_song_rename(c, ui.ask_name.data());
+            return true;
+        }
         ui.ask = UiState::Ask::None;
         return true;
     }
@@ -84,6 +90,7 @@ bool ask_button(Context& c, SurfaceButton button) {
     }
     else if (kind == UiState::Ask::InstallUpdate) begin_update(c); // shell/update.h
     else if (kind == UiState::Ask::MissingSamples && c.store) c.store->settle_missing(true); // RESOLVE: opened without them
+    else if (kind == UiState::Ask::OverwriteMixdown) { c.mixdown_overwrite = true; c.mixdown(ui.ask_name.data()); } // Yes: written over
     else if (kind == UiState::Ask::Flatten) { // the stock app's Resample Pad, with the tail asked (offered again next time)
         ui.flatten_tail = std::clamp<int32_t>(ui.ask_target, 0, flatten_tail_max);
         c.flatten_pad();
@@ -117,6 +124,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::ErasePunches: return "Erase kept punches?";
     case UiState::Ask::ClearTrack: return "Clear track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::InstallUpdate: return std::string("Update to ") + ui.update.version + "?";
+    case UiState::Ask::OverwriteMixdown: return "Sample Already Exists";
     case UiState::Ask::Flatten: return "Flatten pad " + key_label(t, int(t.last_pad % sampler_pads)) + "?";
     case UiState::Ask::Unfreeze: return "Unfreeze track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::DeleteFile: return std::string("Delete ") + ui.ask_name.data() + "?";

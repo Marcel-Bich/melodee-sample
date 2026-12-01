@@ -191,6 +191,12 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         verb = "RESOLVE"; verb_glyph = Icon::Check; cancel = "ABORT";
         break;
     }
+    case Ask::OverwriteMixdown: // app_profile stock_song: Export > Mixdown onto a file of that name, as the stock app asks
+        sheet.icon = Icon::Card;
+        sheet.title = "Sample Already Exists";
+        sheet.lines = {"Would you like to overwrite it?"};
+        verb = "YES"; verb_glyph = Icon::Check; cancel = "NO";
+        break;
     case Ask::Flatten: { // app_profile stock_sample_mode: the stock app's Resample Pad, its tail on the wheel
         char label[4];
         pad_label(t.last_pad, label);

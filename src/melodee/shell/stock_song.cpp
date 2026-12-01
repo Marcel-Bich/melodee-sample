@@ -92,6 +92,13 @@ void song_to_sequence(Context& c) {
 }
 } // namespace
 
+void stock_song_rename(Context& c, const char* name) {
+    c.open_name(NameTarget::Mixdown, name, NameEntry::capacity - 1, false);
+    c.ui.name.place = true;
+    c.ui.name.internal = c.mixdown_internal;
+    c.ui.name.cursor = 0;
+}
+
 unsigned stock_song_fresh_tempo(const Context& c) { return c.ui.settings.stock_sequence_tempo; }
 
 void stock_song_send(Context& c) {
@@ -167,12 +174,7 @@ void stock_song_soft(Context& c, int key) {
     if (c.host.playing()) return; // the keys are grey while it plays
     if (ui.song_export) { // Export to...: B1 Cancel, B2 Mixdown, B3 Sequence
         ui.song_export = false;
-        if (key == 1) {
-            c.open_name(NameTarget::Mixdown, "Song", NameEntry::capacity - 1, false);
-            ui.name.place = true;
-            ui.name.internal = c.mixdown_internal;
-            ui.name.cursor = 0;
-        }
+        if (key == 1) stock_song_rename(c, "Song");
         if (key == 2) song_to_sequence(c);
         return;
     }
