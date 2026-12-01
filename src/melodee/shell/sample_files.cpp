@@ -420,7 +420,20 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
         Event e;
         e.tick = 0; e.length = 4; e.key = uint8_t(sampler_first_note + kit % sampler_pads); e.velocity = 127;
         if (p.add(e)) sync_pattern(t % track_count, track.pattern % pattern_count);
-        if (host.playing() && t % track_count == ui.track && kit / 16 == track.bank % sampler_banks) { play_pad(kit % 16, 127, true); play_pad(kit % 16, 0, false); }
+        // Heard from where the pattern is now (the take landed a moment after the loop came round): the pad's sound
+        // from that far into it, through the audition voice at the pad's own values.
+        const int at = host.playing() ? host.position_of(t % track_count) : -1;
+        const auto& pad = track.pads[kit % sampler_pads];
+        if (at >= 0 && host.tempo_now()) {
+            const double frames = double(at) * 44100.0 * 60.0 / (host.tempo_now() / 10.0) / ticks_per_quarter;
+            const uint32_t end = pad.end ? pad.end : loaded.frames;
+            const uint32_t from = pad.start + uint32_t(frames);
+            if (from < end) {
+                Command a {Command::Type::Audition, uint8_t(t % track_count), 0, uint16_t(kit % sampler_pads + 1), 127};
+                a.pad.sample = uint16_t(slot); a.pad.start = from; a.pad.end = pad.end; a.pad.level = 100;
+                send(a);
+            }
+        }
         return;
     }
     if (stock_record()) return; // the stock app shows nothing
