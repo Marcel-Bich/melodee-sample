@@ -210,6 +210,7 @@ public:
     void toggle_loop();       // Loop
     void toggle_note_on();    // Shift + Chop: Note On (Gate) or One shot
     void toggle_loop_lock();  // Shift + B1 on Trim: the loop point back on the start, or free
+    void tune_pad();          // Shift + B1 on Tune: the pad's Fine so the note a hit plays is in tune (shell/pad_tuner.h)
     void normalize();         // Shift + B2 on Trim: the region's loudest point to 0 dB, one undo
     void keep_chop();         // Chop's slices as its sample's chop, written into the WAV when changed: before its region changes or a save
     void write_chops();       // every chop changed since, into its sample's WAV file (shell/mpc_wav_slices.h), off this thread

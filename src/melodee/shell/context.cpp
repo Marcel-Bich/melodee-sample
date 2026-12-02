@@ -1113,7 +1113,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::PadFineStep: // the stock app's Fine Tune, tens of cents
         pad().fine = int8_t(std::clamp(value, -9, 9) * 10);
         send_pad(ui.track, t.last_pad);
-        record_pad_motion(PadParam::Fine, std::clamp(int(pad().fine), -50, 50));
+        record_pad_motion(PadParam::Fine, pad().fine);
         break;
     case Kind::KitStep: // the stock app's Kit Volume, hundredths: the kit's Level the nearest
         set_param(ui.track, sampler::Level, melodee_of_step(StockValue::Volume, std::clamp(value, 0, 100)));

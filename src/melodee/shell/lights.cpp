@@ -227,6 +227,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 ref.one_key_zones = one_key && zone_key_count(ref) >= 2;
                 ref.streamed = shown.streamed;
                 if (ref.root == root_unread) ref.root = ref.instrument() ? root_none : library_->root_of(n, ref.path); // once, then kept
+                if (ref.root >= 0 && ref.cents == cents_unread && library_->root_of(n, ref.path) >= 0) // a project from before cents were kept
+                    ref.cents = library_->cents_of(n, ref.path);
             }
         ui_.files_count = uint16_t(std::min<size_t>(library_->files().size(), 0xffff));
         if (ui_.files_cursor >= ui_.files_count) ui_.files_cursor = uint16_t(ui_.files_count ? ui_.files_count - 1 : 0); // a row deleted: the last one left
@@ -346,7 +348,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         unsigned slot = context_.slots_waiting.front();
         follow_moved_sample(*project_, slot, *library_);
         const auto& ref = project_->samples[slot % sample_slots];
-        if (ref.used() && !library_->load(slot, ref.path, ref.root == root_unread)) break;
+        if (ref.used() && !library_->load(slot, ref.path, ref.root == root_unread || (ref.root >= 0 && ref.cents == cents_unread))) break;
         context_.slots_waiting.erase(context_.slots_waiting.begin());
     }
     // After a switch, every sample slot loads again (or empties), a few each pass. A slot the project leaves empty
@@ -356,7 +358,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         follow_moved_sample(*project_, slot, *library_);
         const auto& ref = project_->samples[slot];
         bool real = ref.used() && ref.path[0] == '/';
-        if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && ref.root == root_unread)) break;
+        if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && (ref.root == root_unread || (ref.root >= 0 && ref.cents == cents_unread)))) break;
         if (real && !project_->chops[slot].unwritten) project_->chops.edit(slot) = read_mpc_slices(ref.path); // the file's slices are its chop (an older project's waits to be written)
         ++context_.samples_to_load;
     }

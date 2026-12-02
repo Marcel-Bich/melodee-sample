@@ -4,6 +4,7 @@
 // the engine host's sequencer and mixer, and synth tracks as plug-ins.
 #include "drivers/direct_monitor.h"
 #include "melodee/shell/stock_seq.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/engine/effects.h"
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
@@ -14206,6 +14207,37 @@ void step_sound_cards() {
 
 // Covers and what an expansion holds (shell/packs.h): the real demo packs' Expansion.xml, an .xty's JSON start, the
 // picture picked, a DecentSampler preset's background, monograms.
+// TUNE's tuner (shell/pad_tuner.h): the note a hit plays from the found note, its cents, Pitch and Fine; Shift + B1's
+// Fine puts it on 0 cents, the nearest note Fine reaches (±90).
+void pad_tuner_maths() {
+    SampleRef ref;
+    PadSound pad;
+    CHECK(!pad_tuning(ref, pad).known); // not read yet
+    ref.root = root_none; ref.cents = 0;
+    CHECK(!pad_tuning(ref, pad).known);
+    ref.root = 9; ref.cents = cents_unread;
+    CHECK(!pad_tuning(ref, pad).known);
+    ref.cents = -18;
+    auto t = pad_tuning(ref, pad);
+    CHECK(t.known && t.pitch_class == 9 && t.cents == -18);
+    pad.pitch = 3; // A + 3 = C
+    t = pad_tuning(ref, pad);
+    CHECK(t.pitch_class == 0 && t.cents == -18);
+    pad.fine = 70; // -18 + 70 = 52: past half a semitone, the C# 48 cents flat
+    t = pad_tuning(ref, pad);
+    CHECK(t.pitch_class == 1 && t.cents == -48);
+    pad.pitch = 0; pad.fine = 0;
+    CHECK(tuned_fine(-18, 0) == 18);
+    CHECK(tuned_fine(30, 0) == -30);
+    CHECK(tuned_fine(-18, 70) == 18);   // 52 over: C# would need Fine 118, past 90, so A
+    CHECK(tuned_fine(-40, 80) == 40);   // 40 over: the note itself
+    CHECK(tuned_fine(45, -80) == -45);  // 35 under: the note itself
+    CHECK(tuned_fine(-45, -60) == -55); // 105 under: the note below, Fine -55
+    pad.fine = int8_t(tuned_fine(ref.cents, pad.fine));
+    t = pad_tuning(ref, pad);
+    CHECK(t.pitch_class == 9 && t.cents == 0);
+}
+
 void expansion_covers() {
     using namespace melodee::packs;
     // Vintage Organs' MPC2 demo: <type>drum</type> on a keygroup pack, an <img> it does not ship.
@@ -14320,6 +14352,7 @@ void stock_sequencer_cards() {
 }
 
 int main() {
+    pad_tuner_maths();
     expansion_covers();
     stock_sequencer_cards();
     step_sound_cards();

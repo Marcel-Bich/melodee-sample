@@ -676,7 +676,7 @@ std::array<Binding, 3> pad_page_bindings(const Project& project, const Track& tr
         return {Binding {Kind::PadLevel, 0, 0, 127, pad.level}, Binding {}, Binding {Kind::PadPan, 0, -50, 50, pad.pan}};
     case PageId::PadPage: { // Tune: semitones, cents, Warp (Shift + K3 # Beats); Warp on by Pitch has no Semi or Fine
         bool tuned = !(pad.warped() && track.params[sampler::FollowHow] == 2);
-        return {tuned ? Binding {Kind::PadPitch, 0, -24, 24, pad.pitch} : Binding {}, tuned ? Binding {Kind::PadFine, 0, -50, 50, pad.fine} : Binding {},
+        return {tuned ? Binding {Kind::PadPitch, 0, -24, 24, pad.pitch} : Binding {}, tuned ? Binding {Kind::PadFine, 0, -90, 90, pad.fine} : Binding {},
                 Binding {Kind::PadWarp, 0, 0, warp_card_seq, warp_card(pad.warp)}};
     }
     case PageId::PlayPage: // Mono / Poly, mute group, offset (Shift + K2 Pad Link); row 2 Note On, reverse, loop

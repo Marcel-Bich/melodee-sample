@@ -91,9 +91,15 @@ See [Pad sends](mixer-and-effects.md#pad-sends) for an example.
 
 ![SENDS on a kit](../images/screens/stagekitsends.png)
 
-**TUNE**: **K1** semitones, **K2** fine tune in cents, **K3** Warp (Off,
-50–200 %, or Seq to fit the sample to the tempo). **SHIFT** + **K3** sets
-the number of beats in the sample.
+**TUNE**: **K1** semitones, **K2** fine tune in cents (−90 to +90), **K3**
+Warp (Off, 50–200 %, or Seq to fit the sample to the tempo). **SHIFT** +
+**K3** sets the number of beats in the sample.
+
+The tuner under the waveform shows the note a hit of the pad plays and how
+many cents it is off that note (amber off, green within 3 cents). Press
+**SHIFT** + **B1** (**TUNE**) to set **K2** so that note is in tune;
+Undo (**SHIFT** + **−**) takes it back. A sample with no single note (a drum, a phrase, a
+chord) shows **No note**, and **TUNE** does nothing.
 
 **PLAY**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
 **SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads

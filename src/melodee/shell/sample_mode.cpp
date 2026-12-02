@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/sample_mode.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/progression_jobs.h"
 #include "melodee/engine/sampler.h"
@@ -285,6 +286,23 @@ void Context::toggle_loop_lock() {
     send_pad(ui.track, track().last_pad);
     dirty = true;
     notice(pad->loop_lock ? "Loop Lock on" : "Loop Lock off");
+}
+
+// Tune, Shift + B1 TUNE: Fine set so the note a hit plays sits on 0 cents, as a turn of K2 to there (one undo step).
+void Context::tune_pad() {
+    auto* pad = kit_pad(*this, "Tune");
+    if (!pad) return;
+    const auto& ref = project.samples[pad->sample % sample_slots];
+    if (pad->warped() && track().params[sampler::FollowHow] == 2) { notice("Tune: Warp by pitch"); return; }
+    if (!pad_tuning(ref, *pad).known) { notice("Tune: no note found"); return; }
+    const int fine = tuned_fine(ref.cents, pad->fine);
+    if (fine != pad->fine) {
+        close_gesture();
+        apply(Binding {Binding::Kind::PadFine, 0, -pad_fine_most, pad_fine_most, pad->fine}, fine);
+        close_gesture();
+    }
+    const auto now = pad_tuning(ref, *pad);
+    notice(std::string(note_letter(unsigned(now.pitch_class))) + " in tune, Fine " + (fine > 0 ? "+" : "") + std::to_string(fine) + " ct");
 }
 
 // Layers (roadmap P3), Shift + B1: the browser, whose Push then loads onto the layer in hand
