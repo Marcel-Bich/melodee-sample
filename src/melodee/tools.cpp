@@ -235,6 +235,9 @@ void board_project(Shell& shell) {
     for (unsigned n = 0; n < 6; ++n) point(24 + n * 4, sampler::Resonance, reso[n]);
 }
 
+// TUNE with a pitched sample (shell/pad_tuner.h): found on A, `fine` cents of Fine on the last pad.
+void tune_note_scene(Snapshot& s, bool shift, int fine);
+
 // A two-bar break for the sampler previews: twelve hits fading away, drawn as its overview.
 LoadedSample break_sample() {
     LoadedSample s;
@@ -251,6 +254,15 @@ LoadedSample break_sample() {
     s.hit_count = 12;
     for (unsigned n = 0; n < 12; ++n) s.hits[n] = {230087u * n / 12, 200};
     return s;
+}
+
+void tune_note_scene(Snapshot& s, bool shift, int fine) {
+    s.ui.page = PageId::PadPage; s.ui.track = 3; s.sample = break_sample(); s.ui.shift = shift;
+    auto& pad = s.project.tracks[3].pads[s.project.tracks[3].last_pad % sampler_pads];
+    pad.pitch = 0; pad.fine = int8_t(fine); pad.warp = warp_off;
+    auto& ref = s.project.samples.edit(pad.sample % sample_slots);
+    ref.root = 9; ref.cents = -18;
+    if (fine) { s.ui.turning = 1; s.ui.turned_at = s.now; }
 }
 
 // Samples' trim sheet (shell/browse_trim.h) over the card's Samples folder: DRUM LOOP read into slot 6 as BREAK's
@@ -2928,6 +2940,10 @@ const Preview previews[] {
          auto& pad = s.project.tracks[3].pads[8]; pad.attack = 20; pad.decay = 70; pad.velocity_sense = 60; s.ui.turning = 1; s.ui.turned_at = s.now; }},
     {"tune", [](Shell&, Snapshot& s) { s.ui.page = PageId::PadPage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.pitch = -2; pad.warp = warp_seq; pad.beats = 8; s.ui.turning = 2; s.ui.turned_at = s.now; }},
+    // TUNE's tuner: a sample on A 18 cents flat; Shift held (B1 TUNE A); tuned (Fine +18, green).
+    {"tunenote", [](Shell&, Snapshot& s) { tune_note_scene(s, false, 0); }},
+    {"tuneshift", [](Shell&, Snapshot& s) { tune_note_scene(s, true, 0); }},
+    {"tunetuned", [](Shell&, Snapshot& s) { tune_note_scene(s, false, 18); }},
     {"levelsfilter", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Pads; s.ui.levels_held = true; s.ui.track = 3; s.playing = true; s.sample = break_sample();
          auto& t = s.project.tracks[3]; t.levels = true; t.levels_pad = 1; t.last_pad = 1; t.levels_kind = uint8_t(LevelsKind::Filter);
