@@ -5,8 +5,8 @@ Previous: [Audio tracks](audio-tracks.md) · [Contents](../GUIDE.md) · Next: [S
 ## Sequences
 
 A sequence keeps one pattern for each track, or keeps the track off.
-Launching a sequence puts every track on its pattern at the next bar, as on
-the stock app.
+Launching a sequence puts every track on its pattern when the sequence
+playing ends, as on the stock app (see [When a launch starts](#when-a-launch-starts)).
 
 - The sequence you launched last is the sequence in hand. When you launch a
   pattern on a track (on Patterns, or with **SEQ** held), the sequence in
@@ -15,17 +15,39 @@ the stock app.
   track plays on. The first pattern you launch in it keeps the patterns of
   all the tracks as they play now.
 - **SEQ** + **STOP** turns the selected track off in the sequence in hand.
-  It stops at the next bar. Press **SEQ** + **STOP** again, or launch one of
+  It stops where a launch would start. Press **SEQ** + **STOP** again, or launch one of
   its patterns, to turn it back on.
 - A sequence keeps track mutes. Mute a track (**MUTE** + pad) and the
   sequence in hand keeps it muted. Launching a sequence mutes and unmutes
-  its tracks as it keeps them, at the next bar. A track the sequence keeps
+  its tracks as it keeps them, when its patterns start. A track the sequence keeps
   nothing for keeps its mute.
 - Patterns are shared. When two sequences keep the same pattern, an edit
   changes both. To change one of them, copy the pattern (hold a pad and
   press another) and launch the copy. A sequence copy (**SHIFT** + **ERASE**
   on Sequences) gets copies of the patterns.
 - Follow actions, chains and the song do not change what a sequence keeps.
+
+### When a launch starts
+
+While playing, [Settings](settings.md) > **SEQ** > **Launch** sets when a
+launch starts:
+
+- **Pattern end** (the default, as on the stock app): a pattern you launch
+  starts when the pattern playing on its track ends. A sequence starts when
+  the longest pattern playing on any track ends. All its tracks start
+  together, with the sequence's tempo and mutes. A track turned off with
+  **SEQ** + **STOP** stops there too.
+- **Next bar**: the launch starts at the next bar.
+
+A launch always starts on a bar line. When a pattern's length is not whole
+bars, the launch starts on the first bar line after the pattern ends. While a
+launch waits, its cell or pad blinks and the notice says when it starts
+(**next bar**, or **in 3 bars**). Press another pad to change what comes
+next. When stopped, a launch starts at once.
+
+Chains, VARY's result, a new take, a capture, an undo and a clip opened on
+Song start at the next bar. While the song plays, Seq Record writes a launch
+where it starts (see [Song](song.md)).
 
 Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**,
 **ROLL** and **MOTION**. **SEQ** opens the page last open on the selected
@@ -59,7 +81,7 @@ another speed shows its speed (**×2**) on the right.
 Each cell shows:
 
 - The pattern number. ▶ when it plays. **NEXT** and a blinking ring when it
-  is queued for the next bar.
+  is queued (see [When a launch starts](#when-a-launch-starts)).
 - A tint when the pattern has notes.
 - An arrow when the pattern has a follow action.
 - The sequences that keep the pattern: **S1 S2**, or **S1 +2** for more. An
@@ -74,7 +96,7 @@ Push the encoder to put every track back. The pads light as the cells.
 
 | Control | Action |
 | --- | --- |
-| Pad | Launch the selected track's pattern at the next bar (at once when stopped). |
+| Pad | Launch the selected track's pattern (see [When a launch starts](#when-a-launch-starts); at once when stopped). |
 | Hold a pad + pad | Copy the pattern. |
 | **ERASE** + pad | Clear the pattern: its notes and Motion (asks first). |
 | **ERASE** alone | Clear the selected track's pattern the same way (asks first). |
@@ -117,8 +139,8 @@ on Patterns:
 
 - The playing pattern is bright, a queued pattern blinks, patterns with
   notes are dim.
-- Press a pad to launch that pattern on the selected track at the next bar
-  (at once when stopped). The other tracks play on. An empty pattern starts
+- Press a pad to launch that pattern on the selected track (see
+  [When a launch starts](#when-a-launch-starts); at once when stopped). The other tracks play on. An empty pattern starts
   as long as the one playing. The sequence in hand keeps it.
 - Press more pads in the same hold to make a **chain** of patterns (up to
   eight). Each plays once, then the next.
@@ -137,8 +159,8 @@ on Patterns:
   **SHIFT** + pad, set **Seq + pad** to **Sequences** in
   [Settings](settings.md) > **SEQ**. A pattern copy is then **SEQ** +
   **SHIFT** + held pad + pad.
-- **STOP** turns the selected track off in the sequence in hand, from the
-  next bar. Press it again to turn the track back on.
+- **STOP** turns the selected track off in the sequence in hand, where a
+  launch would start. Press it again to turn the track back on.
 - **K1**–**K3** set the length, grid and swing of the selected track's
   pattern. The encoder sets the tempo. Push it to switch between whole BPM
   and tenths.
@@ -644,9 +666,8 @@ Motion and kept Pad FX punches go with the notes. Each is one undo step.
 A sequence keeps a pattern, or off, for each track (see
 [Sequences](#sequences)). Patterns shows the sequence in hand in its header.
 
-- On Patterns, push the encoder to launch the sequence in hand again at the
-  next bar: every track goes back to the pattern it keeps, at the sequence's
-  tempo.
+- On Patterns, push the encoder to launch the sequence in hand again: every
+  track goes back to the pattern it keeps, at the sequence's tempo.
 - **SHIFT** + **B1** (**SEQUENCE**): **K1** sets the tempo of the sequence
   in hand (below 30 is None), **K2** its colour. Push the encoder to name
   the sequence. Press **ERASE** to clear the sequence (one undo). The header
@@ -671,7 +692,7 @@ pattern: what the pattern does after it has played for a while.
 **SEQ** opens **Sequences**. On Patterns, press **B1**.
 
 - The pads are the bank's 16 sequences, laid out as the pads. Press a pad
-  to launch its sequence at the next bar. **PAD BANK** steps the bank.
+  to launch its sequence (see [When a launch starts](#when-a-launch-starts)). **PAD BANK** steps the bank.
 - A cell is tinted when the sequence keeps patterns, and plain when it keeps
   nothing (it is new). A dash marks a sequence that keeps only silence: every
   track off or on an empty pattern.

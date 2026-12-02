@@ -66,7 +66,11 @@ public:
     unsigned seen_song_bar = ~0u;
     int recording_punch = -1;                          // the punch being written, -1 none
     SongPunch punch_take {};
-    void record_launch(unsigned track, unsigned pattern);
+    void record_launch(unsigned track, unsigned pattern, LaunchAt at);
+    void place_launch(unsigned track, unsigned pattern, unsigned bar);
+    // A launch waiting for the bar it takes over on (Launch: Pattern end), its clip written then; 0 none.
+    std::array<uint16_t, track_count> record_wait_bar {};
+    std::array<uint8_t, track_count> record_wait_pattern {};
     void finish_launches(uint16_t tracks = 0xffff);
     void begin_punch(unsigned kind, uint8_t target, uint8_t depth);
     void end_punch();
@@ -183,6 +187,7 @@ public:
     bool jam_running = false;
     uint32_t jam_bar_seen = 0;
     int jam_scene = -1;      // a sequence launched: the bar it takes over on gets its marker
+    uint32_t jam_scene_bar = 0; // that bar (Launch: Pattern end, maybe bars on)
     bool jam_auditioning = false; // B2 on JAMS: the engine plays the jam as its song until it stops
     bool jam_audition_heard = false; // and the engine has started it
     void jam_tick();
@@ -332,13 +337,24 @@ public:
         commit_edit(std::move(edit));
     }
     // Patterns (their cards: length, Q, swing; Shift: any bars, time signature, click)
-    void launch(unsigned track, unsigned pattern);           // starts on the next bar while playing (a chain ends: one tapped)
+    void launch(unsigned track, unsigned pattern, LaunchAt at); // starts on its bar while playing (a chain ends: one tapped)
+    // Launch (Settings, shell/launch_at.cpp): while playing, a pattern or sequence launched by hand takes over as the
+    // one playing ends (Pattern end, the stock app's) or on the next bar. hand_launch(): which, for one track's
+    // pattern or a sequence. launch_tick(): the tick a launch sent now takes over on, as the audio thread works it out
+    // (EngineHost::launch_tick()) from where the tracks are (stopped, now); song_launch_bar(): the bar Seq Record
+    // writes it on while the song plays; launch_wait(): for a notice (", next bar", ", in 3 bars"; stopped, none).
+    LaunchAt hand_launch(bool sequence) const;
+    uint32_t launch_tick(LaunchAt at, unsigned track) const;
+    unsigned song_launch_bar(LaunchAt at, unsigned track) const;
+    std::string launch_wait(LaunchAt at, unsigned track) const;
     // Sequence links (model/scene_links.h, shell/scene_jobs.cpp): a pattern picked by hand, launched and kept in the
-    // sequence in hand (not while the song plays); true when that sequence kept nothing before. pick_off(): the track
-    // off (on the next bar while playing), kept so; track_off(): off without keeping (a sequence launch).
+    // sequence in hand (not while the song plays); true when that sequence kept nothing before. Without `at`, as
+    // Launch says; an edit's pick (an undo, a new take, a capture) is NextBar. pick_off(): the track off by hand (on
+    // its bar while playing), kept so; track_off(): off without keeping (a sequence launch).
     bool pick(unsigned track, unsigned pattern);
+    bool pick(unsigned track, unsigned pattern, LaunchAt at);
     bool pick_off(unsigned track);
-    void track_off(unsigned track);
+    void track_off(unsigned track, LaunchAt at);
     bool keep(unsigned track, int target); // target: a pattern or scene_stops
     uint32_t stopped_now() const;          // tracks a follow action's STOP stopped, while patterns play
     // seq-sheet2 B (round 2, shell/chain_jobs.cpp): the pattern chain. chain_start() makes the selected track's chain
@@ -353,6 +369,7 @@ public:
     std::array<bool, track_count> chain_queued {}; // the next of the chain is queued for the bar line
     // A chain of sequences: the tick the lead's sequence in the chain began (or begins, queued; UINT32_MAX: at Play).
     std::array<uint32_t, track_count> chain_from {};
+    std::array<uint32_t, track_count> chain_seen {}; // and where the playhead was at the last look (moved back: from there)
     bool chaining = false;                         // chain_tick() launching: the chain stays
     // Roadmap P5 (shell/scene_jobs.cpp): scenes, a pattern or off kept for each track with a name and tempo of its own
     // (Seq held + Shift + pad, or a pad on SEQUENCES), and patterns' follow actions (model/follow.h; the audio thread

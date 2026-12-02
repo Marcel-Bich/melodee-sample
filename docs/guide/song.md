@@ -81,7 +81,10 @@ becomes a clip.
 1. Press **PLAY** on Song. The song plays from the cursor.
 2. Press **SEQ RECORD**.
 3. Launch patterns or sequences: on Patterns, on Sequences, or with **SEQ**
-   held. Each launch starts a clip on that track's lane at the next bar.
+   held. Each launch starts a clip on that track's lane where it starts: at
+   the next bar, or with Settings > **SEQ** > **Launch** on **Pattern end**
+   when the clip playing on the track (for a sequence, the longest clip
+   playing) ends its pattern. Until then the clip playing goes on.
    The clip grows a bar at a time while the pattern plays. After 128 bars a
    new clip carries on.
 4. Press **SEQ RECORD** again, or **STOP**. Each clip ends with the bar that

@@ -39,7 +39,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -109,6 +109,10 @@ struct Settings {
     // Seq + pad (issue 50): Patterns, Seq held's pads launch the selected track's patterns and Shift + pad a sequence;
     // Sequences, the other way round, for live play (shell/sequences.h). Patterns' own pads stay patterns.
     bool seq_pads_sequences = false;
+    // Launch (shell/launch_at.cpp): Pattern end, while playing a pattern launched by hand takes over as the pattern
+    // playing on its track ends and a sequence as the longest playing ends, on the first bar line at or after that
+    // pass's end (the stock app's); Next bar, on the next bar. A file without the row: Pattern end.
+    bool launch_at_end = true;
     // The MPC's defaults: Scaled for the knobs and Knob FX, Pickup for the fader. Before parity
     // phase 8 one row, "Knob pickup" (key pickup): off reads as Instant for all three.
     Takeover knob_takeover = Takeover::Scaled, knob_fx_takeover = Takeover::Scaled, fader_takeover = Takeover::Pickup;
@@ -194,7 +198,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -239,6 +243,7 @@ struct Settings {
         case NotePreview: return note_preview ? "On" : "Off";
         case MuteKind: return note_mutes ? "Notes" : "Audio";
         case MuteQuantize: return mute_quantize ? "On" : "Off";
+        case Launch: return launch_at_end ? "Pattern end" : "Next bar";
         case FaderLock: return fader_lock ? "On" : "Off";
         case SeqPads: return seq_pads_sequences ? "Sequences" : "Patterns";
         case PluginSkins: return plugin_skins ? "On" : "Off";
@@ -292,6 +297,7 @@ struct Settings {
         case NotePreview: note_preview = !note_preview; break;
         case MuteKind: note_mutes = !note_mutes; break;
         case MuteQuantize: mute_quantize = !mute_quantize; break;
+        case Launch: launch_at_end = !launch_at_end; break;
         case FaderLock: fader_lock = !fader_lock; break;
         case SeqPads: seq_pads_sequences = !seq_pads_sequences; break;
         case PluginSkins: plugin_skins = !plugin_skins; break;
@@ -367,6 +373,7 @@ struct Settings {
         case NotePreview: return note_preview;
         case MuteKind: return note_mutes;
         case MuteQuantize: return mute_quantize;
+        case Launch: return launch_at_end;
         case FaderLock: return fader_lock;
         case SeqPads: return seq_pads_sequences;
         case PluginSkins: return plugin_skins;
@@ -417,6 +424,7 @@ struct Settings {
         case NotePreview: note_preview = n; break;
         case MuteKind: note_mutes = n; break;
         case MuteQuantize: mute_quantize = n; break;
+        case Launch: launch_at_end = n; break;
         case FaderLock: fader_lock = n; break;
         case SeqPads: seq_pads_sequences = n; break;
         case PluginSkins: plugin_skins = n; break;
@@ -472,7 +480,7 @@ struct Settings {
             << "\nscreen=" << int(screen) << "\npalette=" << int(palette) << "\nfont=" << int(font) << "\nplace_bar=" << int(place_bottom) << "\ncount_in=" << int(count_in) << "\nrec_quantize=" << int(rec_quantize)
             << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_pattern=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\nchop_preview=" << int(chop_preview) << "\nstems_best=" << int(stems_best) << "\npreview=" << int(preview) << "\npreview_level=" << int(preview_level) << "\ndouble_copies=" << int(double_copies) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level)
             << "\ncapture_bars=" << int(capture_bars) << "\ncapture_quantize=" << int(capture_quantise)
-            << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nseq_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nmute_quantize=" << int(mute_quantize) << "\nseq_pads=" << int(seq_pads_sequences) << "\nplugin_skins=" << int(plugin_skins)
+            << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nseq_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nmute_quantize=" << int(mute_quantize) << "\nlaunch_end=" << int(launch_at_end) << "\nseq_pads=" << int(seq_pads_sequences) << "\nplugin_skins=" << int(plugin_skins)
             << "\ninput_source=" << int(input.source) << "\nmonitor=" << int(input.monitor) << "\nmonitor_before_mic=" << int(input.before_mic) << "\nthreshold=" << int(input.threshold)
             << "\nrec_length=" << int(input.length) << "\nrec_fx=" << int(input.fx) << "\nrec_gain=" << int(input.gain)
             << "\ninput_track=" << int(input.track) << "\ninput_tap=" << int(input.post)
@@ -528,6 +536,7 @@ struct Settings {
             else if (key == "note_preview") note_preview = value != 0;
             else if (key == "note_mutes") note_mutes = value != 0;
             else if (key == "mute_quantize") { mute_quantize = value != 0; mute_row = true; }
+            else if (key == "launch_end") launch_at_end = value != 0;
             else if (key == "seq_pads") seq_pads_sequences = value != 0;
             else if (key == "plugin_skins") plugin_skins = value != 0;
             else if (key == "screen") screen = uint8_t(std::clamp(value, 20, 100));

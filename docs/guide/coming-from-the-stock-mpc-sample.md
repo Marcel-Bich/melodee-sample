@@ -84,7 +84,9 @@ These are the actions stock users look for first.
    **Sequences** (or Patterns, Roll or Motion, if one of them was open last on
    the track). Holding **SEQ** turns the pads into the selected track's
    patterns, from any page; **SHIFT** + pad launches a sequence on every
-   track. A change comes at the next bar, or at once when stopped.
+   track. A change comes when the pattern or sequence playing ends, as on the
+   stock app, or at once when stopped. To change at the next bar, set
+   Settings > **SEQ** > **Launch** to **Next bar**.
 
    ![SEQ held: the sheet](../images/screens/seqsheet.png)
 

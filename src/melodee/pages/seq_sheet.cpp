@@ -138,7 +138,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
         float vw = p.text(value, x + 48, ry, w - 48, 18, style);
         if (sub.isNotEmpty() && pattern >= 0) p.text(sub, x + 52 + vw, ry + 2, w - 56 - vw, 14, p.fit(sub, plain(colour::sec, type::small), w - 56 - vw, type::floor));
     };
-    row(y + 42, "NEXT", next, track.chained() ? juce::String("at its end") : juce::String("next bar"));
+    row(y + 42, "NEXT", next, track.chained() || s.ui.settings.launch_at_end ? juce::String("at its end") : juce::String("next bar")); // Launch
     int own = -1;
     unsigned owns = every && !track.chained() ? own_patterns(s.project, s.ui, own) : 0;
     if (owns) { // a track off the sequence, on a pattern of its own (made on the Patterns page): its number and its pattern

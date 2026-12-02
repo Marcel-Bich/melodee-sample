@@ -1768,7 +1768,7 @@ void Context::clear_lane(int lane) {
     notice(what);
 }
 
-void Context::launch(unsigned t, unsigned p) {
+void Context::launch(unsigned t, unsigned p, LaunchAt at) {
     auto& tr = project.tracks[t % track_count];
     if (!chaining) { // a pattern launched by hand: the chain ends
         tr.chain_count = 0; chain_queued[t % track_count] = false;
@@ -1777,19 +1777,28 @@ void Context::launch(unsigned t, unsigned p) {
     tr.pattern = uint8_t(p % pattern_count);
     tr.off = false; // a launch ends off (sequence links)
     ui.lead_pattern = tr.pattern; // BPM per pattern: the one launched last leads
-    send({Type::Pattern, uint8_t(t), 0, 0, int16_t(tr.pattern)});
-    if (ui.recording && host.song_playing()) record_launch(t % track_count, tr.pattern);
+    send({Type::Pattern, uint8_t(t), uint8_t(at), 0, int16_t(tr.pattern)});
+    if (ui.recording && host.song_playing()) record_launch(t % track_count, tr.pattern, at);
 }
 
 unsigned Context::song_sixteenth() const { return host.song_bar() * 16 + (host.ticks() % project.bar_ticks()) / sixteenth_ticks; }
 
-void Context::record_launch(unsigned t, unsigned p) {
-    unsigned bar = host.song_bar() + 1; // like a launch, on the next bar
+// Seq Record into the song: a launch is written as a clip from the bar it takes over on (Launch: the next, or as the
+// pass of the clip playing ends); one for a later bar waits, the clip being written growing on till then (song_tick()).
+void Context::record_launch(unsigned t, unsigned p, LaunchAt at) {
+    const unsigned bar = song_launch_bar(at, t);
+    record_wait_bar[t] = 0;
+    if (bar >= song_bars) return;
+    if (bar > host.song_bar() + 1) { record_wait_bar[t] = uint16_t(bar); record_wait_pattern[t] = uint8_t(p); return; }
+    place_launch(t, p, bar);
+    seen_song_bar = host.song_bar();
+}
+
+void Context::place_launch(unsigned t, unsigned p, unsigned bar) {
     if (bar >= song_bars) return;
     project.song.place({uint8_t(t), uint8_t(p), uint16_t(bar), 1, false});
     recording_from[t] = uint16_t(bar);
     recording_tracks |= uint16_t(1u << t);
-    seen_song_bar = host.song_bar();
     sync_song();
 }
 
@@ -1808,6 +1817,8 @@ void Context::song_tick() {
     if (bar == seen_song_bar) return;
     if (seen_song_bar != ~0u && bar < seen_song_bar) { finish_launches(); seen_song_bar = bar; return; } // the loop came round
     seen_song_bar = bar;
+    for (unsigned t = 0; t < track_count; ++t) // a launch waiting for its bar (record_launch()): its clip from the next
+        if (record_wait_bar[t] && record_wait_bar[t] <= bar + 1) { place_launch(t, record_wait_pattern[t], bar + 1); record_wait_bar[t] = 0; }
     if (!recording_tracks) return;
     auto& song = project.song;
     for (unsigned t = 0; t < track_count; ++t) {
@@ -1845,6 +1856,7 @@ void Context::finish_launches(uint16_t tracks) {
         }
     }
     recording_tracks = uint16_t(recording_tracks & ~tracks);
+    for (unsigned t = 0; t < track_count; ++t) if (tracks >> t & 1) record_wait_bar[t] = 0; // a launch waiting goes too
     sync_song();
 }
 
@@ -2074,7 +2086,7 @@ void Context::apply_edit(const Edit& e, bool after) {
     if (const auto& m = after ? e.master_after : e.master_before) restore_master(*m);
     if (const auto& m = after ? e.chop_after : e.chop_before) restore_chop(*m);
     if (e.pattern_was >= 0 && e.pattern >= 0) // the pattern it played before, or the one the edit made it play, kept
-        pick(e.track % track_count, unsigned(after ? e.pattern : e.pattern_was) % pattern_count);
+        pick(e.track % track_count, unsigned(after ? e.pattern : e.pattern_was) % pattern_count, LaunchAt::NextBar);
     if (const auto& m = after ? e.jams_after : e.jams_before) { jams = *m; publish_jams(); } // a jam deleted (JAMS' ERASE)
     if (const auto& m = after ? e.scene_after : e.scene_before) { // a sequence kept or cleared
         project.scenes[m->index % pattern_count] = m->scene;
@@ -2454,7 +2466,7 @@ unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank)
             slots[target].free = false;
             edit.pattern_after = std::make_unique<Pattern>(slots[target]);
             sync_pattern(ui.track, target);
-            if (target != t.pattern % pattern_count) { edit.pattern_was = int16_t(t.pattern % pattern_count); pick(ui.track, target); }
+            if (target != t.pattern % pattern_count) { edit.pattern_was = int16_t(t.pattern % pattern_count); pick(ui.track, target, LaunchAt::NextBar); }
             const unsigned bars = made.length / std::max(1u, project.bar_ticks());
             said += (said.empty() ? "" : "; ") + std::string("P") + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
                     (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
@@ -2797,7 +2809,7 @@ void Context::seq_record() {
         int empty = -1;
         for (unsigned n = 0; n < pattern_count && empty < 0; ++n) if (patterns.at[ui.track % track_count][n].empty()) empty = int(n);
         if (empty < 0) { notice("No empty pattern left"); return; }
-        pick(ui.track, unsigned(empty));
+        pick(ui.track, unsigned(empty), LaunchAt::NextBar);
         notice("New take: P" + std::to_string(empty + 1));
     }
     if (host.playing()) { set_recording(true); return; }

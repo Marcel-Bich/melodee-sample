@@ -23,7 +23,7 @@ unsigned playing_pattern(Context& c) {
     return c.host.playing() ? unsigned(c.host.pattern_of(t)) % pattern_count : c.track().pattern % pattern_count;
 }
 
-// That pattern of the selected track, at the next bar while playing. An empty one starts as long as
+// That pattern of the selected track, on its bar while playing (Launch). An empty one starts as long as
 // the one playing, so a new idea fits what is there (Free while that one is: shell/free_length.h).
 void launch_one(Context& c, unsigned pattern) {
     unsigned t = c.ui.track % track_count, now = playing_pattern(c);
@@ -40,7 +40,7 @@ void launch_one(Context& c, unsigned pattern) {
     const bool first = c.pick(t, pattern); // kept in the sequence in hand (model/scene_links.h)
     c.ui.pattern_bank = uint8_t(pattern / pattern_pads); // its bank in view (−/+ cross from one to the next)
     bool waits = c.host.playing() && pattern != now;
-    c.notice(name_of(pattern) + (target.empty() ? " new" : "") + (waits ? ", next bar" : "") +
+    c.notice(name_of(pattern) + (target.empty() ? " new" : "") + (waits ? c.launch_wait(c.hand_launch(false), t) : "") +
              (first ? " · SEQ " + std::to_string(c.project.scene % pattern_count + 1) + " kept" : ""));
 }
 
@@ -184,7 +184,7 @@ bool seq_button(Context& c, SurfaceButton button) {
             c.notice("T" + std::to_string(t + 1) + " on in " + seq);
         } else {
             c.pick_off(t);
-            c.notice("T" + std::to_string(t + 1) + " off in " + seq + (c.host.playing() ? ", next bar" : ""));
+            c.notice("T" + std::to_string(t + 1) + " off in " + seq + c.launch_wait(c.hand_launch(false), t));
         }
         return true;
     }

@@ -662,8 +662,8 @@ hold to steer, Shift + Seq to zoom in**.
   over what follows (a chain of more than three adds a count; each chained
   pad carries its place), the tempo under them. Let go within 0.3 s with
   nothing touched: a tap. While held:
-  - a pad launches that pattern of the selected track (next bar; stopped,
-    at once); an empty one starts as long as the one playing. More pads
+  - a pad launches that pattern of the selected track (on its bar, Launch;
+    stopped, at once); an empty one starts as long as the one playing. More pads
     tapped in the same hold make a **pattern chain** (up to eight): each
     pattern plays once through and the next starts at its end, round
     again, a song for one track without Song (kept in the project, CHAN). A
@@ -689,13 +689,13 @@ hold to steer, Shift + Seq to zoom in**.
   track's sixteen patterns of the bank in view, drawn as the pads sit (pad
   1 bottom left, pad 13 top left), so a cell is the pad that launches it.
   Each cell: the pattern number, ▶ while it plays, NEXT (a blinking ring)
-  while it waits for the next bar, tinted when it has notes, an arrow for a
+  while it waits for its bar, tinted when it has notes, an arrow for a
   follow action, an amber dot for a sequence with a tempo of its own, and a
   small dot for each other track in view (a ring: that track has notes in
   this pattern; filled: it plays it). Right: the eight tracks in view, each
   with ▶ and the pattern it plays and a progress bar (– when nothing
   plays). The pads light as the cells. A pad launches the selected track's
-  pattern (next bar; stopped, at once); hold a pad and tap another to
+  pattern (on its bar, Launch; stopped, at once); hold a pad and tap another to
   copy; Erase + pad asks, then clears it; Shift + pad keeps the printed
   Shift jobs. Pad Bank steps the bank A–H (the bank lights show it), as
   Seq held + Pad Bank. Minus / Plus move the track. K1 length (Free, 1 ..
@@ -722,7 +722,7 @@ hold to steer, Shift + Seq to zoom in**.
   hand (Patterns, Seq held, Recall, VARY, TO PADS, a Remote pattern CC) is kept in the sequence in
   hand (Project::scene, the one launched last); on the first pick in a sequence that keeps nothing,
   every used track keeps what it is on (off when stopped). Launching a sequence queues each track's
-  kept pattern for the next bar (stopped, at once), stops a track kept off, and leaves a track it
+  kept pattern for its bar (Launch; stopped, at once), stops a track kept off, and leaves a track it
   keeps nothing for playing; follow actions, chains, Song and Program Change keep nothing. Seq +
   Stop keeps the selected track off. Push on Patterns launches the sequence in hand again; its
   tempo takes over on that bar, or with its patterns when Stop comes first (with BPM per pattern
@@ -875,6 +875,24 @@ hold to steer, Shift + Seq to zoom in**.
   live. On a kit the rows are its pads, a lane
   each, the kit's bank in view and numbered as the pads are (every other
   lane, the cursor's always); it opens on the last pad's lane.
+- **Launch** (Settings > SEQ > Launch, `Settings::launch_at_end`, Pattern end by
+  default; shell/launch_at.cpp): while playing patterns, a launch by hand waits for
+  the bar line at or after the end of the pass playing (`pass_end_bar()`,
+  engine/command.h): a pattern for its track's pattern, a sequence for the longest
+  pattern playing on any track (all its tracks, its tempo and mutes and its offs on
+  that one bar line), an off by hand (Seq + Stop) for its track's. Next bar: the
+  next bar, as before. Command::Pattern, SceneTempo and SceneMutes carry `LaunchAt`
+  in `pattern`; the engine works the tick out as the command comes
+  (`EngineHost::launch_tick()`, kept in `Slot::launch_at`, `scene_at`), again from
+  the new place after a Locate, and `bar_start()` and the MIDI read-ahead wait for
+  it (`launch_due()`; the stock app's per-track rule, `use_stock_launch()`, is
+  unchanged and now also in the read-ahead). The shell works out the same tick from
+  `EngineHost::start_of()` for the notice (", in 3 bars"), the first sequence of a
+  chain, the jam marker, and Seq Record into the song (`song_launch_bar()`: the
+  launch's clip waits in `record_wait_bar` while the clip playing grows on).
+  Chains, VARY, Recall capture, Seq Record's new take, undo, slices to a pattern
+  and a clip opened on Song stay on the next bar. Other users of the core send 0,
+  NextBar.
 - **Quantized mutes** (issue 40; Settings > SEQ > Mute quantize, On by
   first, `Settings::mute_quantize`): with it on and the transport
   running, a track's mute or solo and a kit pad's mute (mute mode, Shift +

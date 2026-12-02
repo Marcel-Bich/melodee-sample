@@ -239,7 +239,7 @@ it off. With **Mute quantize** off, a mute is heard at once. Stopping sets
 any mute still waiting.
 
 A track mute is kept in the sequence in hand. Launching a sequence sets each
-track's mute as the sequence keeps it, at the next bar. See
+track's mute as the sequence keeps it, when its patterns start. See
 [Sequences](sequencing.md#sequences). Solo and kit pad mutes are not kept.
 
 **Mute** in [Settings](settings.md) (**SEQ**) sets what a mute does:
@@ -262,7 +262,7 @@ The pads show what a press does on the page:
 - Red: muted, about to be erased, or recording.
 - Brighter means more important: the selected pad, a note's velocity, a
   playing pattern.
-- A blink means the pad waits for the next bar.
+- A blink means the pad waits for its launch to start.
 
 Change the pad lights to white or off, and how fast a pad fades after its
 sound stops, in [Settings](settings.md) (**PADS**).

@@ -2250,6 +2250,21 @@ void button_remap() {
         off.reset_factory();
         CHECK(off.mute_quantize);
     }
+    // Settings > SEQ > Launch (shell/launch_at.cpp): Pattern end, the stock app's, unless the file says Next bar.
+    {
+        Settings fresh;
+        CHECK(fresh.launch_at_end && fresh.value_text(Settings::Launch) == "Pattern end" && fresh.choice(Settings::Launch) == 1 &&
+              std::string(Settings::row_name(Settings::Launch)) == "Launch" && fresh.choices(Settings::Launch) == 2);
+        Settings next = fresh;
+        next.step(Settings::Launch, 1);
+        CHECK(!next.launch_at_end && next.value_text(Settings::Launch) == "Next bar");
+        Settings back; back.read(next.text());
+        CHECK(!back.launch_at_end);
+        Settings old; old.read("mute_quantize=1\n"); // before the row
+        CHECK(old.launch_at_end);
+        next.set_choice(Settings::Launch, 1);
+        CHECK(next.launch_at_end);
+    }
     // Settings > SEQ > Note preview (shell/note_preview.h): On unless the file says Off; how long a note sounds and
     // which of a list are heard.
     {
@@ -13790,6 +13805,98 @@ void sequence_links() {
         play(10);
         host->send({Command::Type::Play});
         CHECK(play(bar) >= 1 && !(host->stopped_tracks() & 1));
+    }
+    {   // Launch at the end (LaunchAt, Settings' Launch): a launch while playing takes over as the pass of the track's
+        // pattern ends, a sequence's as the longest playing ends (its tempo with it), an off too; Next bar as before.
+        using namespace midi_track;
+        auto project = std::make_unique<Project>();
+        auto bank = std::make_unique<PatternBank>();
+        for (unsigned t = 0; t < 2; ++t) {
+            load_sound(project->tracks[t], EngineKind::Midi, 0);
+            project->tracks[t].params[Port] = UsbC; project->tracks[t].params[Channel] = int16_t(t + 1);
+        }
+        project->tempo = 1200;
+        const uint32_t bar_ticks = 16 * sixteenth_ticks;
+        bank->at[0][0].length = 2 * bar_ticks; // T1: P1 two bars of 60, P2 a bar of 62
+        for (unsigned step : {0u, 8u, 16u, 24u}) put(bank->at[0][0], step, 60, 100);
+        put(bank->at[0][1], 0, 62, 100); put(bank->at[0][1], 8, 62, 100);
+        put(bank->at[1][0], 0, 64, 100); put(bank->at[1][0], 8, 64, 100); // T2: P1 a bar of 64, P2 a bar of 65
+        put(bank->at[1][1], 0, 65, 100); put(bank->at[1][1], 8, 65, 100);
+        auto host = std::make_unique<EngineHost>();
+        host->load(*project, *bank);
+        tones_for(*host, *project);
+        host->set_audio_format(44100, 384);
+        std::vector<int32_t> buffer(256);
+        std::array<unsigned, 128> ons {};
+        auto play = [&](unsigned blocks) { // the notes on in these blocks, by key
+            ons = {};
+            for (unsigned b = 0; b < blocks; ++b) {
+                host->render(buffer.data(), 128, 1);
+                MidiOutEvent e;
+                while (host->take_midi(e)) if (e.kind == MidiOutEvent::Kind::NoteOn) ++ons[e.a & 127];
+            }
+        };
+        const unsigned bar = 690; // blocks of 128 frames in a bar at 120 BPM (88200 frames)
+        auto from_top = [&] { // stopped, both on P1 (a launch while stopped is at once), then Play to a quarter in
+            host->send({Command::Type::Stop});
+            play(10);
+            host->send({Command::Type::Pattern, 0, 0, 0, 0});
+            host->send({Command::Type::Pattern, 1, 0, 0, 0});
+            host->send({Command::Type::Play});
+            play(bar / 4);
+        };
+        auto send = [&](unsigned t, LaunchAt at, int value) { host->send({Command::Type::Pattern, uint8_t(t), uint8_t(at), 0, int16_t(value)}); };
+        // Pattern end: T1's P2 waits for the second bar of P1 to play.
+        from_top();
+        send(0, LaunchAt::PatternEnd, 1);
+        play(bar / 2);
+        play(bar); // bar 2 (from three quarters of bar 1)
+        CHECK(ons[60] >= 1 && ons[62] == 0 && host->pattern_of(0) == 0);
+        play(bar); // bar 3
+        CHECK(ons[62] >= 1 && ons[60] == 0 && host->pattern_of(0) == 1);
+        // Next bar: on the next bar, half through P1.
+        from_top();
+        send(0, LaunchAt::NextBar, 1);
+        play(bar / 2);
+        play(bar);
+        CHECK(ons[62] >= 1 && ons[60] == 0);
+        // Sequence end: both tracks with the longest (T1's two bars); T2 plays its P1 again meanwhile; the tempo with them.
+        from_top();
+        send(0, LaunchAt::SequenceEnd, 1);
+        send(1, LaunchAt::SequenceEnd, 1);
+        host->send({Command::Type::SceneTempo, 0, uint8_t(LaunchAt::SequenceEnd), 0, 1300});
+        play(bar / 2);
+        play(bar);
+        CHECK(ons[60] >= 1 && ons[64] >= 1 && ons[62] == 0 && ons[65] == 0 && host->tempo_now() == 1200);
+        play(bar);
+        CHECK(ons[62] >= 1 && ons[65] >= 1 && ons[60] == 0 && ons[64] == 0 && host->tempo_now() == 1300);
+        host->send({Command::Type::Tempo, 0, 0, 0, 1200});
+        // A single launch on the short track waits only for its own pattern: the next bar there.
+        from_top();
+        send(1, LaunchAt::PatternEnd, 1);
+        play(bar / 2);
+        play(bar);
+        CHECK(ons[65] >= 1 && ons[64] == 0);
+        // Off at the end: T1 plays its second bar, then stops.
+        from_top();
+        send(0, LaunchAt::PatternEnd, -1);
+        play(bar / 2);
+        play(bar);
+        CHECK(ons[60] >= 1 && !(host->stopped_tracks() & 1));
+        play(bar);
+        CHECK(ons[60] == 0 && (host->stopped_tracks() & 1));
+        // A Locate back to the top while one waits: worked out again from there, P1's end from the top.
+        from_top();
+        send(0, LaunchAt::PatternEnd, 1);
+        play(bar / 2 + bar); // into bar 2, where it would come next
+        Command back {Command::Type::Locate};
+        back.position = 0;
+        host->send(back);
+        play(bar / 4);
+        play(bar); // bar 2 again, from a quarter in: P1 still
+        CHECK(ons[60] >= 1 && ons[62] == 0);
+        play(bar);
+        CHECK(ons[62] >= 1);
     }
 }
 
