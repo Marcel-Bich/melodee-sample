@@ -24,8 +24,9 @@ void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
     const int row = roll_row(e, lane);
     if (row < 0 || row > 255) return;
     ui.roll_key = uint8_t(row);
-    if (roll_focus(pattern, ui, lane) < 0) { // not there yet: written at the start of the cursor's step
-        e.tick = roll_cursor(pattern, ui) * pattern.q();
+    if (roll_focus(pattern, ui, lane) < 0) { // not there yet: written on the cursor's tick
+        e.tick = roll_tick(pattern, ui, lane);
+        roll_put_tick(pattern, ui, e.tick);
         uint32_t length = ui.roll_new ? ui.roll_new : pattern.q();
         e.length = note_ticks(std::min(length, pattern.length - e.tick));
         e.velocity = uint8_t(std::clamp<int>(velocity, 1, 127));
@@ -33,7 +34,7 @@ void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
         if (!pattern.add(e)) { c.notice("The pattern is full"); return; }
         c.sync_pattern(ui.track, c.track().pattern);
     }
-    roll_follow(pattern, ui);
+    roll_follow(pattern, ui, lane);
     roll_select(pattern, ui, lane);
 }
 

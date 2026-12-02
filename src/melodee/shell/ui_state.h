@@ -266,11 +266,13 @@ struct UiState {
         uint8_t picked() const { uint8_t bits = 0; for (unsigned b = 0; b < sampler_banks; ++b) if (into[b] >= 0) bits |= uint8_t(1u << b); return bits; }
     };
     KitSheet kit_sheet;
-    // Roll (shell/roll.h): the cursor is step_cursor (a step of Q) and roll_key (a pitch), and the note
-    // starting there on that key is in focus. roll_view: the first step in view; roll_top: the top row's key;
-    // roll_new: the length a pad's new note gets, in ticks (0: one step of Q).
+    // Roll (shell/roll.h): the cursor is step_cursor (a step of Q), roll_at (its tick, a quarter of Q or a note's
+    // start; -1 the step's own) and roll_key (a pitch), and the note starting there on that key is in focus.
+    // roll_view: the first step in view; roll_top: the top row's key; roll_new: the length a pad's new note gets, in
+    // ticks (0: one step of Q).
     uint8_t roll_key = 62, roll_top = 65;
     int16_t roll_view = 0;
+    int32_t roll_at = -1;
     uint16_t roll_new = 0;
     // Motion (shell/motion_cursor.h): the point under the encoder's cursor, by its lane (-1 none) and tick. In draw
     // mode (Shift + B3, shell/motion_points.h) the cursor is a place on the pattern, motion_tick, whatever the lane.

@@ -6803,17 +6803,19 @@ void stage() {
 }
 
 // Roll R1 (shell/roll.h): the cursor, the note in focus and the view, on the pattern's events.
-// Roll opening on a line whose notes all lie outside the rows in view (a bass in octave 2 under a cursor on C4):
-// the cursor's pitch goes to the note nearest its step, so the notes are in view; a note in view leaves it.
+// Roll opening on a line whose notes all lie outside the rows in view (a bass in octave 2 under a cursor on E5, too
+// far for the rows to fit both): the cursor's pitch goes to the note nearest its step, so the notes are in view; a
+// note in view leaves it.
 void roll_opens_on_notes() {
     Pattern p;
     p.length = 16 * sixteenth_ticks;
     auto add = [&](unsigned step, uint8_t key) { Event e; e.tick = step * sixteenth_ticks; e.key = key; CHECK(p.add(e)); };
     add(0, 38); add(4, 41); add(9, 45);
     UiState ui;
-    ui.step_cursor = 8; ui.roll_key = 62; ui.roll_top = 65; // F4 down to A#3 in view: none of the notes
+    ui.step_cursor = 8; ui.roll_key = 76; ui.roll_top = 79; // G5 down to C3 in view: none of the notes
+    CHECK(!roll_fit(p, ui).all);
     roll_open(p, ui);
-    CHECK(ui.roll_key == 45 && ui.roll_top >= 46 && ui.roll_top - int(roll_rows) + 1 <= 45); // step 9's A2, the nearest
+    CHECK(ui.roll_key == 45 && roll_fit(p, ui).all && ui.roll_top >= 46 && ui.roll_top - int(roll_fit(p, ui).rows) + 1 <= 38); // step 9's A2, the nearest
     CHECK(roll_focus(p, ui) < 0);                                                              // the step stays: no focus forced
     unsigned top = ui.roll_top; ui.roll_key = 44;
     roll_open(p, ui); CHECK(ui.roll_key == 44 && ui.roll_top == top);                         // notes in view: as left
@@ -6832,10 +6834,27 @@ void roll() {
     roll_pitch(p, ui, 1); CHECK(ui.roll_key == 64);                           // Minus / Plus: the chord in the step first
     roll_pitch(p, ui, 1); CHECK(ui.roll_key == 65 && roll_focus(p, ui) < 0);  // then a semitone
     roll_pitch(p, ui, -1); CHECK(ui.roll_key == 64);                          // and back onto the chord's top
-    roll_step(p, ui, 2); CHECK(ui.step_cursor == 8 && ui.roll_key == 57);     // the wheel: past the chord's top, a step on; onto step 8's note
-    roll_step(p, ui, 1); CHECK(ui.step_cursor == 9 && ui.roll_key == 57 && roll_focus(p, ui) < 0); // an empty step keeps the pitch
-    roll_step(p, ui, 31); CHECK(ui.step_cursor == 40 && ui.roll_key == 69);   // a detent a step over empty bars
-    roll_step(p, ui, 100); CHECK(ui.step_cursor == 63 && ui.roll_key == 69);  // stops at the pattern's end
+    const uint32_t q = sixteenth_ticks, quarter = q / roll_quarters;
+    roll_step(p, ui, 1); // the wheel: past the chord's top, a quarter of the step on; no note there keeps the pitch
+    CHECK(ui.step_cursor == 6 && ui.roll_at == int32_t(6 * q + quarter) && ui.roll_key == 64 && roll_focus(p, ui) < 0);
+    roll_step(p, ui, 7); CHECK(ui.step_cursor == 8 && ui.roll_at == int32_t(8 * q) && ui.roll_key == 57); // onto step 8's note
+    roll_step(p, ui, 1); CHECK(ui.step_cursor == 8 && ui.roll_key == 57 && roll_focus(p, ui) < 0);
+    roll_step(p, ui, 127); CHECK(ui.step_cursor == 40 && ui.roll_key == 69);  // a detent a quarter step over empty bars
+    roll_step(p, ui, 1000); CHECK(ui.step_cursor == 63 && ui.roll_at == int32_t(63 * q + 3 * quarter) && ui.roll_key == 69); // stops at the end
+    { // A note off the grid is a stop of its own between the quarters; a pad writes on the cursor's tick.
+        Pattern off;
+        off.length = p.length;
+        Event late; late.tick = 20 * q + 5; late.key = 50; CHECK(off.add(late));
+        UiState at; at.step_cursor = 20; at.roll_key = 50;
+        CHECK(roll_tick(off, at) == 20 * q + 5 && roll_focus(off, at) == 0); // from another page: onto the step's note
+        roll_put_tick(off, at, 20 * q);
+        CHECK(roll_focus(off, at) < 0 && roll_stop(off, 20 * q, 1) == 20 * q + 5 && roll_stop(off, 20 * q + 5, 1) == 20 * q + quarter);
+        CHECK(roll_stop(off, 20 * q + quarter, -1) == 20 * q + 5 && roll_stop(off, 20 * q, -1) == 19 * q + 3 * quarter);
+        CHECK(roll_stop(off, 0, -1) < 0 && roll_stop(off, off.length - quarter, 1) < 0);
+        roll_step(off, at, 1); CHECK(at.roll_at == int32_t(20 * q + 5) && roll_focus(off, at) == 0);
+        roll_step(off, at, 1); CHECK(at.roll_at == int32_t(20 * q + quarter) && at.roll_key == 50 && roll_focus(off, at) < 0);
+        roll_step(off, at, -2); CHECK(at.roll_at == int32_t(20 * q) && at.step_cursor == 20);
+    }
     { // Round 2: NUDGE on Shift + K1, the note in focus off its nearest grid line (1/16: -120 .. 119 ticks).
         Pattern n;
         n.length = p.length;
@@ -6860,24 +6879,30 @@ void roll() {
         CHECK(second[0].kind == Binding::Kind::PatternLength && second[1].kind == Binding::Kind::Division && second[2].kind == Binding::Kind::TimeSignature);
     }
     // The wheel through a chord a note at a time: in on its lowest going on, its highest going back.
-    ui.step_cursor = 5; ui.roll_key = 70;
+    roll_put_tick(p, ui, 5 * q + 3 * quarter); ui.roll_key = 70;
     roll_step(p, ui, 1); CHECK(ui.step_cursor == 6 && ui.roll_key == 60 && roll_focus(p, ui) >= 0);
     roll_step(p, ui, 1); CHECK(ui.step_cursor == 6 && ui.roll_key == 64 && roll_focus(p, ui) >= 0);
-    roll_step(p, ui, 1); CHECK(ui.step_cursor == 7 && ui.roll_key == 64 && roll_focus(p, ui) < 0);
-    roll_step(p, ui, 1); CHECK(ui.step_cursor == 8 && ui.roll_key == 57);
+    roll_step(p, ui, 1); CHECK(ui.step_cursor == 6 && ui.roll_key == 64 && roll_focus(p, ui) < 0);
+    roll_step(p, ui, 7); CHECK(ui.step_cursor == 8 && ui.roll_key == 57);
     roll_step(p, ui, -1); CHECK(ui.step_cursor == 7 && ui.roll_key == 57);
-    roll_step(p, ui, -1); CHECK(ui.step_cursor == 6 && ui.roll_key == 64);
+    roll_step(p, ui, -7); CHECK(ui.step_cursor == 6 && ui.roll_key == 64);
     roll_step(p, ui, -1); CHECK(ui.step_cursor == 6 && ui.roll_key == 60);
     roll_step(p, ui, -1); CHECK(ui.step_cursor == 5 && ui.roll_key == 60 && roll_focus(p, ui) < 0);
-    roll_step(p, ui, -5); CHECK(ui.step_cursor == 0 && ui.roll_key == 62);
+    roll_step(p, ui, -23); CHECK(ui.step_cursor == 0 && ui.roll_at == 0 && ui.roll_key == 62);
     roll_step(p, ui, -1); CHECK(ui.step_cursor == 0 && ui.roll_key == 62);    // stops at the start
     // The view scrolls a step at a time, the cursor two steps from either edge, inside the pattern.
     ui.step_cursor = 40; ui.roll_view = 0; roll_follow(p, ui); CHECK(ui.roll_view == 27 && roll_first(p, ui) == 27);
     ui.step_cursor = 63; roll_follow(p, ui); CHECK(ui.roll_view == 48);
     ui.step_cursor = 30; roll_follow(p, ui); CHECK(ui.roll_view == 28);
     ui.step_cursor = 0; roll_follow(p, ui); CHECK(ui.roll_view == 0);
-    ui.roll_key = 80; ui.roll_top = 65; roll_follow(p, ui); CHECK(ui.roll_top == 81); // a row above the cursor's key
-    ui.roll_key = 40; roll_follow(p, ui); CHECK(ui.roll_top == 50);                   // and one below
+    // The rows: every note from the lowest to the highest and the cursor's key, a row spare each side, centred.
+    ui.roll_key = 62; CHECK(roll_fit(p, ui).rows == 15 && roll_fit(p, ui).all);
+    roll_follow(p, ui); CHECK(ui.roll_top == 70);
+    ui.roll_key = 80; ui.roll_top = 65; roll_follow(p, ui); CHECK(ui.roll_top == 81 && roll_fit(p, ui).rows == 26); // the cursor's key too
+    { Pattern few; few.length = p.length; Event e; e.key = 60; CHECK(few.add(e)); UiState f; f.roll_key = 60;
+      CHECK(roll_fit(few, f).rows == roll_rows && roll_fit(few, f).all); roll_follow(few, f); CHECK(f.roll_top == 65); } // 12 rows at least
+    ui.roll_key = 40; roll_follow(p, ui); // past the floor's 31 rows: the view keeps the cursor's key a row from the bottom
+    CHECK(!roll_fit(p, ui).all && roll_fit(p, ui).rows == roll_rows_max && ui.roll_top == 40 + int(roll_rows_max) - 2);
     // Step Edit's selection follows the focus, so its cards, fader and erase act on the note in focus.
     ui.step_cursor = 6; ui.roll_key = 64; roll_select(p, ui);
     CHECK(selected_event(p, ui) == roll_focus(p, ui) && p.events[size_t(selected_event(p, ui))].key == 64);
@@ -6903,12 +6928,12 @@ void roll_marks() {
     add(0, 62); add(6, 60); add(6, 64); add(8, 57); add(10, 64);
     const uint32_t s = sixteenth_ticks;
     UiState ui;
-    ui.track = 3; ui.step_cursor = 5; ui.roll_key = 70;
+    ui.track = 3; ui.roll_key = 70; roll_put_tick(p, ui, 5 * s + 3 * s / roll_quarters);
     roll_mark_walk(p, ui, 1, 2);                                  // nothing at the start; onto step 6's C4
     CHECK(ui.roll_marking && ui.roll_marked == 1 && ui.roll_mark_track == 3 && ui.roll_mark_pattern == 2);
-    roll_mark_walk(p, ui, 2, 2);                                  // E4, then the empty step 7
-    CHECK(ui.roll_marked == 2 && ui.step_cursor == 7);
-    roll_mark_walk(p, ui, 1, 2);                                  // step 8's A3
+    roll_mark_walk(p, ui, 2, 2);                                  // E4, then the empty quarter after it
+    CHECK(ui.roll_marked == 2 && ui.step_cursor == 6 && ui.roll_at == int32_t(6 * s + s / roll_quarters));
+    roll_mark_walk(p, ui, 7, 2);                                  // step 8's A3
     CHECK(ui.roll_marked == 3 && roll_marked_events(p, ui).size() == 3);
     CHECK(roll_selection(ui, 2) && !roll_selected(ui, 2));        // still marking
     CHECK(!roll_selection(ui, 1));                                // another pattern: none
@@ -6954,9 +6979,9 @@ void roll_marks_velocity_shift() {
     add(0, 60, 60); add(2, 62, 85); add(4, 64, 100); add(6, 65, 40); // the last one stays unmarked
     UiState ui;
     ui.page = PageId::Roll; ui.track = 0; ui.step_cursor = 0; ui.roll_key = 60;
-    roll_mark_walk(p, ui, 1, 0);                  // C4, then the empty step 1
-    roll_mark_walk(p, ui, 2, 0);                  // D4, the empty step 3
-    roll_mark_walk(p, ui, 1, 0);                  // E4
+    roll_mark_walk(p, ui, 1, 0);                  // C4, then the empty quarter after it
+    roll_mark_walk(p, ui, 7, 0);                  // D4 on step 2
+    roll_mark_walk(p, ui, 8, 0);                  // E4 on step 4
     ui.roll_marking = false;
     CHECK(roll_marked_events(p, ui).size() == 3);
     auto velocities = [&] { std::vector<int> v; for (const auto& e : p.events) v.push_back(e.velocity); return v; };
@@ -7017,11 +7042,11 @@ void roll_levels() {
     roll_pitch(p, ui, 1, lane); CHECK(ui.roll_key == 64);         // the chord up
     roll_pitch(p, ui, 1, lane); CHECK(ui.roll_key == 67);
     roll_pitch(p, ui, 1, lane); CHECK(ui.roll_key == 68 && roll_focus(p, ui, lane) < 0); // then a semitone
-    roll_step(p, ui, 4, lane); CHECK(ui.step_cursor == 4 && ui.roll_key == 62); // onto step 4's D4
-    roll_step(p, ui, 5, lane); CHECK(ui.step_cursor == 9 && ui.roll_key == 55);
-    roll_step(p, ui, 1, lane); CHECK(ui.step_cursor == 10 && ui.roll_key == 55);
-    roll_step(p, ui, -6, lane); CHECK(ui.step_cursor == 4 && ui.roll_key == 62);
-    roll_step(p, ui, -4, lane); CHECK(ui.step_cursor == 0 && ui.roll_key == 67); // the chord's top going back
+    roll_step(p, ui, 16, lane); CHECK(ui.step_cursor == 4 && ui.roll_key == 62); // onto step 4's D4, four quarters a step
+    roll_step(p, ui, 20, lane); CHECK(ui.step_cursor == 9 && ui.roll_key == 55);
+    roll_step(p, ui, 4, lane); CHECK(ui.step_cursor == 10 && ui.roll_key == 55);
+    roll_step(p, ui, -24, lane); CHECK(ui.step_cursor == 4 && ui.roll_key == 62);
+    roll_step(p, ui, -16, lane); CHECK(ui.step_cursor == 0 && ui.roll_key == 67); // the chord's top going back
     roll_step(p, ui, -1, lane); CHECK(ui.step_cursor == 0 && ui.roll_key == 64); // then down through it
     roll_select(p, ui, lane);
     CHECK(selected_event(p, ui) == roll_focus(p, ui, lane));      // Step Edit's selection: the note in focus

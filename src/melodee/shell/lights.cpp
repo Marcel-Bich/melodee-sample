@@ -452,7 +452,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             motion_now.store(uint32_t(shown.motion.size()), std::memory_order_relaxed); // the pattern's Motion points (roadmap P1)
             if (ui_.page == PageId::Roll) { // the view as the page draws it
                 UiState roll = ui_;
-                roll_follow(shown, roll);
+                roll_follow(shown, roll, roll_lane(context_.track()));
                 roll_key_now.store(roll.roll_key, std::memory_order_relaxed);
                 roll_focus_now.store(roll_focus(shown, roll, roll_lane(context_.track())) >= 0 ? 1 : 0, std::memory_order_relaxed);
                 roll_view_now.store(roll_first(shown, roll), std::memory_order_relaxed);

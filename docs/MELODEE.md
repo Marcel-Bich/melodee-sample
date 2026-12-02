@@ -139,9 +139,9 @@ cards.
 | 16 Levels | A tap: the last pad (or a synth's last note) on all sixteen pads, again off; the page stays. Held: K1–K3 are its settings on any page (the type, then the two ends or the key's root and scale) and − / + its octave or Zones' page; let go after a hold, nothing. Of type Loop, the Looper. With Loop, pressed together in either order: the Looper, and no toggle | The type: Velocity, Filter (kits), Tune, Scale, Zones (an instrument's pad), Loop |
 | Sample Select | Samples (the browser) on a kit, the plug-in picker on a PLUGIN track, Sounds elsewhere | Kit: Save Sample; on Samples, Save Bank. MIDI: Save sound. On Sounds: star |
 | Tap Tempo | Tap the tempo; held half a second, the Tempo page | Metronome Off → On → Rec |
-| Wheel | Moves the cursor or the value; turned while a pot was touched last with Shift, fine edit (on Roll: marks notes; the wheel alone walks each chord's notes, then the next step) | |
+| Wheel | Moves the cursor or the value; turned while a pot was touched last with Shift, fine edit (on Roll: marks notes; the wheel alone walks each chord's notes, then a quarter step on or the next note between) | |
 | Push | Opens or confirms | Back along the page stack (16 deep; on Song a marker, on Project up a folder) |
-| − / + | Lists move as the wheel does; on play pages the octave (16 Levels held: its octave or Zones' page; on Roll the pitch: the chord in the step, then a semitone); Settings and Tempo the value; Song markers; Patterns the track; sampler pages and Punch the bank | Undo / redo, on every page; Shift + − undoes as it is let go, and held 0.4 s opens the undo list |
+| − / + | Lists move as the wheel does; on play pages the octave (16 Levels held: its octave or Zones' page; on Roll the pitch: the chord at the cursor, then a semitone); Settings and Tempo the value; Song markers; Patterns the track; sampler pages and Punch the bank | Undo / redo, on every page; Shift + − undoes as it is let go, and held 0.4 s opens the undo list |
 | Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 PRINT the PRINT sheet); the PRINT sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the pattern pads freeze or thaw | Audio Recall: the ring's last stretch (Recall length) onto the next empty pad |
 | Seq Record | Stopped: arms (flashing), Play starts; playing: records at once; recording: stops recording, playback goes on | Recall (Capture): what every track played last into the pattern it plays when empty, else its next empty pattern, no page |
 | Stop | Stop (on Record, ends the take) | All notes off |
@@ -822,10 +822,12 @@ hold to steer, Shift + Seq to zoom in**.
   1. There the selection, TIE, INSERT, Erase and the step's cards see no
   step.
 - **Roll** (B2): the pattern's notes, each at its own tick for its own length, over bar
-  lines, any number to a step. The cursor is a step of Q and a pitch: the
-  wheel goes through a step's notes one by one, then on to the next step
-  (low to high going on, high to low going back; an empty step is one
-  detent and keeps the pitch), −/+ walk the chord in the step and then a
+  lines, any number to a step. The cursor is a place and a pitch: the
+  wheel goes through the notes starting there one by one, then on to the
+  next place, a quarter of a step of Q on or where a note starts in
+  between (low to high going on, high to low going back; a place without
+  notes is one detent and keeps the pitch; the cursor's quarter is drawn
+  brighter in its step's column), −/+ walk the chord there and then a
   semitone; Shift + wheel marks notes one by one along the same walk
   (header n SEL, marked notes outlined). With Shift let go the marked notes
   take the controls: the wheel moves them a step of Q (hopping over notes
@@ -850,15 +852,23 @@ hold to steer, Shift + Seq to zoom in**.
   over, Loop lit and header LOOP, until Loop again or the editor, track or
   pattern changes (the same bars on a track at another speed; a project
   loaded after it plays whole);
-  the view scrolls a step at a time, and dots on its edges mark notes above
-  and below. It opens on the pattern's notes: when none lies in the rows it
-  would show, the cursor's pitch goes to the note nearest its step. The note at the cursor is in focus, drawn white and named in
+  the view scrolls a step at a time. Its rows reach from the pattern's
+  lowest note to its highest (and the cursor's pitch), a row spare each
+  side: 12 rows at least, thinner rows as the notes spread, down to 4 px
+  (31 rows, about two and a half octaves). Under 7 px the notes are plain
+  bars, a muted one dim, and the note in focus shows its accent, Motion
+  lock, condition and mute as icons in the header; fewer rows are named so
+  the names keep their size. Past 31 rows the view follows the cursor's
+  pitch, dots on its edges mark notes above and below and a bar on the
+  right shows where it sits. It opens on the pattern's notes: when none
+  lies in the rows it would show, the cursor's pitch goes to the note
+  nearest its step. The note at the cursor is in focus, drawn white and named in
   the header; K1 its length, K2 velocity, K3 chance, Shift + K1 NUDGE (how
   many ticks it sits early or late of its nearest grid line; the cursor
   follows it) (ROLL again: its ratchet, drawn as its hits along the note). A pad held on the note in
   focus turns the cards to locks on it (Erase + pot: that lock out), as a step held on Step Edit's STEPS mode (header
   LOCK; a locked note has a square at its start). A pad writes its note
-  at the cursor (one step of Q long) or focuses it if it is there; Pad Bank
+  at the cursor's place (one step of Q long) or focuses it if it is there; Pad Bank
   is the pads' octave (Shift: down). Erase tapped alone deletes the note in
   focus; Erase + pad asks, then erases that key's notes. Push opens its
   sheet: accent, slide, tie, delete as cards (`ui::card_sheet`), accent

@@ -25,6 +25,7 @@ void follow(Context& c, uint32_t tick, int key) {
     unsigned step = tick / pattern.q();
     c.ui.step_cursor = int16_t(std::min<unsigned>(step, 0x7fff));
     c.ui.steps_bar = uint8_t(std::min<unsigned>(step / bar_steps, 255));
+    c.ui.roll_at = int32_t(tick); // Roll's cursor on the note's own tick
     auto in = step_events(pattern, step);
     c.ui.step_event = 0;
     for (unsigned n = 0; n < in.count; ++n) {
@@ -99,7 +100,7 @@ void seq_follow(Context& c) {
     ui.steps_bar = uint8_t(std::min(to / bar_steps, 255u));
     ui.step_event = 0;
     ui.spare_step = -1;
-    if (roll) { roll_follow(pattern, ui); roll_select(pattern, ui, roll_lane(c.track())); }
+    if (roll) { roll_follow(pattern, ui, roll_lane(c.track())); roll_select(pattern, ui, roll_lane(c.track())); }
 }
 
 void step_move(Context& c, int way) {
@@ -374,7 +375,7 @@ void set_event_nudge(Context& c, int offset) {
     const auto& e = pattern.events[size_t(at)];
     int64_t to = int64_t(nudge_base(pattern, e)) + offset;
     nudge_event(c, int(std::clamp<int64_t>(to, 0, int64_t(pattern.length) - 1) - int64_t(e.tick)));
-    if (c.ui.page == PageId::Roll) roll_follow(c.pattern(), c.ui); // the view onto it, so it stays in focus
+    if (c.ui.page == PageId::Roll) roll_follow(c.pattern(), c.ui, roll_lane(c.track())); // the view onto it, so it stays in focus
 }
 
 void erase_key_events(Context& c, int key) {
