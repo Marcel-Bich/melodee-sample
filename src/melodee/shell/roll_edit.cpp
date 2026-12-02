@@ -8,10 +8,17 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/undo_scope.h"
+#include "melodee/shell/zoom_view.h"
 #include <algorithm>
 #include <string>
 
 namespace melodee {
+
+namespace {
+WheelPace pace; // MIDI thread: how fast Roll's wheel turns
+} // namespace
+
+unsigned roll_wheel_gain(Context& c, int way) { return way ? wheel_gain(pace, c.now, way) : 1; }
 
 void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
     auto& ui = c.ui;
@@ -88,7 +95,7 @@ bool roll_selection_wheel(Context& c, int way) {
     }
     if (!ui.shift) return false;
     ui.shift_used = true;
-    roll_mark_walk(c.pattern(), ui, way, c.track().pattern, lane);
+    roll_mark_walk(c.pattern(), ui, way, c.track().pattern, lane, roll_wheel_gain(c, way));
     return true;
 }
 

@@ -71,8 +71,9 @@ void roll_select(const Pattern& pattern, UiState& ui, int lane = -1);
 void roll_open(const Pattern& pattern, UiState& ui, int lane = -1);
 // The wheel, `way` detents: each to the next note of the chord on the cursor's tick (up going on, down going back),
 // past the last to the next stop (roll_stop: a quarter of Q, or a note's start between), onto its lowest note going on
-// and its highest going back; a stop without notes keeps the pitch. Stops at the pattern's ends.
-void roll_step(const Pattern& pattern, UiState& ui, int way, int lane = -1);
+// and its highest going back; a stop without notes keeps the pitch. Stops at the pattern's ends. `gain` (the wheel
+// turned fast, wheel_gain): a detent goes on over up to that many stops without notes, halting on the first with one.
+void roll_step(const Pattern& pattern, UiState& ui, int way, int lane = -1, unsigned gain = 1);
 // The selection (UiState::roll_marks). Marks count while they are of this track's pattern `pattern`.
 inline bool roll_selection(const UiState& ui, unsigned pattern) {
     return ui.roll_marked && ui.roll_mark_track == ui.track && ui.roll_mark_pattern == pattern;
@@ -86,7 +87,7 @@ bool roll_is_marked(const Pattern& pattern, const UiState& ui, size_t n);
 std::vector<size_t> roll_marked_events(const Pattern& pattern, const UiState& ui);
 // Shift + wheel: `way` detents of the wheel's walk, the note in focus marked before the first and at each one, for
 // track `track`'s pattern `pattern` (marks of another pattern are dropped first).
-void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane = -1);
+void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane = -1, unsigned gain = 1);
 // The marked notes `way` steps of Q later (earlier), hopping over notes of the same row in their way; false when one
 // would leave the pattern. The cursor goes with them.
 bool roll_marks_move(Pattern& pattern, UiState& ui, int way);
@@ -123,6 +124,8 @@ void roll_flag(Context& c, uint8_t flag);
 // The selection's jobs with the Context: the wheel (moves; Shift: pitch, or marks while marking), Shift let go (marking
 // ends; a tap clears the marks), Mute and Note Repeat pressed (false when there is no selection: their own job).
 bool roll_selection_wheel(Context& c, int way);
+// The wheel's pace on Roll (wheel_gain): 1 turned slowly, up to 64 turned fast.
+unsigned roll_wheel_gain(Context& c, int way);
 void roll_shift_up(Context& c);
 bool roll_selection_mute(Context& c);
 bool roll_selection_repeat(Context& c);

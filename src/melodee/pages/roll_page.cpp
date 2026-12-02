@@ -10,7 +10,8 @@
 // K2 velocity, K3 chance; B2 again the TRIG row: K1 a ratchet's hits, drawn
 // along the note, K2 their velocity ramp, Shift + K2 a kit pad's pitch ramp).
 // The cursor's tick is a quarter of Q or a note's start between (the wheel
-// stops on each); a pad writes there. The rows reach from the lowest note to
+// stops on each; turned fast it crosses empty ones, halting on notes); a pad
+// writes there. The rows reach from the lowest note to
 // the highest, down to 4 px each (shell/roll.h roll_fit); thinner rows keep
 // the notes as plain bars and the note in focus shows its accent, Motion lock,
 // condition and mute as header icons. The view scrolls with the cursor a step
@@ -278,7 +279,7 @@ void wheel(Context& c, int delta) {
     }
     if (roll_selection_wheel(c, delta)) return; // Shift: marks notes; marked, the wheel moves them (Shift: their pitch)
     if (seq_following(c)) return;               // Settings > SEQ > Follow has the cursor while it plays
-    roll_step(c.pattern(), c.ui, delta, roll_lane(c.track()));
+    roll_step(c.pattern(), c.ui, delta, roll_lane(c.track()), roll_wheel_gain(c, delta)); // fast: over empty stops
 }
 
 void do_row(Context& c) {

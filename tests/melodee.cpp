@@ -6823,6 +6823,16 @@ void roll_opens_on_notes() {
     roll_open(empty, ui); CHECK(ui.roll_key == 80 && ui.roll_top == 85);                      // nothing to find
 }
 
+// wheel_gain (shell/zoom_view.h), as Roll uses it: slow turns a step a detent, fast ones more, a pause starts again.
+void wheel_pace_checks() {
+    WheelPace pace;
+    CHECK(wheel_gain(pace, 1000, 1) == 1 && wheel_gain(pace, 1200, 1) == 1); // 5 a second
+    unsigned most = 1;
+    for (uint32_t t = 1205; t < 1300; t += 5) most = std::max(most, wheel_gain(pace, t, 1)); // 200 a second
+    CHECK(most > 4);
+    CHECK(wheel_gain(pace, 2000, 1) == 1);                                  // after a pause
+}
+
 void roll() {
     Pattern p;
     p.length = 4 * 4 * ticks_per_quarter; // four bars of 4/4 at 1/16: 64 steps
@@ -6854,6 +6864,12 @@ void roll() {
         roll_step(off, at, 1); CHECK(at.roll_at == int32_t(20 * q + 5) && roll_focus(off, at) == 0);
         roll_step(off, at, 1); CHECK(at.roll_at == int32_t(20 * q + quarter) && at.roll_key == 50 && roll_focus(off, at) < 0);
         roll_step(off, at, -2); CHECK(at.roll_at == int32_t(20 * q) && at.step_cursor == 20);
+        // Turned fast (wheel_gain): a detent crosses empty stops, halting on the first with a note.
+        roll_put_tick(off, at, 0); at.roll_key = 50;
+        roll_step(off, at, 1, -1, 64); CHECK(at.roll_at == int32_t(16 * q) && at.roll_key == 50); // 64 empty quarters on
+        roll_step(off, at, 1, -1, 64); CHECK(at.roll_at == int32_t(20 * q + 5) && roll_focus(off, at) == 0); // never past the note
+        roll_step(off, at, 1, -1, 3); CHECK(at.roll_at == int32_t(20 * q + 3 * quarter));
+        wheel_pace_checks();
     }
     { // Round 2: NUDGE on Shift + K1, the note in focus off its nearest grid line (1/16: -120 .. 119 ticks).
         Pattern n;

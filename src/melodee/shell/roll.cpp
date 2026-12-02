@@ -132,7 +132,7 @@ void roll_open(const Pattern& pattern, UiState& ui, int lane) {
     roll_select(pattern, ui, lane);
 }
 
-void roll_step(const Pattern& pattern, UiState& ui, int way, int lane) {
+void roll_step(const Pattern& pattern, UiState& ui, int way, int lane, unsigned gain) {
     // A detent at a time: the next note of the chord on the tick (up going on, down going back), then the next stop,
     // entered on its lowest note going on and its highest going back; a stop without notes keeps the pitch.
     const int dir = way > 0 ? 1 : -1;
@@ -146,6 +146,13 @@ void roll_step(const Pattern& pattern, UiState& ui, int way, int lane) {
         if (next >= 0) { ui.roll_key = uint8_t(next); continue; }
         int64_t to = roll_stop(pattern, tick, dir, lane);
         if (to < 0) break;
+        for (unsigned g = 1; g < gain; ++g) { // turned fast: on over empty stops, never past a note
+            bool notes = false;
+            notes_on(pattern, uint32_t(to), lane, [&](size_t, int) { notes = true; });
+            int64_t further = notes ? -1 : roll_stop(pattern, uint32_t(to), dir, lane);
+            if (further < 0) break;
+            to = further;
+        }
         roll_put_tick(pattern, ui, uint32_t(to));
         int edge = -1;
         notes_on(pattern, uint32_t(to), lane, [&](size_t, int k) { if (edge < 0 || (k - edge) * dir < 0) edge = k; });
@@ -224,7 +231,7 @@ std::vector<size_t> roll_marked_events(const Pattern& pattern, const UiState& ui
     return out;
 }
 
-void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane) {
+void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane, unsigned gain) {
     if (ui.roll_mark_track != ui.track || ui.roll_mark_pattern != pattern_index) ui.roll_marked = 0;
     ui.roll_mark_track = ui.track; ui.roll_mark_pattern = uint16_t(pattern_index);
     auto mark = [&] {
@@ -234,7 +241,7 @@ void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned patte
     };
     if (!ui.roll_marking) { ui.roll_marking = true; mark(); } // the note the walk starts on
     for (int n = std::abs(way); n > 0; --n) {
-        roll_step(pattern, ui, way > 0 ? 1 : -1, lane);
+        roll_step(pattern, ui, way > 0 ? 1 : -1, lane, gain);
         mark();
     }
 }

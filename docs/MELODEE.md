@@ -826,8 +826,9 @@ hold to steer, Shift + Seq to zoom in**.
   wheel goes through the notes starting there one by one, then on to the
   next place, a quarter of a step of Q on or where a note starts in
   between (low to high going on, high to low going back; a place without
-  notes is one detent and keeps the pitch; the cursor's quarter is drawn
-  brighter in its step's column), −/+ walk the chord there and then a
+  notes is one detent and keeps the pitch; turned fast, a detent crosses
+  several places without notes and halts on the first with one; the
+  cursor's quarter is drawn brighter in its step's column), −/+ walk the chord there and then a
   semitone; Shift + wheel marks notes one by one along the same walk
   (header n SEL, marked notes outlined). With Shift let go the marked notes
   take the controls: the wheel moves them a step of Q (hopping over notes
