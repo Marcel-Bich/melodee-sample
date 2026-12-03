@@ -11,6 +11,7 @@
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
 #include <algorithm>
+#include <cstring>
 
 namespace melodee {
 using Type = Command::Type;
@@ -149,12 +150,20 @@ bool Context::punch_pressure(unsigned pad, uint8_t value) {
     return false;
 }
 
+// The stock app's value n of effect mpc to the engine's stock Pad FX (EngineHost::use_stock_pad_fx).
+void Context::send_stock_pad_fx(unsigned mpc, unsigned n) {
+    Command c {Type::StockPadFxValue, 0, uint8_t(n), uint16_t(mpc)};
+    std::memcpy(&c.position, &project.stock_pad_fx.values[mpc][n], sizeof c.position);
+    send(c);
+}
+
 void Context::set_pad_fx_param(unsigned mpc, unsigned n, int value) {
     if (mpc >= 16 || n >= punch_params) return;
     if (stock_pad_fx() && n < 3) { // the stock app's: `value` its knob's 0..127, kept as its 0..1, Melodee's value from it
         auto& fx = project.stock_pad_fx;
         fx.on = true;
         fx.values[mpc][n] = stock_pad_fx_from_knob(mpc, n, value);
+        send_stock_pad_fx(mpc, n);
         value = stock_pad_fx_value(mpc, n, fx.values[mpc][n]);
     }
     const auto& pi = mpc_pad_fx(mpc).params[n];

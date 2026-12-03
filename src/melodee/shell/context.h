@@ -136,6 +136,7 @@ public:
     void step_punch_bank(int way);                          // Melodee 1, Melodee 2, MPC
     void toggle_punch_quantize();                           // Shift + B3: punches on the snap grid while playing, or at once
     void set_pad_fx_param(unsigned mpc, unsigned param, int value); // an MPC Pad FX's K1-K3
+    void send_stock_pad_fx(unsigned mpc, unsigned n); // the stock app's value to the engine (stock_pad_fx())
     void sync_live();                                       // the newest four engaged punches into the live slots
     // pad-fx C (round 2): the punches heard as spans (ui.spans), each from where it starts (its grid line, quantized) to where it
     // let go, its depth the deepest its pad's pressure gave; B3 KEEP lays the last pass's into the selected
