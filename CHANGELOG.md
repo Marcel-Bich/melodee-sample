@@ -2,6 +2,28 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## 0.12.0 (2026-12-03)
+
+### Changed: read this first
+
+- **A pattern launched while playing starts when the pattern playing ends** (#103, #106), as on the stock app. A sequence starts when the longest pattern playing ends. A blink means the pad waits for its launch. To change at the next bar as before, set Settings > **SEQ** > **Launch** to **Next bar**. When stopped, a launch starts at once. See [When a launch starts](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#when-a-launch-starts).
+- **Sequences are off by default.** Settings > **SEQ** > **Sequences**: **Off**, each track plays the pattern you put it on and nothing else changes it; **SEQ** opens Patterns and there is no Sequences page. To use sequences as before, set it to **On**. A project's sequences stay in its file either way.
+
+### New
+
+- **Tuner on TUNE** (#100). Under a pad's waveform on **TUNE**, the tuner shows the note a hit of the pad plays and how many cents it is off (amber off, green within 3 cents). **SHIFT** + **B1** (**TUNE**) sets **K2** so that note is in tune; undo takes it back. A drum, a phrase or a chord shows **No note**. **K2** (fine tune) now goes to ±90 cents, as on the stock app.
+- **Roll zoom** (#92, #10). On Roll, **SHIFT** + **K3** (**ZOOM**) sets the view's width: 1 or 2 beats, 1, 2, 4 or 8 bars, or **ALL**, the whole pattern. Each track keeps its own. Q still sets the wheel's steps and the note lengths.
+- **Roll shows every note.** Its rows reach from the pattern's lowest note to its highest (12 to 31 rows). The wheel stops a quarter of Q at a time and on every note start between them. Turned fast, it crosses empty stops and halts on the first one with a note.
+- **Expansion view in any folder.** A folder whose rows are at least half expansions (folders with an `Expansion.xml`, or `.xpn` files) shows its expansions one cover at a time, as `Samples/Expansions` does. See [Expansions and covers](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#expansions-and-covers).
+- **Expansions order** (#105). Settings > **SCREEN** > **Expansions**: **Track type** (as before), **Name**, or **Maker** (the maker in `Expansion.xml`, then the name).
+
+### Fixed
+
+- **Keygroups: two keys held.** On a keygroup of WAV samples, letting go of one of two held keys stopped both (#102). Now only that one stops.
+- **Pattern queue with a pattern twice in a row.** **SEQ** + pads queued as 1, 1, 4 played pattern 1 forever (#107). Now it plays 1, 1, then 4.
+- **Auto chop: the number of slices.** On a sample whose beats were not a power of two, **SLICES** 8 gave 10 slices and 16 gave 20 (#104). Auto now gives the number asked for, with every cut on a beat.
+- **Copying a pattern to another track** onto a track with no sound, or of another track type, now says so in the notice (#97).
+
 ## 0.11.0 (2026-12-01)
 
 ### New
