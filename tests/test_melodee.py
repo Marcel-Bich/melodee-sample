@@ -23,15 +23,27 @@ SOURCES = ["src/melodee/engine/engine_info.cpp", "src/melodee/engine/engine_host
            "src/melodee/shell/stock_settings.cpp"]
 
 
+# The stock app's code as ported (core/core.mk's CORE_STOCK_SOURCES), built with CORE_STOCK_FLAGS as the products build it.
+STOCK_FLAGS = ["-ffp-contract=off"]
+
+
+def stock(name):
+    return "/engine/stock_" in name or name.endswith("/engine/flex_shapes.cpp")
+
+
 class MelodeeTests(unittest.TestCase):
     def test_layouts_bindings_engine_and_sequencer(self):
         with tempfile.TemporaryDirectory() as temp:
             binary = Path(temp) / "melodee"
-            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
-                            "-I" + str(ROOT / "src"), "-I" + str(ROOT / "core/src"), "-I" + str(ROOT / "base/src"),
-                            "-I" + str(ROOT / "sdk/sample-plugin-sdk/include"), "-I" + str(ROOT / "sdk/sample-plugin-sdk/host/include"),
-                            str(ROOT / "tests/melodee.cpp"),
-                            *[source(s) for s in SOURCES], "-o", str(binary)], check=True)
+            compile = [os.environ.get("CXX", "c++"), "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
+                       "-I" + str(ROOT / "src"), "-I" + str(ROOT / "core/src"), "-I" + str(ROOT / "base/src"),
+                       "-I" + str(ROOT / "sdk/sample-plugin-sdk/include"), "-I" + str(ROOT / "sdk/sample-plugin-sdk/host/include")]
+            objects = []
+            for s in filter(stock, SOURCES):
+                objects.append(str(Path(temp) / (Path(s).stem + ".o")))
+                subprocess.run([*compile, *STOCK_FLAGS, "-c", source(s), "-o", objects[-1]], check=True)
+            subprocess.run([*compile, str(ROOT / "tests/melodee.cpp"),
+                            *[source(s) for s in SOURCES if not stock(s)], *objects, "-o", str(binary)], check=True)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("melodee ok", result.stdout)
