@@ -226,6 +226,12 @@ bool pattern_copy_pad(Context& c, unsigned pad) {
     if (ui.copy_track == ui.track && unsigned(ui.copy_from) == pad) return true;
     std::string what = "Copy " + name_of(unsigned(ui.copy_from)) + " to " + name_of(pad);
     c.edit_pattern(ui.track, pad, what.c_str(), [&] { c.copy_pattern(ui.track, unsigned(ui.copy_from), pad, ui.copy_track); });
+    // Onto a track with no sound, or of another kind than the one copied from, the notes land but may play nothing
+    // there: the notice says so (issue 97).
+    const auto to_kind = c.project.tracks[ui.track % track_count].engine, from_kind = c.project.tracks[ui.copy_track % track_count].engine;
+    const std::string here = "T" + std::to_string(ui.track % track_count + 1);
+    if (to_kind == EngineKind::None) what += ": " + here + " has no sound yet, pick its type to hear it";
+    else if (to_kind != from_kind) what += ": " + here + " is another track type, its notes may play other sounds";
     c.notice(what);
     ui.stop_copying();
     return true;
