@@ -345,6 +345,12 @@ Binding nudge_card(const Pattern& pattern, const Event& e) {
     return {Kind::EventNudge, 0, -(q / 2), (q + 1) / 2 - 1, int(e.tick) - int(nudge_base(pattern, e))};
 }
 
+// Roll's Shift + K3 ZOOM: a stop of roll_zoom_stops(), the one nearest the view now.
+Binding roll_zoom_card(const Project& project, const UiState& ui, const Pattern& pattern) {
+    const unsigned stops = unsigned(roll_zoom_stops(pattern, project.bar_ticks(), project.beat_ticks()).size());
+    return {Kind::RollZoom, 0, 0, int(stops) - 1, int(roll_zoom_stop(pattern, ui, project.bar_ticks(), project.beat_ticks()))};
+}
+
 // The kit pad value a card turns (model/pad_params.h), -1 for any other card.
 static int card_pad_param(const Binding& b) {
     for (unsigned p = 0; p < pad_param_count; ++p)
@@ -1027,11 +1033,12 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
             for (auto n : roll_marked_events(pattern, ui)) notes.push_back(pattern.events[n]);
             if (notes.size() >= 2) ramp = Binding {Kind::MarksRamp, 0, -100, 100, ramp_of(notes)};
         }
-        if (at < 0) return {Binding {}, ramp, Binding {}};
+        const Binding zoom = roll_zoom_card(project, ui, pattern); // Shift + K3 ZOOM, with a note in focus or not
+        if (at < 0) return {Binding {}, ramp, zoom};
         const auto& e = pattern.events[size_t(at)];
-        if (!ui.trig_cards) return {nudge_card(pattern, e), ramp, Binding {}};
-        if (track.engine != EngineKind::Sampler) return {};
-        return {Binding {}, Binding {Kind::EventPitchRamp, 0, -max_pitch_ramp, max_pitch_ramp, e.pitch_ramp}, Binding {}};
+        if (!ui.trig_cards) return {nudge_card(pattern, e), ramp, zoom};
+        if (track.engine != EngineKind::Sampler) return {Binding {}, Binding {}, zoom};
+        return {Binding {}, Binding {Kind::EventPitchRamp, 0, -max_pitch_ramp, max_pitch_ramp, e.pitch_ramp}, zoom};
     }
     case PageId::Trim: case PageId::PadMix: case PageId::EnvelopePage: case PageId::FilterEnvPage: case PageId::PadPage: case PageId::PlayPage:
     case PageId::LayersPage:

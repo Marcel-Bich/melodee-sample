@@ -3,6 +3,7 @@
 // Roll's cursor and view (shell/roll.h): pure, on the pattern and the UI state.
 #include "melodee/shell/roll.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
@@ -78,8 +79,50 @@ RollFit roll_fit(const Pattern& pattern, const UiState& ui, int lane) {
     return fit;
 }
 
+std::vector<uint32_t> roll_zoom_stops(const Pattern& pattern, unsigned bar_ticks, unsigned beat_ticks) {
+    const uint32_t bar = std::max(1u, bar_ticks), beat = std::max(1u, beat_ticks), q = pattern.q();
+    std::vector<uint32_t> stops;
+    for (uint32_t width : {beat, 2 * beat, bar, 2 * bar, 4 * bar, 8 * bar})
+        if (width >= q && width < pattern.length && (stops.empty() || width > stops.back())) stops.push_back(width);
+    stops.push_back(roll_all);
+    return stops;
+}
+
+unsigned roll_zoom_stop(const Pattern& pattern, const UiState& ui, unsigned bar_ticks, unsigned beat_ticks) {
+    const auto stops = roll_zoom_stops(pattern, bar_ticks, beat_ticks);
+    const double now = double(roll_view_steps(pattern, ui)) * pattern.q();
+    unsigned best = 0;
+    double distance = 1e300;
+    for (unsigned n = 0; n < stops.size(); ++n) {
+        const double width = stops[n] == roll_all ? double(std::max(pattern.length, 1u)) : double(stops[n]);
+        const double d = std::abs(std::log(width / now));
+        if (d < distance - 1e-9) { distance = d; best = n; }
+    }
+    return best;
+}
+
+RollZoomName roll_zoom_name(const Pattern& pattern, uint32_t width, unsigned bar_ticks, unsigned beat_ticks) {
+    const uint32_t bar = std::max(1u, bar_ticks), beat = std::max(1u, beat_ticks);
+    auto count = [](uint32_t n, const char* one, const char* many) { return RollZoomName {std::to_string(n), n == 1 ? one : many}; };
+    if (width == roll_all) {
+        if (!pattern.length || pattern.length % bar) return {"ALL", ""};
+        const auto bars = count(pattern.length / bar, "bar", "bars");
+        return {"ALL", bars.value + " " + bars.unit};
+    }
+    if (width % bar == 0) return count(width / bar, "bar", "bars");
+    return count(std::max(1u, width / beat), "beat", "beats");
+}
+
+unsigned roll_view_steps(const Pattern& pattern, const UiState& ui) {
+    const uint32_t span = ui.roll_span[ui.track % track_count], q = pattern.q();
+    const unsigned steps = std::max(1u, pattern.steps());
+    if (!span) return roll_columns;
+    if (span >= pattern.length) return steps; // roll_all, or a zoom wider than the pattern has become
+    return std::clamp<unsigned>((span + q / 2) / q, 1, steps);
+}
+
 unsigned roll_first(const Pattern& pattern, const UiState& ui) {
-    unsigned steps = pattern.steps(), last = steps > roll_columns ? steps - roll_columns : 0;
+    unsigned steps = pattern.steps(), view = roll_view_steps(pattern, ui), last = steps > view ? steps - view : 0;
     return std::min<unsigned>(unsigned(std::max<int>(ui.roll_view, 0)), last);
 }
 
@@ -91,7 +134,8 @@ int roll_focus(const Pattern& pattern, const UiState& ui, int lane) {
 
 void roll_follow(const Pattern& pattern, UiState& ui, int lane) {
     int cursor = int(roll_cursor(pattern, ui)), first = int(roll_first(pattern, ui));
-    int columns = int(roll_columns), margin = int(roll_margin);
+    const unsigned view = roll_view_steps(pattern, ui);
+    int columns = int(view), margin = int(roll_view_margin(view));
     if (cursor < first + margin) first = cursor - margin;
     if (cursor > first + columns - 1 - margin) first = cursor - columns + 1 + margin;
     int last = std::max(0, int(pattern.steps()) - columns);

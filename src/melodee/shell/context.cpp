@@ -896,6 +896,12 @@ void Context::apply(const Binding& b, int value) {
         send({Type::Swing, 0, 0, 0, int16_t(value)});
         break;
     case Kind::SongZoom: ui.song_zoom = uint8_t(value); break;
+    case Kind::RollZoom: { // Roll's Shift + K3: the view's width, then the view onto the cursor again
+        const auto stops = roll_zoom_stops(pattern(), project.bar_ticks(), project.beat_ticks());
+        ui.roll_span[ui.track % track_count] = stops[size_t(std::clamp(value, 0, int(stops.size()) - 1))];
+        roll_follow(pattern(), ui, roll_lane(t));
+        break;
+    }
     case Kind::JamFrom: // JAMS: TO moves on with FROM past it, and FROM back with TO before it
         ui.jam_from = uint16_t(std::clamp(value - 1, 0, std::max(int(ui.jam_pick_bars) - 1, 0)));
         ui.jam_to = std::max<uint16_t>(ui.jam_to, uint16_t(ui.jam_from + 1));

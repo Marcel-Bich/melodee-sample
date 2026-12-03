@@ -26,7 +26,7 @@ void view_of(Context& c, uint32_t& from, uint32_t& to) {
     const auto& p = c.pattern();
     const auto& ui = c.ui;
     unsigned q = p.q();
-    if (ui.page == PageId::Roll) { from = roll_first(p, ui) * q; to = from + roll_columns * q; }
+    if (ui.page == PageId::Roll) { from = roll_first(p, ui) * q; to = from + roll_view_steps(p, ui) * q; } // as zoomed (Shift + K3)
     else { unsigned bar = std::max(1u, c.project.bar_ticks()); from = cursor_of(p, ui) * q / bar * bar; to = from + bar; }
     to = std::min(to, p.length);
 }

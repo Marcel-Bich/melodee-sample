@@ -154,6 +154,7 @@ struct Binding {
         // power of two (0..7), and in bars (Shift); Q, one of the stock app's six (0..5: 1/8 .. 1/32T); the project's
         // time signature, one of the stock app's thirteen (model/project.h stock_signatures); RT Swing 0-100 %.
         StockLength, StockBars, StockDivision, StockSignature, RtSwing,
+        RollZoom, // Roll's Shift + K3: the view's width, a stop of roll_zoom_stops() (shell/roll.h)
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter

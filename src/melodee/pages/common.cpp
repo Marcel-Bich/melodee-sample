@@ -7,6 +7,7 @@
 #include "melodee/shell/features.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/pad_job.h"
+#include "melodee/shell/roll.h"
 #include "melodee/pages/common.h"
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/sequences.h"
@@ -535,6 +536,12 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     }
     case Kind::SongZoom: c.label = "ZOOM"; c.value = juce::String(song_zooms[b.value]); c.unit = "bars"; break;
+    case Kind::RollZoom: { // Roll's Shift + K3: the view's width
+        const auto stops = roll_zoom_stops(s.pattern, s.project.bar_ticks(), s.project.beat_ticks());
+        const auto name = roll_zoom_name(s.pattern, stops[size_t(std::clamp(b.value, 0, int(stops.size()) - 1))], s.project.bar_ticks(), s.project.beat_ticks());
+        c.label = "ZOOM"; c.value = juce::String(name.value); c.unit = juce::String(name.unit);
+        break;
+    }
     case Kind::SongPattern: { // issue 60: the place in the list, named as the pattern is elsewhere
         const int clip = s.project.song.clip_at(s.ui.track, s.ui.song_cursor);
         const unsigned now = clip >= 0 ? s.project.song.clips[size_t(clip)].pattern : s.ui.song_pattern;

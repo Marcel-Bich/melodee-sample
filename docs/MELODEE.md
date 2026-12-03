@@ -859,7 +859,15 @@ hold to steer, Shift + Seq to zoom in**.
   over, Loop lit and header LOOP, until Loop again or the editor, track or
   pattern changes (the same bars on a track at another speed; a project
   loaded after it plays whole);
-  the view scrolls a step at a time. Its rows reach from the pattern's
+  the view scrolls a step at a time. It is 16 steps of Q across until
+  Shift + K3 ZOOM sets its width: 1 or 2 beats, 1, 2, 4 or 8 bars, or ALL
+  (the whole pattern), each track its own, not saved with the project.
+  Zoomed, the ruler names steps, beats or bars as room allows, grid lines
+  too close together are left out, zoomed in the wheel's quarter stops are
+  drawn, and the cursor stays an eighth of the view from either edge; Q
+  still sets the wheel's stops and the note lengths. Notes too narrow for
+  their marks show them in the header for the note in focus, as thin rows
+  do. Its rows reach from the pattern's
   lowest note to its highest (and the cursor's pitch), a row spare each
   side: 12 rows at least, thinner rows as the notes spread, down to 4 px
   (31 rows, about two and a half octaves). Under 7 px the notes are plain
@@ -872,7 +880,7 @@ hold to steer, Shift + Seq to zoom in**.
   nearest its step. The note at the cursor is in focus, drawn white and named in
   the header; K1 its length, K2 velocity, K3 chance, Shift + K1 NUDGE (how
   many ticks it sits early or late of its nearest grid line; the cursor
-  follows it) (ROLL again: its ratchet, drawn as its hits along the note). A pad held on the note in
+  follows it), Shift + K3 ZOOM (ROLL again: its ratchet, drawn as its hits along the note). A pad held on the note in
   focus turns the cards to locks on it (Erase + pot: that lock out), as a step held on Step Edit's STEPS mode (header
   LOCK; a locked note has a square at its start). A pad writes its note
   at the cursor's place (one step of Q long) or focuses it if it is there; Pad Bank

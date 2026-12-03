@@ -24,7 +24,23 @@ class Context;
 constexpr unsigned roll_columns = 16, roll_rows = 12;
 constexpr unsigned roll_rows_max = 31; // the rows' floor: 126 px of rows at 4 px each
 constexpr unsigned roll_quarters = 4;  // the wheel's stops in a step of Q
-constexpr unsigned roll_margin = 2; // steps kept in view beside the cursor
+
+// Roll's zoom (Shift + K3), per track in UiState::roll_span: the ticks across the view. 0 is 16 steps of Q, as
+// before the zoom; roll_all the whole pattern.
+constexpr uint32_t roll_all = UINT32_MAX;
+// The widths Shift + K3 stops at: 1 and 2 beats, 1, 2, 4 and 8 bars, each at least a step of Q and shorter than
+// the pattern, then roll_all.
+std::vector<uint32_t> roll_zoom_stops(const Pattern& pattern, unsigned bar_ticks, unsigned beat_ticks);
+// The stop nearest the view's width now (by ratio; 16 steps of Q until a zoom is set).
+unsigned roll_zoom_stop(const Pattern& pattern, const UiState& ui, unsigned bar_ticks, unsigned beat_ticks);
+// The steps of Q across the view: 16 until a zoom is set, the whole pattern at roll_all, else the zoom's width
+// (a step at least, the pattern at most).
+unsigned roll_view_steps(const Pattern& pattern, const UiState& ui);
+// A stop as the ZOOM card shows it: "1" "beat", "4" "bars", "ALL" "8 bars" (the pattern's bars, when whole).
+struct RollZoomName { std::string value, unit; };
+RollZoomName roll_zoom_name(const Pattern& pattern, uint32_t width, unsigned bar_ticks, unsigned beat_ticks);
+// The steps kept in view beside the cursor: an eighth of the view (2 at 16 across).
+inline unsigned roll_view_margin(unsigned steps) { return steps / 8; }
 
 // 16 Levels on a kit track: one pad plays on all sixteen, each at a pitch of its own (Seq Record keeps them as that
 // pad's key with the semitones in Event::pitch). Roll then has a row for each pitch, as a synth's roll, and shows
@@ -60,7 +76,7 @@ RollFit roll_fit(const Pattern& pattern, const UiState& ui, int lane = -1);
 unsigned roll_first(const Pattern& pattern, const UiState& ui);
 // The note in focus: its index in pattern.events, or -1 when none starts on the cursor's tick on roll_key.
 int roll_focus(const Pattern& pattern, const UiState& ui, int lane = -1);
-// The view onto the cursor: its step roll_margin steps from either edge; the rows roll_fit's, centred on the notes
+// The view onto the cursor: its step roll_view_margin steps from either edge; the rows roll_fit's, centred on the notes
 // when they all fit, else the cursor's key a row from the top or bottom.
 void roll_follow(const Pattern& pattern, UiState& ui, int lane = -1);
 // Step Edit's selection (step_event) onto the note in focus, so its card, fader and erase functions act on it.

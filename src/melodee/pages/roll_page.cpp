@@ -9,6 +9,7 @@
 // the note there is in focus, drawn white, and the cards edit it (K1 length,
 // K2 velocity, K3 chance; B2 again the TRIG row: K1 a ratchet's hits, drawn
 // along the note, K2 their velocity ramp, Shift + K2 a kit pad's pitch ramp).
+// Shift + K3 ZOOM: the view's width, 16 steps of Q until set (shell/roll.h roll_view_steps).
 // The cursor's tick is a quarter of Q or a note's start between (the wheel
 // stops on each; turned fast it crosses empty ones, halting on notes); a pad
 // writes there. The rows reach from the lowest note to
@@ -44,9 +45,11 @@
 namespace melodee {
 namespace {
 using namespace ui;
-constexpr float gutter = 23, ruler = 13, rows_height = roll_rows * 10.5f, column = 18.5f, label_h = 11.5f;
-constexpr float thin_row = 7; // thinner rows: plain bars, the marks in the header
-constexpr unsigned columns = roll_columns;
+constexpr float gutter = 23, ruler = 13, rows_height = roll_rows * 10.5f, view_width = roll_columns * 18.5f, label_h = 11.5f;
+constexpr float thin_row = 7;    // thinner rows: plain bars, the marks in the header
+constexpr float narrow_note = 6; // narrower notes (zoomed out) the same
+constexpr float label_room = 34; // a ruler label's room
+constexpr float line_room = 5;   // a grid line's room: closer lines are left out
 enum SheetRow : uint8_t { RowAccent, RowSlide, RowTie, RowDelete, sheet_rows };
 
 bool black(int key) { return (0x54A >> (key % 12)) & 1; } // C#, D#, F#, G#, A#
@@ -64,6 +67,8 @@ void draw(Paint& p, const Snapshot& s) {
     auto c = colour_of(s);
     unsigned q = pattern.q(), cursor = roll_cursor(pattern, ui), first = roll_first(pattern, ui);
     unsigned bar = s.project.bar_ticks(), beat = s.project.beat_ticks();
+    const unsigned columns = roll_view_steps(pattern, ui); // Shift + K3's zoom: 16 until one is set
+    const float column = view_width / float(columns);
     uint32_t from = first * q, to = (first + columns) * q, at_tick = roll_tick(pattern, ui, lane);
     const auto fit = roll_fit(pattern, ui, lane);
     const unsigned rows = fit.rows;
@@ -82,7 +87,7 @@ void draw(Paint& p, const Snapshot& s) {
         if (focused) { // where it sits: the place bar's; a slice hit's slice after its pad (issue 24)
             h.left.push_back(chip(Icon::Note, juce::String(lane >= 0 ? note_name(roll_row(*focused, lane) + named_by) : key_label(track, focused->key)) +
                                                   (focused->slice ? juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(int(focused->slice)) : juce::String()), c));
-            if (thin) { // rows too thin for the note's own marks: the note in focus shows them here
+            if (thin || float(focused->length) / float(q) * column - 1 < narrow_note) { // rows too thin or the note too narrow for its own marks: here
                 const bool kit_lane = track.engine == EngineKind::Sampler;
                 if (focused->flags & step_accent) h.left.push_back(pill(Icon::Accent, "", c));
                 if (lock_in(pattern, focused->tick, focused->tick + 1, kit_lane ? int(focused->key) - int(sampler_first_note) : -1)) h.left.push_back(pill(Icon::Motion, "", c));
@@ -106,14 +111,16 @@ void draw(Paint& p, const Snapshot& s) {
 
     float top = zone::picture_y + ruler, height = rows_height, right = gutter + columns * column;
     auto x_of = [&](uint32_t tick) { return gutter + (float(tick) - float(from)) / float(q) * column; };
-    // The ruler: bar.beat over each beat, where there is room for it.
+    // The ruler: a label over each step where a step has room for one (bar.beat.step), else over each beat
+    // (bar.beat), else over each bar (its number), each a label's room from the last.
+    const uint32_t each = column >= label_room ? q : float(beat) / float(q) * column >= label_room ? beat : bar;
     float last_label = -100;
     for (unsigned k = 0; k < columns; ++k) {
         uint32_t tick = (first + k) * q;
-        if (tick % beat || gutter + k * column < last_label + 34) continue;
+        if (tick % each || gutter + k * column < last_label + label_room) continue;
         last_label = gutter + k * column;
-        p.text(juce::String(tick / bar + 1) + "." + juce::String(tick % bar / beat + 1), last_label + 2, zone::picture_y, 32, 13,
-               plain(colour::mid, type::small, Weight::SemiBold));
+        juce::String label = each == bar ? juce::String(tick / bar + 1) : juce::String(roll_position(tick, bar, beat, each == q ? q : beat));
+        p.text(label, last_label + 2, zone::picture_y, label_room + 6, 13, plain(colour::mid, type::small, Weight::SemiBold));
     }
     for (unsigned r = 0; r < rows; ++r) {
         int key = top_key - int(r);
@@ -149,20 +156,30 @@ void draw(Paint& p, const Snapshot& s) {
         }
     }
     p.fill(gutter - 1, top, 1, height, colour::line);
+    // The grid: bars, beats and steps, each where its lines have room; zoomed in, the wheel's quarter stops too.
+    const float beat_w = float(beat) / float(q) * column, bar_w = float(bar) / float(q) * column;
     for (unsigned k = 1; k < columns; ++k) {
         uint32_t tick = (first + k) * q;
         bool on_bar = tick % bar == 0, on_beat = tick % beat == 0;
+        if (on_bar ? bar_w < line_room : on_beat ? beat_w < line_room : column < line_room) continue;
         p.fill(gutter + k * column, top, on_beat ? 1 : 0.5f, height, on_bar ? colour::mid.withAlpha(0.45f) : on_beat ? colour::line : colour::bg);
     }
-    // The cursor: its step's column, its tick's quarter of it brighter, and its pitch's row.
+    if (column / float(roll_quarters) >= 2 * line_room)
+        for (unsigned k = 0; k < columns; ++k)
+            for (unsigned n = 1; n < roll_quarters; ++n)
+                p.fill(gutter + (float(k) + float(n) / float(roll_quarters)) * column, top, 0.5f, height, colour::line.withAlpha(0.8f));
+    // The cursor: its step's column, its tick's quarter of it brighter, and its pitch's row (a pixel at least).
     if (cursor >= first && cursor < first + columns) {
-        p.fill(gutter + (cursor - first) * column, top, column, height, c.withAlpha(0.07f));
-        p.fill(x_of(at_tick), top, column / float(roll_quarters), height, c.withAlpha(0.2f));
+        p.fill(gutter + (cursor - first) * column, top, std::max(column, 1.0f), height, c.withAlpha(0.07f));
+        p.fill(x_of(at_tick), top, std::max(column / float(roll_quarters), 1.0f), height, c.withAlpha(0.2f));
     }
     int cursor_row = top_key - int(ui.roll_key);
     if (cursor_row >= 0 && cursor_row < int(rows)) p.fill(gutter, top + cursor_row * row_h, right - gutter, row_h - 0.5f, c.withAlpha(0.09f));
     // The notes, each at its own tick and for its own length; those above or below the rows are dots on the edge.
-    std::array<uint8_t, columns> above {}, below {};
+    constexpr float dot_room = 4; // a dot to a column, or zoomed out to each 4 px
+    const float dot_w = std::max(column, dot_room);
+    std::array<uint8_t, size_t(view_width / dot_room) + 1> above {}, below {};
+    auto dot_at = [&](uint32_t tick) { return std::min(size_t((x_of(tick) - gutter) / dot_w), above.size() - 1); };
     for (size_t n = 0; n < pattern.events.size(); ++n) {
         const auto& e = pattern.events[n];
         if (e.tick >= pattern.length) break;
@@ -172,7 +189,7 @@ void draw(Paint& p, const Snapshot& s) {
         if (row < 0) continue; // another pad's, under 16 Levels
         int r = top_key - row;
         if (r < 0 || r >= int(rows)) {
-            if (e.tick >= from) (r < 0 ? above : below)[(e.tick - from) / q] = 1;
+            if (e.tick >= from) (r < 0 ? above : below)[dot_at(e.tick)] = 1;
             continue;
         }
         const float inset = thin ? 0.5f : 1.0f;
@@ -206,8 +223,8 @@ void draw(Paint& p, const Snapshot& s) {
             p.ring(x + w - 6, y + hgt / 2 - 2.5f, 5, 5, on ? c : colour::bg, 2.5f, 1.2f);
         if ((e.flags & step_accent) && w > 6) p.fill(x + 1.5f, y + 1.5f, 2, hgt - 3, on ? c : colour::bg, 1);
     }
-    for (unsigned k = 0; k < columns; ++k) {
-        float cx = gutter + k * column + column / 2;
+    for (size_t k = 0; k < above.size() && float(k) * dot_w < view_width; ++k) {
+        float cx = gutter + float(k) * dot_w + dot_w / 2;
         if (above[k]) p.circle(cx, top + 2, 1.8f, colour::mid);
         if (below[k]) p.circle(cx, top + height - 2.5f, 1.8f, colour::mid);
     }

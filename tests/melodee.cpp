@@ -6928,6 +6928,33 @@ void roll() {
     ui.step_cursor = 63; roll_follow(p, ui); CHECK(ui.roll_view == 48);
     ui.step_cursor = 30; roll_follow(p, ui); CHECK(ui.roll_view == 28);
     ui.step_cursor = 0; roll_follow(p, ui); CHECK(ui.roll_view == 0);
+    { // Roll's zoom (Shift + K3): its stops, the view's width and margin per track, the card's names.
+        Project zp;
+        const unsigned bar = zp.bar_ticks(), beat = zp.beat_ticks();
+        Pattern z; z.length = 8 * bar; // 8 bars at Q 1/16: 128 steps
+        CHECK(z.q() * 4 == beat && z.steps() == 128);
+        auto stops = roll_zoom_stops(z, bar, beat); // 8 bars is the whole pattern: ALL only
+        CHECK(stops.size() == 6 && stops[0] == beat && stops[1] == 2 * beat && stops[2] == bar && stops[4] == 4 * bar && stops[5] == roll_all);
+        UiState zu; zu.track = 2;
+        CHECK(roll_view_steps(z, zu) == 16 && roll_zoom_stop(z, zu, bar, beat) == 2); // unset: 16 steps of Q, 1 bar
+        zu.roll_span[2] = 4 * bar;
+        CHECK(roll_view_steps(z, zu) == 64 && roll_view_margin(64) == 8 && roll_zoom_stop(z, zu, bar, beat) == 4);
+        zu.step_cursor = 70; zu.roll_view = 0; roll_follow(z, zu); CHECK(roll_first(z, zu) == 15); // 8 steps from the right edge
+        zu.roll_span[2] = roll_all; CHECK(roll_view_steps(z, zu) == 128 && roll_first(z, zu) == 0 && roll_zoom_stop(z, zu, bar, beat) == 5);
+        zu.roll_span[2] = beat; CHECK(roll_view_steps(z, zu) == 4 && roll_view_margin(4) == 0);
+        roll_follow(z, zu); CHECK(roll_first(z, zu) == 67);  // the cursor on the view's last step
+        zu.track = 3; CHECK(roll_view_steps(z, zu) == 16);   // another track keeps its own
+        CHECK(roll_zoom_name(z, beat, bar, beat).value == "1" && roll_zoom_name(z, beat, bar, beat).unit == "beat");
+        CHECK(roll_zoom_name(z, 2 * bar, bar, beat).value == "2" && roll_zoom_name(z, 2 * bar, bar, beat).unit == "bars");
+        CHECK(roll_zoom_name(z, roll_all, bar, beat).value == "ALL" && roll_zoom_name(z, roll_all, bar, beat).unit == "8 bars");
+        Pattern quarter = z; quarter.division = Division::Quarter; // Q 1/4: 1 beat is a step across, 4 bars 16 as before
+        UiState qu; qu.roll_span[0] = beat; CHECK(roll_zoom_stops(quarter, bar, beat).front() == beat && roll_view_steps(quarter, qu) == 1);
+        qu.roll_span[0] = 0; CHECK(roll_zoom_stop(quarter, qu, bar, beat) == 4);
+        Pattern one = z; one.length = bar; CHECK(roll_zoom_stops(one, bar, beat).size() == 3); // 1 beat, 2 beats, ALL
+        UiState zr; zr.page = PageId::Roll; zr.track = 0;
+        auto shift = shift_bindings(zp, zr, z);
+        CHECK(shift[2].kind == Binding::Kind::RollZoom && shift[2].min == 0 && shift[2].max == 5 && shift[2].value == 2);
+    }
     // The rows: every note from the lowest to the highest and the cursor's key, a row spare each side, centred.
     ui.roll_key = 62; CHECK(roll_fit(p, ui).rows == 15 && roll_fit(p, ui).all);
     roll_follow(p, ui); CHECK(ui.roll_top == 70);

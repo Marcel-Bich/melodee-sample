@@ -81,16 +81,18 @@ void seq_follow(Context& c) {
     uint64_t elapsed = uint64_t(c.host.pass_of(ui.track)) * std::max<uint32_t>(pattern.length, 1) + uint32_t(position);
     unsigned at = unsigned(elapsed % loop / pattern.q()); // the step that plays, on a kit lane of its own length too
     if (at >= steps) return;
-    int mark = int(mode == 2 ? at : at / bar_steps);
+    // Roll zoomed in under a bar (Shift + K3) pages a view at a time, so it marks each view's worth.
+    const unsigned page = roll ? std::min<unsigned>(roll_view_steps(pattern, ui), bar_steps) : bar_steps;
+    int mark = int(mode == 2 ? at : at / page);
     if (mark == ui.follow_step) return;
     ui.follow_step = int16_t(mark);
     if (ui.held_step >= 0 || ui.held_note >= 0 || ui.sheet_open) return; // in the middle of an edit: it stays
     unsigned caret = cursor_step(pattern, ui), to = at;
     if (mode == 1 && roll) { // the playing bar in view, the cursor where it sat in the view
-        unsigned first = roll_first(pattern, ui);
-        if (at >= first && at < first + roll_columns) return;
-        int offset = std::clamp(int(caret) - int(first), int(roll_margin), int(roll_columns - 1 - roll_margin));
-        ui.roll_view = int16_t(at / bar_steps * bar_steps);
+        unsigned first = roll_first(pattern, ui), view = roll_view_steps(pattern, ui), margin = roll_view_margin(view);
+        if (at >= first && at < first + view) return;
+        int offset = std::clamp(int(caret) - int(first), int(margin), std::max(int(margin), int(view) - 1 - int(margin)));
+        ui.roll_view = int16_t(at / page * page);
         to = std::min(roll_first(pattern, ui) + unsigned(offset), steps - 1);
     } else if (mode == 1) { // the same step of the playing bar
         if (caret / bar_steps == at / bar_steps) return;
