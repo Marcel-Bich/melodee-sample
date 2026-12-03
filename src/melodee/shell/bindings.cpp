@@ -1478,6 +1478,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::SettingRow, int16_t(row), 0, int(ui.settings.choices(row)) - 1, int(at)}, Binding {}, Binding {}};
     }
     case PageId::MidiConfig: { // K1 the row under the cursor; MIDI Panic and Reset have none (Push)
+        if (stock_midi_config()) return {}; // the stock app's: Push and the wheel
         unsigned row = ui.midi_cursor, count = midi_row_choices(row);
         if (!count) return {};
         return {Binding {Kind::MidiRow, int16_t(row), 0, int(count) - 1, int(midi_row_choice(ui.settings, track, row))}, Binding {}, Binding {}};

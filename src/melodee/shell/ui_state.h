@@ -224,6 +224,9 @@ struct UiState {
     uint32_t fader_moved_at = 0;
     uint8_t fader_cursor = 0; // the stock app's Fader page (app_profile stock_fader): the row under the cursor (Push picks it)
     uint8_t midi_cursor = 0;                  // MIDI Config: the row under the cursor (shell/midi_config_rows.h)
+    // The stock app's MIDI Config (app_profile stock_midi_config): Push took the row under the cursor (its value blue, the
+    // wheel steps it, Push again lets go); Usage Monitor open over it.
+    bool midi_editing = false, usage_open = false;
     uint8_t midi_learn_row = 0;               // and the Remote CC row Push is learning, until midi_learn_until (ms; 0 none)
     uint32_t midi_learn_until = 0;
     uint32_t midi_in_at = 0, midi_out_at = 0; // ms: MIDI last came in, went out (the page's lights)
