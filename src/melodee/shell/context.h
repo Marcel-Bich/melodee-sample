@@ -369,6 +369,7 @@ public:
     void chain_tick();
     void sequence_chain_tick(unsigned t, uint32_t bar);
     std::array<bool, track_count> chain_queued {}; // the next of the chain is queued for the bar line
+    std::array<uint32_t, track_count> chain_queued_start {}; // the pass playing when it was queued (EngineHost::start_of)
     // A chain of sequences: the tick the lead's sequence in the chain began (or begins, queued; UINT32_MAX: at Play).
     std::array<uint32_t, track_count> chain_from {};
     std::array<uint32_t, track_count> chain_seen {}; // and where the playhead was at the last look (moved back: from there)

@@ -82,6 +82,12 @@ void Context::chain_tick() {
         if (!running || !tr.chained()) { chain_queued[t] = false; chain_from[t] = UINT32_MAX; continue; }
         if (chain_lead == int(t)) { sequence_chain_tick(t, bar); continue; }
         unsigned playing = host.pattern_of(t) % pattern_count;
+        // The queued one began: a new pass's start, with the chain's next pattern playing. The same pattern twice in a
+        // row (1-1-4) is known only by its start, as its number stays (issue 107).
+        if (chain_queued[t] && host.start_of(t) != chain_queued_start[t] && playing == tr.chain[(tr.chain_at + 1) % tr.chain_count]) {
+            tr.chain_at = uint8_t((tr.chain_at + 1) % tr.chain_count);
+            chain_queued[t] = false;
+        }
         if (playing != tr.chain[tr.chain_at]) { // the queued one began (or the chain is still to start): find it in the chain
             for (unsigned k = 1; k < tr.chain_count; ++k)
                 if (tr.chain[(tr.chain_at + k) % tr.chain_count] == playing) { tr.chain_at = uint8_t((tr.chain_at + k) % tr.chain_count); break; }
@@ -93,6 +99,7 @@ void Context::chain_tick() {
         launch(t, tr.chain_ahead(1), LaunchAt::NextBar); // for the bar line: it begins as this one ends
         chaining = false;
         chain_queued[t] = true;
+        chain_queued_start[t] = host.start_of(t);
     }
 }
 
