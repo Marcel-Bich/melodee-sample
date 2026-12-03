@@ -307,10 +307,19 @@ wheel to go through them, and press **Push** to open one. An expansion
 without a picture shows its initials. An `.xpn` that is not installed yet
 shows its cover with a down arrow: **Push** installs it.
 
+Any other folder shows the same view when at least half of its rows are
+expansions (folders with an `Expansion.xml`, or `.xpn` files), so packs kept
+in a folder of your own, such as `Packs`, show their covers too. A folder of
+samples with one expansion among them stays a list.
+
 ![The Expansions folder](../images/screens/samplesexpansions.png)
 
 On a keygroup track, expansions with keygroups come first, and in a folder
 keygroup programs come before kits. On any other track, kits come first.
+Settings > SCREEN > **Expansions** sets the order of the expansions:
+**Track type** (as above), **Name**, or **Maker** (the maker in the
+expansion's `Expansion.xml`, then the name). Track type and Maker need each
+expansion read once: the first time a folder opens, it is listed by name.
 Melodee reads each program to tell a kit from a keygroup, so it does not
 matter what the expansion calls itself.
 

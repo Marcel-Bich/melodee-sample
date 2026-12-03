@@ -336,7 +336,10 @@ void Context::browse_for_track() {
     if (!library) return;
     const unsigned kind = browse_kind();
     // A KEYGROUP track's browser lists keygroups first, and the expansions holding them (shell/packs.h).
-    if (packs::keygroups_first() != (kind == 1)) { packs::prefer_keygroups(kind == 1); library->rescan(); }
+    const bool resort = packs::keygroups_first() != (kind == 1) || packs::shelf_sort() != ui.settings.shelf_order % 3;
+    packs::prefer_keygroups(kind == 1);
+    packs::set_shelf_sort(ui.settings.shelf_order); // Settings' Expansions row (issue 105)
+    if (resort) library->rescan();
     if (files_kind == int(kind)) return;
     if (files_kind >= 0) {
         files_places[unsigned(files_kind)][ui.files_drive % 2] = {library->folder(), ui.files_cursor, true};

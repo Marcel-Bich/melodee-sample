@@ -216,7 +216,9 @@ void draw_list(Paint& p, const Snapshot& s) {
     }
     const bool in_list = list_folder(s.files_folder);
     unsigned count = unsigned(s.files.size()), cursor = std::min<unsigned>(s.ui.files_cursor, count - 1);
-    if (!in_list && packs::expansions_folder(s.files_folder)) { draw_shelf(p, s, c, cursor); return; }
+    unsigned xpns = 0, rows = 0; // STARRED and RECENT, at the card's top, are not the folder's
+    for (const auto& f : s.files) { xpns += f.expansion; rows += !f.list; }
+    if (!in_list && packs::shelf_folder(s.files_folder, xpns, rows)) { draw_shelf(p, s, c, cursor); return; }
     // An .xpn under the cursor: its sheet under its row, the list up so that row is the top one (as the trim sheet).
     const bool xpn = s.files[cursor].expansion && !s.ui.sheet_open && !s.ui.browse.up();
     // A folder with a cover (an expansion, a folder in one, a library's own picture; mock 2B): a band of it over the

@@ -39,7 +39,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -164,6 +164,10 @@ struct Settings {
     // Screensaver art: what bounces, the Melodee logo or the selected track's cover (ui/covers.h: its kit's or
     // keygroup's expansion picture); a track without one shows the logo.
     bool saver_cover = false;
+    // The Expansions folder's order (and any folder listed as it, shell/packs.h): 0 Track type (packs holding the
+    // track's kind first, then by name; by name until every pack was read once), 1 Name, 2 Maker (Expansion.xml's
+    // <manufacturer>, then name; packs not read yet by name after them). Issue 105.
+    uint8_t shelf_order = 0;
     uint8_t mirror_size = 3;  // 1280 x 960: the sharpest (1280 x 720 is stretched soft in a Retina window)
     uint8_t mirror_fps = 30;  // 30 or 60
     ScreenMirrorMode mirror_mode() const {
@@ -203,7 +207,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -250,6 +254,7 @@ struct Settings {
         case MuteQuantize: return mute_quantize ? "On" : "Off";
         case Launch: return launch_at_end ? "Pattern end" : "Next bar";
         case Sequences: return sequences ? "On" : "Off";
+        case ShelfOrder: { static const char* orders[] {"Track type", "Name", "Maker"}; return orders[shelf_order % 3]; }
         case FaderLock: return fader_lock ? "On" : "Off";
         case SeqPads: return seq_pads_sequences ? "Sequences" : "Patterns";
         case PluginSkins: return plugin_skins ? "On" : "Off";
@@ -305,6 +310,7 @@ struct Settings {
         case MuteQuantize: mute_quantize = !mute_quantize; break;
         case Launch: launch_at_end = !launch_at_end; break;
         case Sequences: sequences = !sequences; break;
+        case ShelfOrder: shelf_order = uint8_t(step_in(shelf_order % 3u, 3, way)); break;
         case FaderLock: fader_lock = !fader_lock; break;
         case SeqPads: seq_pads_sequences = !seq_pads_sequences; break;
         case PluginSkins: plugin_skins = !plugin_skins; break;
@@ -328,7 +334,7 @@ struct Settings {
         case Palette: return unsigned(ui::palettes.size());
         case Font: return ui::face_choices;
         case PadResponse: return 4;
-        case PadLights: case CaptureQuantize: case SeqFollow: return 3;
+        case PadLights: case CaptureQuantize: case SeqFollow: case ShelfOrder: return 3;
         case KnobTakeover: case KnobFxTakeover: case FaderTakeover: return unsigned(Takeover::Count);
         case CaptureBars: return unsigned(capture_lengths.size());
         case Screen: return 9;
@@ -382,6 +388,7 @@ struct Settings {
         case MuteQuantize: return mute_quantize;
         case Launch: return launch_at_end;
         case Sequences: return sequences;
+        case ShelfOrder: return shelf_order % 3u;
         case FaderLock: return fader_lock;
         case SeqPads: return seq_pads_sequences;
         case PluginSkins: return plugin_skins;
@@ -434,6 +441,7 @@ struct Settings {
         case MuteQuantize: mute_quantize = n; break;
         case Launch: launch_at_end = n; break;
         case Sequences: sequences = n; break;
+        case ShelfOrder: shelf_order = uint8_t(n % 3); break;
         case FaderLock: fader_lock = n; break;
         case SeqPads: seq_pads_sequences = n; break;
         case PluginSkins: plugin_skins = n; break;
@@ -498,7 +506,7 @@ struct Settings {
             << "\nsilence_db=" << sampling.silence_db()
             << "\naudio_rate=" << audio_rate << "\naudio_periods=" << int(audio_periods) << "\nusb_volume=" << int(usb_full) << "\nusb_direct=" << int(usb_direct) << "\nusb_out=" << int(usb_submixes) << "\ndirect_level=" << int(direct_level)
             << "\nscreen_mirror=" << int(mirror) << "\nmirror_size=" << int(mirror_size) << "\nmirror_fps=" << int(mirror_fps)
-            << "\nfile_sharing=" << int(file_sharing) << "\nscreensaver=" << int(screensaver) << "\nscreensaver_art=" << int(saver_cover)
+            << "\nfile_sharing=" << int(file_sharing) << "\nscreensaver=" << int(screensaver) << "\nscreensaver_art=" << int(saver_cover) << "\nshelf_order=" << int(shelf_order)
             << "\nscale_keys=" << int(scale_keys) << '\n';
         if (stock_levels_scale) out << "stock_levels_scale=" << int(stock_levels_scale) << '\n';
         if (stock_levels_origin != 3) out << "stock_levels_origin=" << int(stock_levels_origin) << '\n';
@@ -594,6 +602,7 @@ struct Settings {
             else if (key == "screen_mirror") mirror = value != 0;
             else if (key == "file_sharing") file_sharing = value != 0;
             else if (key == "screensaver_art") saver_cover = value != 0;
+            else if (key == "shelf_order") shelf_order = uint8_t(std::clamp(value, 0, 2));
             else if (key == "screensaver") screensaver = uint8_t(std::clamp(value, 0, int(screensaver::minutes.size()) - 1));
             else if (key == "mirror_size") mirror_size = uint8_t(std::clamp(value, 0, int(ScreenMirror::size_count) - 1)); // 1920 x 1440 and up: 1280 x 960
             else if (key == "mirror_fps") mirror_fps = value >= 60 ? 60 : 30;

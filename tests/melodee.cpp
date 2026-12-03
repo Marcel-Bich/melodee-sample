@@ -3546,6 +3546,28 @@ void auto_chop_kinds() {
     // SLICES 8: every other beat; 64 asks for more than eighths give, and gets the eighths.
     CHECK(auto_chop(groove.autos, 8, 0, groove.frames, groove.frames, groove.hits, groove.count, groove.grid).count == 8);
     CHECK(auto_chop(groove.autos, 64, 0, groove.frames, groove.frames, groove.hits, groove.count, groove.grid).count == 32);
+    // Five bars (20 beats): no beat stride gives 8 or 16 slices, yet SLICES 8 and 16 give 8 and 16, each cut still on
+    // a kick or snare (issue 104: 10 and 20).
+    {
+        const uint32_t noise_was = noise; // the sounds after this one stay as they were
+        std::vector<float> five(size_t(20 * beat * 44100), 0.0f);
+        std::vector<double> five_strong;
+        for (unsigned b = 0; b < 20; ++b) {
+            if (b % 2 == 0) add_kick(five, b * beat); else add_noise(five, b * beat, 0.5, 0.05);
+            add_noise(five, b * beat, 0.15, 0.008);
+            add_noise(five, (b + 0.5) * beat, 0.15, 0.008);
+            add_noise(five, (b + 0.75) * beat, 0.03, 0.02);
+            if (b) five_strong.push_back(b * beat);
+        }
+        auto bars = analysed(five);
+        CHECK(bars.autos.kind == SoundKind::Drums);
+        for (unsigned want : {8u, 16u}) {
+            const Slices t = auto_chop(bars.autos, want, 0, bars.frames, bars.frames, bars.hits, bars.count, bars.grid);
+            CHECK(t.count == want);
+            for (unsigned n = 1; n < t.count; ++n) CHECK(near_one(t.start[n], five_strong));
+        }
+        noise = noise_was;
+    }
     // HITS keeps 150 ms between cuts.
     AutoRead as_hits = groove.autos;
     as_hits.kind = SoundKind::Hits;
@@ -14348,6 +14370,32 @@ void expansion_covers() {
     const auto next = soon_after(waiting, {{"x", Read::Xpn}, {"b", Read::Folder}, {"x", Read::Xpn}, {"y", Read::Art}});
     CHECK(paths(next) == "xbyac" && next.front().read == Read::Xpn && next[2].read == Read::Art);
     CHECK(paths(soon_after({}, {})).empty() && paths(soon_after(waiting, {})) == "abc");
+    // A folder's Shelf look and its own Folder read are two reads, not one kept and one dropped.
+    CHECK(paths(soon_after({{"p", Read::Folder}}, {{"p", Read::Shelf}})) == "pp");
+    // Any folder lists as the Expansions folder once expansions are half its rows (issue: packs kept elsewhere).
+    CHECK(shelf_by_count(1, 1) && shelf_by_count(3, 6) && !shelf_by_count(2, 5) && !shelf_by_count(0, 0));
+    {
+        namespace fs = std::filesystem;
+        const auto top = fs::temp_directory_path() / "melodee-shelf-test";
+        fs::remove_all(top);
+        fs::create_directories(top / "Organs");
+        fs::create_directories(top / "Drums");
+        fs::create_directories(top / "Loops");
+        std::ofstream(top / "Organs" / "Expansion.xml") << "<expansion><title>Organs</title></expansion>";
+        std::ofstream(top / "Drums" / "expansion.xml") << "<expansion/>";
+        std::ofstream(top / "loop.wav") << "";
+        CHECK(count_pack_folders(top.string()) == 2 && count_pack_folders((top / "Loops").string()) == 0);
+        CHECK(shelf_by_count(count_pack_folders(top.string()), 4) && !shelf_by_count(count_pack_folders(top.string()), 5));
+        fs::remove_all(top);
+    }
+    // Settings' Expansions row: by maker, one with none last (issue 105).
+    Pack akai, none;
+    akai.maker = "Akai Professional";
+    CHECK(maker_key(akai) == "akai professional" && maker_key(akai) < maker_key(none));
+    Settings settings;
+    CHECK(settings.shelf_order == 0 && settings.value_text(Settings::ShelfOrder) == "Track type");
+    settings.step(Settings::ShelfOrder, 1);
+    CHECK(settings.value_text(Settings::ShelfOrder) == "Name");
 }
 
 
