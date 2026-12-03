@@ -72,7 +72,10 @@ MelodeeApp::MelodeeApp()
     shell.set_input(&input_route);
     if (melodee::stock_flex_beat()) host.use_stock_flex(); // before the first block: it makes the shapes' history
     if (melodee::stock_pad_sound()) host.use_stock_pads(); // before the first block: its filters' tables
-    if (melodee::stock_comp()) host.use_stock_comp(); // before the first block: its makeup's ring
+    if (melodee::stock_comp()) { // the master's end as the stock app's
+        host.use_stock_comp(); // before the first block: its makeup's ring
+        host.use_stock_output(); // no soft knee from -1 dBFS before the converter
+    }
     if (melodee::stock_pad_fx()) host.use_stock_pad_fx(); // before the first block: its delay lines
     if (melodee::stock_sequencer()) { // the stock app's Note Repeat, metronome and RT Swing (shell/stock_seq.h), before the first block
         host.use_stock_repeat();
