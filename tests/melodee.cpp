@@ -1434,7 +1434,8 @@ void button_remap() {
         j.page = PageId::Scenes; CHECK(job() == "SEQUENCES");
         j.page = PageId::StepEdit; CHECK(job().empty()); j.step_pads = true; CHECK(job() == "STEPS"); j.step_pads = false;
         j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "PATTERNS"); // Seq held: the track's patterns
-        j.shift = true; CHECK(job() == "SEQUENCES");                          // + Shift: the sequences, every track
+        j.shift = true; CHECK(job() == "PATTERNS");                           // Sequences Off: Shift too
+        j.settings.sequences = true; CHECK(job() == "SEQUENCES");             // On, + Shift: the sequences, every track
         j.erase = true; CHECK(job() == "PATTERNS"); j.erase = false;          // Erase + pad clears the track's pattern
         j.seq_print = true; CHECK(job() == "PATTERNS"); j.seq_print = false;  // freezing: the track's patterns
         j.page = PageId::Patterns; CHECK(job() == "SEQUENCES"); j.shift = false; // on Patterns too
@@ -1446,9 +1447,9 @@ void button_remap() {
     }
     // Sequences first (shell/sequences.h): Seq held's pads are the track's patterns, the sequences with Shift held;
     // a launch takes every used track; an empty kept pattern takes the sequence's length; a track off what the
-    // sequence in hand keeps for it is marked.
+    // sequence in hand keeps for it is marked. Settings > SEQ > Sequences On; Off (the default) at the end.
     {
-        UiState q; q.track = 0; q.page = PageId::Stage;
+        UiState q; q.track = 0; q.page = PageId::Stage; q.settings.sequences = true;
         CHECK(!sequences_on_pads(q));
         q.seq_held = true; CHECK(!sequences_on_pads(q) && !sequences_lit(q));
         q.shift = true; CHECK(sequences_on_pads(q) && sequences_lit(q));
@@ -1495,6 +1496,15 @@ void button_remap() {
         p->tracks[0].off = true; CHECK(own_pattern(*p, q, 0));                                   // off where it keeps P4
         p->tracks[0].in_scene[3] = scene_off; CHECK(!own_pattern(*p, q, 0));                      // kept off
         p->tracks[0].off = false; CHECK(own_pattern(*p, q, 0));                                   // playing where it keeps off
+        { // Sequences Off: patterns only, nothing marked, no pad launches a sequence; a file without the row: Off
+            UiState off = q; off.settings.sequences = false; off.seq_held = true; off.shift = true; off.settings.seq_pads_sequences = false;
+            CHECK(!sequences_on(off) && !own_pattern(*p, off, 0) && !pad_launches_sequence(off) && !sequences_on_pads(off) && !sequences_lit(off));
+            off.shift = false; off.settings.seq_pads_sequences = true; CHECK(!pad_launches_sequence(off));
+            Settings old; old.read("note_mutes=1\n"); CHECK(!old.sequences);
+            Settings on; on.sequences = true; Settings back; back.read(on.text()); CHECK(back.sequences);
+            CHECK(on.value_text(Settings::Sequences) == "On" && old.value_text(Settings::Sequences) == "Off");
+            old.step(Settings::Sequences, 1); CHECK(old.sequences);
+        }
         p->tracks[0].in_scene[3] = 4; p->tracks[1].in_scene[3] = 4; p->tracks[1].pattern = 3;
         // The length: the selected track's kept pattern, else the longest kept with notes, else the fallback.
         for (unsigned t = 0; t < 3; ++t) p->tracks[t].in_scene[4] = 5; // SEQ 5 keeps P5 on each
@@ -2334,7 +2344,7 @@ void button_remap() {
     // Seq, the SEQUENCE hub (docs/HUBS_PLAN.md): a tap opens the hub's page last open on the track (Patterns until
     // another is), per track; inside the hub home, Patterns; Step Edit goes back to the page under it.
     {
-        UiState q; q.track = 0;
+        UiState q; q.track = 0; q.settings.sequences = true;
         q.page = PageId::Stage; CHECK(seq_tap_page(q) == PageId::Scenes); // Seq's home: Sequences, every track
         q.page = PageId::Song; CHECK(seq_tap_page(q) == PageId::Scenes);
         remember_editor(q, PageId::Motion);
@@ -2342,10 +2352,16 @@ void button_remap() {
         q.track = 1; CHECK(seq_tap_page(q) == PageId::Scenes); // each track its own
         q.track = 0; remember_editor(q, PageId::Stage); CHECK(seq_editor_page(q) == PageId::Motion); // only the hub's pages count
         q.page = PageId::Motion; CHECK(seq_tap_page(q) == PageId::Scenes); // home
-        q.page = PageId::Patterns; CHECK(seq_tap_page(q) == PageId::Scenes && seq_home == PageId::Scenes);
+        q.page = PageId::Patterns; CHECK(seq_tap_page(q) == PageId::Scenes && seq_home(q) == PageId::Scenes);
         q.page = PageId::ModPage; CHECK(seq_tap_page(q) == PageId::Scenes && menu_tile_of(PageId::ModPage) == 7); // MOD and MACRO: Motion's next pages, in the hub
         q.page = PageId::StepEdit; CHECK(seq_tap_page(q) == PageId::Motion);
         CHECK(seq_editor(PageId::Roll) && !seq_editor(PageId::StepEdit) && seq_editor(PageId::Patterns));
+        // Sequences Off (the default): home is Patterns, and a track last on Sequences comes back to Patterns.
+        UiState o; o.track = 0;
+        o.page = PageId::Stage; CHECK(seq_home(o) == PageId::Patterns && seq_tap_page(o) == PageId::Patterns);
+        o.page = PageId::Roll; CHECK(seq_tap_page(o) == PageId::Patterns);
+        remember_editor(o, PageId::Scenes); o.page = PageId::Stage; CHECK(seq_editor_page(o) == PageId::Patterns);
+        o.settings.sequences = true; CHECK(seq_editor_page(o) == PageId::Scenes);
     }
     // A full stack drops its oldest page.
     for (unsigned n = 0; n < 40; ++n) go(n % 2 ? PageId::Tempo : PageId::Project), go(PageId(unsigned(PageId::Samples) + n % 3));

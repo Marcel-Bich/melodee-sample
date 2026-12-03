@@ -89,7 +89,7 @@ void seq_press(Context& c, bool pressed) {
         }
         ui.mute = ui.mute_latch = false; // Seq leaves mute mode
         if (stock_levels()) c.track().levels = false; // and 16 Levels (the stock app's)
-        c.open(seq_home);
+        c.open(seq_home(ui));
         return;
     }
     if (pressed) {
@@ -163,7 +163,7 @@ bool seq_button(Context& c, SurfaceButton button) {
     ui.seq_used = true; // whatever it does, letting go of Seq then goes nowhere
     switch (button) {
     case B::TopLeft: case B::TopMiddle: case B::TopRight: {
-        static const PageId editors[] {seq_home, PageId::Roll, PageId::Motion};
+        const PageId editors[] {seq_home(ui), PageId::Roll, PageId::Motion};
         if (button == B::TopRight && !motion_shown(ui, c.pattern())) return true; // Basic: no MOTION key
         ui.seq_left = true; // the sheet stays away: the editor is what was asked for
         c.open(editors[button == B::TopLeft ? 0 : button == B::TopMiddle ? 1 : 2]);

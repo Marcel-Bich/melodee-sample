@@ -48,6 +48,7 @@
 #include "melodee/shell/name_suggest.h"
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/page_stack.h"
+#include "melodee/shell/sequences.h"
 #include "melodee/shell/pad_colour.h"
 #include "melodee/shell/mpc_wav_slices.h"
 #include "melodee/shell/update.h"
@@ -351,6 +352,7 @@ void Context::browse_for_track() {
 
 void Context::open(PageId page) {
     if (page_hidden(page)) return; // an app built from Melodee's code without this page (shell/app_profile.h)
+    if (page == PageId::Scenes && !sequences_on(ui)) page = PageId::Patterns; // Settings > SEQ > Sequences Off: no Sequences page (Back, a lesson, a remembered page)
     if (stock_sequencer() && page != ui.page) stock_seq_opening(*this, page); // the stock app's Step Edit and Time Correct
     if (page != PageId::Scenes) ui.scene_capture = false; // CAPTURE waits for a pad on Scenes only
     ui.sounds_step = -1; // Step Edit's sounds on the pads close with any page opened (shell/step_sounds.h)

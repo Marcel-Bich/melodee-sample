@@ -110,7 +110,7 @@ finished lesson keeps a check.
 | Lesson | What it covers |
 | --- | --- |
 | First beat | Play two pads and record them into a pattern. |
-| Sequences | Launch sequences from the Sequences page, then a track's pattern with **SEQ** held. |
+| Sequences | Launch sequences from the Sequences page, then a track's pattern with **SEQ** held. The lesson turns Settings > **SEQ** > **Sequences** on. |
 | Mix a track | Open the mixer, set a track's level and pan, open its effects. |
 | Shape a pad | Set a pad's end on Trim, then its tune. |
 
@@ -238,7 +238,7 @@ on time. Its pad blinks until then. Press the pad again before that to call
 it off. With **Mute quantize** off, a mute is heard at once. Stopping sets
 any mute still waiting.
 
-A track mute is kept in the sequence in hand. Launching a sequence sets each
+With **Sequences** on (Settings > **SEQ**), a track mute is kept in the sequence in hand. Launching a sequence sets each
 track's mute as the sequence keeps it, when its patterns start. See
 [Sequences](sequencing.md#sequences). Solo and kit pad mutes are not kept.
 

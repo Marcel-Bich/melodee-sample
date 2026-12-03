@@ -23,7 +23,7 @@ using Type = Command::Type;
 uint32_t Context::stopped_now() const { return host.playing() && !host.song_playing() ? host.stopped_tracks() : 0; }
 
 bool Context::keep(unsigned t, int target) {
-    if (host.song_playing()) return false; // the song plays the tracks: nothing is kept
+    if (host.song_playing() || !sequences_on(ui)) return false; // the song plays the tracks, or Sequences is Off: nothing is kept
     const unsigned n = project.scene % pattern_count;
     std::array<uint8_t, track_count> before {};
     for (unsigned k = 0; k < track_count; ++k) before[k] = project.tracks[k].in_scene[n];
@@ -34,7 +34,7 @@ bool Context::keep(unsigned t, int target) {
 
 void Context::keep_mute(unsigned t, bool on) {
     t %= track_count;
-    if (host.song_playing() || !project.tracks[t].used()) return; // the song plays the tracks: nothing is kept
+    if (host.song_playing() || !project.tracks[t].used() || !sequences_on(ui)) return; // the song plays the tracks, or Sequences is Off: nothing is kept
     const unsigned n = project.scene % pattern_count;
     std::array<uint8_t, track_count> before {};
     std::array<bool, track_count> muted {};
@@ -69,6 +69,10 @@ bool Context::pick_off(unsigned t) {
 }
 
 void Context::launch_scene(unsigned scene, bool quiet) {
+    if (!sequences_on(ui)) { // Settings > SEQ > Sequences Off: patterns only (a pad, Program Change, a menu or Remote job)
+        if (!quiet) notice("Sequences are Off: Settings, SEQ");
+        return;
+    }
     scene %= pattern_count;
     unsigned count = 0, selected = ui.track % track_count;
     const LaunchAt at = chaining ? LaunchAt::NextBar : hand_launch(true); // a chain's: for the bar line, in its last bar

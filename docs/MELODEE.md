@@ -717,6 +717,12 @@ hold to steer, Shift + Seq to zoom in**.
   down (not on a kit); the wheel picks, K1 the amount of the first three,
   B3 DO IT or Push makes it into the next empty pattern, which plays from
   the next bar (one undo); B1 BACK.
+- **Sequences setting** (Settings > SEQ > Sequences, `Settings::sequences`, key `sequences`, Off by default): Off is
+  patterns only. `sequences_on()` (shell/sequences.h; always on for the stock sequencer) gates Context::keep and
+  keep_mute (nothing kept), launch_scene (a notice), pad_launches_sequence (Shift + pad in the Seq hold is a
+  pattern), own_pattern (no ≠), seq_home() (Patterns; Context::open turns Scenes into Patterns), and on Patterns the
+  SEQ n chip, the S1 S2 cell marks, B1's two-page dots, Shift + B1 SEQUENCE and Push's relaunch. The SEQL links stay
+  in the file. The Sequences lesson turns it On.
 - **Sequences** (roadmap P5, sequence links): a sequence keeps a pattern, or off, for each track
   (Track::in_scene, model/scene_links.h), with a name and a tempo of its own. A pattern launched by
   hand (Patterns, Seq held, Recall, VARY, TO PADS, a Remote pattern CC) is kept in the sequence in

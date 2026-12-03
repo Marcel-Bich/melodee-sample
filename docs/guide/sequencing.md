@@ -4,6 +4,22 @@ Previous: [Audio tracks](audio-tracks.md) · [Contents](../GUIDE.md) · Next: [S
 
 ## Sequences
 
+Sequences are off by default: each track plays the pattern you put it on, and
+nothing else changes it. To use sequences, set [Settings](settings.md) >
+**SEQ** > **Sequences** to **On**. With **Sequences** off:
+
+- **SEQ** opens Patterns. There is no Sequences page, and **B1** stays on
+  Patterns.
+- A pattern you launch and a mute you set are not kept in any sequence. The
+  Patterns header shows no sequence, the cells show no **S1** and the track
+  list shows no ≠.
+- **SHIFT** + pad with **SEQ** held launches a pattern, as a pad does.
+- Turning **Sequences** off leaves every track where it is. What the
+  project's sequences keep stays in the file and comes back when you turn
+  **Sequences** on.
+
+The rest of this section is for **Sequences** on.
+
 A sequence keeps one pattern for each track, or keeps the track off.
 Launching a sequence puts every track on its pattern when the sequence
 playing ends, as on the stock app (see [When a launch starts](#when-a-launch-starts)).

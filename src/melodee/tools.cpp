@@ -444,6 +444,7 @@ void preview_projects(Snapshot& s) {
 // Sequence links for the sequence pages (model/scene_links.h): SEQ 1 keeps P1 on every used track, SEQ 2 the same
 // with track 3 on P2, SEQ 3 P3; SEQ 6 keeps every track off (a break); the rest keep nothing.
 void preview_links(Snapshot& s) {
+    s.ui.settings.sequences = true; // Settings > SEQ > Sequences On: these screens show the sequences
     for (unsigned t = 0; t < track_count; ++t) {
         auto& track = s.project.tracks[t];
         if (!track.used()) continue;

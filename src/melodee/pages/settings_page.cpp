@@ -46,14 +46,14 @@ namespace {
 using namespace ui;
 
 // A door's rows, as many as it needs: past list_rows they scroll.
-constexpr unsigned door_max = 12;
+constexpr unsigned door_max = 13;
 struct Door { Icon icon; const char* name; std::array<int8_t, door_max> rows; };
 constexpr int8_t none = -1;
 #define ROWS(...) {__VA_ARGS__, none}
 const std::array<Door, 8> doors {{
     {Icon::Pads, "PADS", ROWS(Settings::PadResponse, Settings::PadPressure, Settings::RepeatVelocity, Settings::PadLights, Settings::PadFade,
                               Settings::TapLight)},
-    {Icon::Pattern, "SEQ", ROWS(Settings::RecQuantize, Settings::SeqFollow, Settings::NotePreview, Settings::MuteKind, Settings::MuteQuantize, Settings::Launch,
+    {Icon::Pattern, "SEQ", ROWS(Settings::Sequences, Settings::RecQuantize, Settings::SeqFollow, Settings::NotePreview, Settings::MuteKind, Settings::MuteQuantize, Settings::Launch,
                             Settings::SeqPads, Settings::DoubleSeq, Settings::CaptureBars, Settings::CaptureQuantize, Settings::Autosave)},
     {Icon::Knob, "KNOBS", ROWS(Settings::KnobTakeover, Settings::KnobFxTakeover, Settings::FaderTakeover, Settings::FaderLock)},
     {Icon::Screen, "SCREEN", ROWS(Settings::Palette, Settings::Font, Settings::Screen, Settings::ScreensaverRow, Settings::ScreensaverArt, Settings::PlaceBarRow, Settings::PluginSkins, Settings::Mirror,
