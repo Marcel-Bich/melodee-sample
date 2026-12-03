@@ -128,7 +128,7 @@ public:
     // Punch: a pad of the Punch page (hold to punch), Push with it held to
     // lock it on (Push again unlocks).
     // Pad FX (parity phase 7b, shell/pad_fx.cpp): four at once, B1 latch, pressure as depth.
-    void punch_pad(unsigned pad, bool down);
+    void punch_pad(unsigned pad, bool down, uint8_t velocity = 0); // velocity: stock_pad_fx()'s depth (0: full)
     void latch_punch();                                     // B1 (or Push): the punch last pressed latched, or let go
     void punch_release(bool latched_too = false);           // let go of every punch a pad holds (and the latched ones)
     bool punch_pressure(unsigned pad, uint8_t value);       // a held punch's depth from its pad's pressure

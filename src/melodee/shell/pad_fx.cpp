@@ -46,7 +46,9 @@ void Context::sync_live() {
     }
 }
 
-void Context::punch_pad(unsigned pad, bool down) {
+// Under stock_pad_fx() a punch's depth is 0..127 (EngineHost::punch_depth_of): the press's velocity, then the pad's
+// pressure, as the stock app's amount; elsewhere 0..100, K1's depth.
+void Context::punch_pad(unsigned pad, bool down, uint8_t velocity) {
     int kind = punch_on_pad(project.punch_bank, pad);
     if (kind < 0) return;
     int at = ui.engaged_at(kind);
@@ -54,9 +56,10 @@ void Context::punch_pad(unsigned pad, bool down) {
         ui.punch_selected = int8_t(kind);
         if (at >= 0) { ui.engaged[size_t(at)].pad = int8_t(pad); return; } // latched already: pressed again, it is selected
         if (ui.engaged_count == UiState::engaged_capacity) return;
-        ui.engaged[ui.engaged_count++] = {int8_t(kind), int8_t(pad), false, project.punch_depth};
+        uint8_t depth = stock_pad_fx() ? uint8_t(velocity ? std::min<unsigned>(velocity, 127) : 127) : project.punch_depth;
+        ui.engaged[ui.engaged_count++] = {int8_t(kind), int8_t(pad), false, depth};
         sync_live();
-        begin_punch(unsigned(kind), punch_target_now(), project.punch_depth); // Seq Record into the song: the newest punch
+        begin_punch(unsigned(kind), punch_target_now(), depth); // Seq Record into the song: the newest punch
         return;
     }
     if (at < 0) return;
@@ -73,9 +76,10 @@ void Context::latch_punch() {
     int at = ui.punch_selected >= 0 ? ui.engaged_at(ui.punch_selected) : -1;
     if (at < 0 && stock_pad_fx() && ui.punch_selected >= 0 && ui.engaged_count < UiState::engaged_capacity) {
         // The stock app's: B1 latches the effect in hand whether it is held or not (at the depth K1 of Melodee's sets).
-        ui.engaged[ui.engaged_count++] = {ui.punch_selected, -1, true, project.punch_depth};
+        uint8_t depth = uint8_t(project.punch_depth * 127 / 100);
+        ui.engaged[ui.engaged_count++] = {ui.punch_selected, -1, true, depth};
         sync_live();
-        begin_punch(unsigned(ui.punch_selected), punch_target_now(), project.punch_depth);
+        begin_punch(unsigned(ui.punch_selected), punch_target_now(), depth);
         return;
     }
     if (at < 0) { notice("Hold a punch, then Latch"); return; }
@@ -131,7 +135,8 @@ bool Context::punch_pressure(unsigned pad, uint8_t value) {
     for (unsigned n = 0; n < ui.engaged_count; ++n) {
         auto& e = ui.engaged[n];
         if (e.pad != int(pad)) continue;
-        e.depth = uint8_t(value * project.punch_depth / 127); // pressure up to K1's depth; latched, it keeps the last
+        e.depth = stock_pad_fx() ? std::min<uint8_t>(value, 127) // the stock app's: the pressure itself
+                                 : uint8_t(value * project.punch_depth / 127); // pressure up to K1's depth; latched, it keeps the last
         for (unsigned n = ui.span_count; n-- > 0;) { // the span heard keeps the deepest (pad-fx C)
             auto& span = ui.spans[n];
             if (span.kind != uint8_t(e.kind) || span.until) continue;
