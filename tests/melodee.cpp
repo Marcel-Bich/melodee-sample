@@ -105,6 +105,7 @@
 #include "melodee/engine/midi_out.h"
 #include "melodee/engine/midi_engine.h"
 #include "melodee/shell/takeover.h"
+#include "melodee/shell/stock_fader.h"
 #include "melodee/shell/midi_ports.h"
 #include "melodee/model/fader.h"
 #include "melodee/engine/effect_info.h"
@@ -4815,6 +4816,45 @@ void fader_and_takeover() {
         learned = fader_job(*project, at);
         CHECK(learned.learned && learned.pad && !learned.binding.bound());
         kit.last_pad = 8; kit.fader_learned = {};
+    }
+
+    { // The stock app's fader takeover (shell/stock_fader.h), as stock run fd measured it (sample-purist FINDINGS, "The fader").
+        auto led = [](float v) { return int(stock_fader_channel(0xffffff, 0, v)); }; // a white target's light
+        Pot f; float x = 0;
+        float v = 99 / 127.0f; // Kit Volume 99, Pickup, the fader's first move 69 then 74: nothing
+        CHECK(!stock_takeover_move(Takeover::Pickup, f, -1, 69, v, x) && !stock_takeover_move(Takeover::Pickup, f, 69, 74, v, x));
+        CHECK(!stock_takeover_move(Takeover::Pickup, f, 74, 95, v, x));                   // up, short of it
+        CHECK(stock_takeover_move(Takeover::Pickup, f, 95, 101, v, x) && f.engaged && std::lround(x * 127) == 101); // crossed
+        f = {}; v = 0.71f; // A02 at 90 (0.7079): first 86 (up, under: nothing), then 85 down under it, inside 8: taken
+        CHECK(!stock_takeover_move(Takeover::Pickup, f, 71, 86, 0.7079457f, x));
+        CHECK(stock_takeover_move(Takeover::Pickup, f, 86, 85, 0.7079457f, x) && std::lround(x * 127) == 85);
+        f = {}; // 0.91 under the fader at 120, up to 122: inside 8, taken; 0.79 under 123, up to 124: 16 away, not
+        CHECK(stock_takeover_move(Takeover::Pickup, f, 120, 122, 0.91f, x) && std::lround(x * 127) == 122);
+        f = {};
+        CHECK(!stock_takeover_move(Takeover::Pickup, f, 123, 124, 0.79f, x) && !stock_takeover_move(Takeover::Pickup, f, 124, 105, 0.79f, x));
+        CHECK(stock_takeover_move(Takeover::Pickup, f, 105, 99, 0.79f, x) && std::lround(x * 127) == 99);
+        f = {}; v = 99 / 127.0f; // Scaled from 99: 20 nothing (no place before), 30 102, 60 110, 50 91, 127 127 (the light)
+        CHECK(!stock_takeover_move(Takeover::Scaled, f, -1, 20, v, x));
+        const int steps[][2] {{20, 30}, {30, 60}, {60, 50}, {50, 127}};
+        const int lights[] {102, 110, 91, 127};
+        for (unsigned n = 0; n < 4; ++n) {
+            CHECK(stock_takeover_move(Takeover::Scaled, f, steps[n][0], steps[n][1], v, x));
+            CHECK(led(x) == lights[n]);
+        }
+        f = {}; // A02 0.39 after another pad (the carried place gone), the fader 127 to 100, then 90: 0.3071, 0.2764
+        CHECK(stock_takeover_move(Takeover::Scaled, f, 127, 100, 0.39f, x) && led(x) == 39);
+        CHECK(stock_takeover_move(Takeover::Scaled, f, 100, 90, 0.39f, x) && led(x) == 35);
+        CHECK(stock_takeover_move(Takeover::Instant, f, 3, 64, 0.0f, x) && x == 64 / 127.0f);
+        // Values: Tune cut toward 0, Pan turned over, Volume at its nearest hundredth.
+        const Binding tune {Kind::PadPitch, 0, -24, 24, 0}, pan {Kind::PadPan, 0, -50, 50, 0}, volume {Kind::PadStep, 0, 0, 100, 50};
+        const int tunes[][2] {{0, -24}, {1, -23}, {32, -11}, {60, -1}, {61, 0}, {66, 0}, {67, 1}, {90, 10}, {127, 24}};
+        for (const auto& t : tunes) CHECK(stock_fader_value(unsigned(FaderTarget::PadTune), tune, t[0] / 127.0f) == t[1]);
+        CHECK(stock_fader_value(unsigned(FaderTarget::PadPan), pan, 100 / 127.0f) == -29 && stock_fader_value(unsigned(FaderTarget::PadPan), pan, 0) == 50);
+        CHECK(stock_fader_value(unsigned(FaderTarget::PadVolume), volume, 99 / 127.0f) == 78);
+        // Lights: Tune's ends a third, Pan's middle full; Attack's colour.
+        CHECK(stock_fader_channel(stock_fader_colour(2), 16, stock_fader_brightness(2, Binding {Kind::PadPitch, 0, -24, 24, 24})) == 26);
+        CHECK(stock_fader_channel(stock_fader_colour(2), 0, stock_fader_brightness(2, Binding {Kind::PadPitch, 0, -24, 24, -1})) == 124);
+        CHECK(stock_fader_channel(stock_fader_colour(3), 16, 1.0f) == 31 && stock_fader_channel(stock_fader_colour(3), 8, 1.0f) == 9);
     }
 
     // Takeover: Pickup waits until the control reaches the value, Instant jumps, Scaled moves along and meets it.

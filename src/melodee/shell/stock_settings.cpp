@@ -144,6 +144,11 @@ void read(const std::string& xml, Settings& s) {
     takeover("AC5xSoftTakeoverProperties.Mode", s.knob_takeover);
     takeover("AC5xSoftTakeoverProperties.KnobFxMode", s.knob_fx_takeover);
     takeover("AC5xSoftTakeoverProperties.FaderMode", s.fader_takeover);
+    // The fader (shell/stock_fader.h): on, and its target, the Fader page's row 0-6.
+    const int fader_on = number(xml, "AC50FaderProperties.Enabled", -1);
+    if (fader_on == 0 || fader_on == 1) s.stock_fader_on = fader_on == 1;
+    const int fader_target = number(xml, "AC50FaderProperties.TargetMapping", -1);
+    if (fader_target >= 0 && fader_target <= 6) s.stock_fader_target = uint8_t(fader_target);
     // 16 Levels: the scale by its name, the pad of the sample's own pitch. The stock app reads both at its start (its
     // SixteenLevelsType it does not: it starts on Tune whatever the entry holds).
     std::string scale;
@@ -205,6 +210,8 @@ bool write(std::string& xml, const Settings& s) {
     changed |= put(xml, "AC5xSoftTakeoverProperties.Mode", int(s.knob_takeover));
     changed |= put(xml, "AC5xSoftTakeoverProperties.KnobFxMode", int(s.knob_fx_takeover));
     changed |= put(xml, "AC5xSoftTakeoverProperties.FaderMode", int(s.fader_takeover));
+    changed |= put(xml, "AC50FaderProperties.Enabled", s.stock_fader_on ? 1 : 0);
+    changed |= put(xml, "AC50FaderProperties.TargetMapping", int(s.stock_fader_target));
     changed |= set_value(xml, "SixteenLevelsScale", stock_scales()[s.stock_levels_scale % stock_scales().size()].name);
     const auto& rec = s.input;
     if (rec.source < InputSource::Track) changed |= put(xml, "AC5xAudioRecordingProperties.InputSource", int(rec.source));

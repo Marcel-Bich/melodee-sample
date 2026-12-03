@@ -46,6 +46,7 @@ struct Pot {
     bool engaged = false;
     uint32_t bound = 0;    // which binding it was last checked against
     float scaled = -1;     // Scaled, not met yet: where the value is, unrounded (0..1); -1 none
+    int32_t set = -0x7fffffff; // the value it set last (the stock fader, shell/stock_fader.h): another means it was moved otherwise
 };
 // The value under the pot changed without it: it picks the value up again.
 inline void release(Pot& pot) { pot.engaged = false; pot.bound = 0; }
@@ -221,6 +222,7 @@ struct UiState {
     // and whether it has met the value it drives (takeover), when it last moved (its card shows a moment).
     Pot fader;
     uint32_t fader_moved_at = 0;
+    uint8_t fader_cursor = 0; // the stock app's Fader page (app_profile stock_fader): the row under the cursor (Push picks it)
     uint8_t midi_cursor = 0;                  // MIDI Config: the row under the cursor (shell/midi_config_rows.h)
     uint8_t midi_learn_row = 0;               // and the Remote CC row Push is learning, until midi_learn_until (ms; 0 none)
     uint32_t midi_learn_until = 0;

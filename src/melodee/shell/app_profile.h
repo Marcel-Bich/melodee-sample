@@ -126,6 +126,11 @@ struct AppProfile {
     // page always, elsewhere while the mode is on); its pads the kit's routes through the submix (PadSound::stock_direct,
     // all 128: with all on, a pad leaves that pad alone on; B2 all on), B3 the insert off.
     bool stock_knob_fx = false;
+    // The fader as the stock app's (sample-purist docs/PLAN.md, phase 8; shell/stock_fader.h): one target for the app,
+    // Settings::stock_fader_target (the settings file's AC50FaderProperties.TargetMapping) on the selected pad, on or off
+    // by Settings::stock_fader_on (.Enabled), on every page but Step Edit; no page jobs, no learning from the pots, no
+    // lock or pin; its takeover and light the stock app's.
+    bool stock_fader = false;
     // The rows a plug-in's own screen gets (sdk/sample-plugin-sdk, sample_screen.h): its page under B1-B3 and an
     // effect's strip under the chain's slots, both down to the screen's bottom. An app whose top row or chain row is
     // another height sets its own, within the SDK's limits (sample_host::screen_size_ok); skin pages drawn for
@@ -154,6 +159,7 @@ inline bool stock_song() { return app_profile().stock_song; }
 inline bool stock_comp() { return app_profile().stock_comp; }
 inline bool stock_pad_fx() { return app_profile().stock_pad_fx; }
 inline bool stock_knob_fx() { return app_profile().stock_knob_fx; }
+inline bool stock_fader() { return app_profile().stock_fader; }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {

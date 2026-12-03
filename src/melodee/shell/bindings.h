@@ -175,6 +175,10 @@ struct Binding {
     }
 };
 
+// A kit card as Sample mode shows it under app_profile stock_steps (Volume, the envelopes, Cutoff, Reso, Depth and
+// Fine Tune at the stock app's steps, the kit's volume in hundredths); any other card as it is.
+Binding stock_card(const Track& track, const Binding& b);
+
 // The cards for a page; `pattern` is the selected track's playing pattern.
 // While Shift is held a card with a second parameter (shift_bindings())
 // turns that one instead, as on the MPC; the card shows a Shift mark.

@@ -182,6 +182,10 @@ struct Settings {
     // and the pad of the sample's own pitch (0-15, pad 4), its settings file's SixteenLevelsScale and
     // SixteenLevelsOriginalPad. Written into Settings' text only when not these, so Melodee's file has neither.
     uint8_t stock_levels_scale = 0, stock_levels_origin = 3;
+    // The stock app's fader (app_profile stock_fader, shell/stock_fader.h): on, and its target 0-6, its settings file's
+    // AC50FaderProperties.Enabled and .TargetMapping. Written into Settings' text only when not these.
+    bool stock_fader_on = true;
+    uint8_t stock_fader_target = 0;
     // Starred factory sounds, by engine (EngineKind's order), for the Sounds page's FAVOURITES.
     static constexpr unsigned engines = 11, sounds = 256; // a row per EngineKind (MIDI the eighth, PLUGIN the ninth, KEYGROUP the tenth, AUDIO the eleventh)
     std::array<std::bitset<sounds>, engines> favourites {};
@@ -510,6 +514,8 @@ struct Settings {
             << "\nscale_keys=" << int(scale_keys) << '\n';
         if (stock_levels_scale) out << "stock_levels_scale=" << int(stock_levels_scale) << '\n';
         if (stock_levels_origin != 3) out << "stock_levels_origin=" << int(stock_levels_origin) << '\n';
+        if (!stock_fader_on) out << "stock_fader_on=0\n";
+        if (stock_fader_target) out << "stock_fader_target=" << int(stock_fader_target) << '\n';
         write_midi_config(out, midi);
         for (unsigned e = 0; e < engines; ++e) {
             if (favourites[e].none()) continue;
@@ -608,6 +614,8 @@ struct Settings {
             else if (key == "mirror_fps") mirror_fps = value >= 60 ? 60 : 30;
             else if (key == "scale_keys") scale_keys = value != 0;
             else if (key == "stock_levels_scale") stock_levels_scale = uint8_t(std::clamp(value, 0, 18));
+            else if (key == "stock_fader_on") stock_fader_on = value != 0;
+            else if (key == "stock_fader_target") stock_fader_target = uint8_t(std::clamp(value, 0, 6));
             else if (key == "stock_levels_origin") stock_levels_origin = uint8_t(std::clamp(value, 0, 15));
             else if (read_midi_config(midi, key, value)) {}
             else if (key.rfind("favourites", 0) == 0) { // favourites3=0,4,12

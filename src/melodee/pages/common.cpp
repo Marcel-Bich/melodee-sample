@@ -206,7 +206,8 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (int(n) == moved) { // as a pot turning, or hollow with the fader's place until it reaches the value
             const auto& f = s.ui.fader;
             c.fader = true;
-            c.state = f.position >= 0 && !f.engaged ? ui::KnobCard::State::Pickup : ui::KnobCard::State::Turning;
+            // The stock app's fader (shell/stock_fader.h) moves the card only when it sets the value: always its value.
+            c.state = !stock_fader() && f.position >= 0 && !f.engaged ? ui::KnobCard::State::Pickup : ui::KnobCard::State::Turning;
             c.pot = c.state == ui::KnobCard::State::Pickup ? f.position / 127.0f : -1;
         }
         describe_card(s, b, c);
