@@ -1368,12 +1368,12 @@ void Context::open_name(NameTarget target, const std::string& initial, unsigned 
 
 void Context::name_project(bool as_new) {
     if (!store) return;
-    if (app_profile().stock_projects) { // the stock app's Save sheet: the project's name at its place, else "project" at the last place
+    if (app_profile().stock_projects) { // the stock app's Save sheet: the project's name (else "project") at the sheet's own last place
         const bool own = !project_path.empty();
         open_name(as_new ? NameTarget::ProjectSaveAs : NameTarget::ProjectSave, own ? std::filesystem::path(project_path).stem().string() : "project",
                   sizeof(project.name) - 1, false);
         ui.name.place = true;
-        ui.name.internal = own ? ProjectStore::internal_path(project_path) : save_internal;
+        ui.name.internal = save_internal; // Internal after a start, whatever the open project's place (sample-purist session 3)
         return;
     }
     std::string suggestion = as_new ? std::string(project.name) : std::filesystem::path(store->free_path("")).stem().string();
