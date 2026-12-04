@@ -893,9 +893,9 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         }
         if (stock_knob_fx()) { // the stock app's insert: its labels and value text (core engine/stock_knob_fx.h)
             const auto& k = s.project.stock_knob;
-            const int at = stock_knob_param(k.fx, unsigned(b.id));
+            const int at = s.ui.stock_vst_param(k.fx, unsigned(b.id));
             const float v = at >= 0 ? k.values[size_t(at)] : 0.0f;
-            c.label = stock_knob_label(k.fx, unsigned(b.id)); c.label_mixed = c.label;
+            c.label = at >= 0 ? stock_knob_label(k.fx, unsigned(b.id)) : "-"; c.label_mixed = c.label;
             c.value = stock_knob_is_vst2(k.fx) ? juce::String(s.ui.stock_vst_text[unsigned(b.id) % 6].data()) // the plug-in's own
                                                : juce::String(stock_knob_text(k.fx, unsigned(b.id), v));
             c.fill = v;

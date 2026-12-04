@@ -356,6 +356,9 @@ struct UiState {
     // Knob FX on a card VST2 effect (sample-purist's Purist, phase 9): each knob's value as the plug-in shows it (K1-K3,
     // then Shift + K1-K3), "" none.
     std::array<std::array<char, 24>, 6> stock_vst_text {};
+    uint8_t stock_vst_params = 0; // its parameter count once open (0 not known): a knob at or past it has none
+    // A knob's parameter on Knob FX (core stock_knob_param), none where a VST2 effect's plug-in has fewer.
+    int stock_vst_param(unsigned fx, unsigned k) const;
     // Plug-ins (docs/MELODEE.md): the picker's cursor and rows (copied in by the shell), what Push loads into (a
     // PLUGIN track's instrument, or a chain's slot), the plug-in in focus as the page shows it, and each entry's row.
     enum class PluginTarget : uint8_t { Instrument, Effect };

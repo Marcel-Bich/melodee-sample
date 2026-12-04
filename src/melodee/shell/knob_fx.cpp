@@ -83,7 +83,7 @@ void Context::knob_fx_load(unsigned entry) {
 void Context::knob_fx_param(unsigned q, int value) {
     if (stock_knob_fx()) { // the stock app's: a knob's 0..127 as its value 0..1 (a list's choice)
         auto& s = project.stock_knob;
-        const int at = stock_knob_param(s.fx, q);
+        const int at = ui.stock_vst_param(s.fx, q);
         if (at < 0) return;
         s.on = true;
         s.values[size_t(at)] = stock_knob_from_cc(s.fx, q, value);
@@ -197,6 +197,11 @@ void Context::knob_fx_bypass() {
     dirty = true;
 }
 
+int UiState::stock_vst_param(unsigned fx, unsigned k) const {
+    const int at = stock_knob_param(fx, k);
+    return stock_knob_is_vst2(fx) && stock_vst_params && at >= int(stock_vst_params) ? -1 : at;
+}
+
 void Context::stock_vst_plugin(bool fresh) {
     const auto& s = project.stock_knob;
     if (!s.vst2() || s.fx - stock_knob_fx_count >= stock_vst2_list().size()) return;
@@ -208,22 +213,24 @@ void Context::stock_vst_plugin(bool fresh) {
     std::snprintf(ref.name, sizeof(ref.name), "%s", vst.name.c_str());
     if (plugins) plugins->restore(s.plugin, {}); // at its own defaults, not with the state the entry had
     stock_vst_synced = 0;                        // its values read once it is open
+    ui.stock_vst_params = 0;
 }
 
 void Context::stock_vst_tick() {
     stock_vst2_scan(library ? library->card() : std::string()); // the card's VST2 effects, as the stock app reads them at its start
     auto& s = project.stock_knob;
-    if (!s.on || !s.vst2() || !plugins) { ui.stock_vst_text = {}; return; }
+    if (!s.on || !s.vst2() || !plugins) { ui.stock_vst_text = {}; ui.stock_vst_params = 0; return; }
     const uint32_t generation = plugins->live_generation(s.plugin);
     if (generation && generation != stock_vst_synced) { // newly open: the knobs show its values
         std::vector<float> values;
         if (plugins->param_values(s.plugin, values)) {
             for (size_t n = 0; n < values.size() && n < s.values.size(); ++n) s.values[n] = std::clamp(values[n], 0.0f, 1.0f);
+            ui.stock_vst_params = uint8_t(std::min<size_t>(values.size(), 255));
             stock_vst_synced = generation;
         }
     }
     for (unsigned q = 0; q < 6; ++q) {
-        const int at = stock_knob_param(s.fx, q);
+        const int at = ui.stock_vst_param(s.fx, q);
         const std::string text = at >= 0 && generation ? plugins->param_text(s.plugin, at) : std::string();
         std::snprintf(ui.stock_vst_text[q].data(), ui.stock_vst_text[q].size(), "%s", text.c_str());
     }
