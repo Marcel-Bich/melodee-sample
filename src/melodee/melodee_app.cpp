@@ -489,8 +489,9 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
 void MelodeeApp::draw(juce::Graphics& g) {
     using namespace melodee;
     uint32_t now = now_ms();
-    if (boot_skip.exchange(false, std::memory_order_relaxed)) boot.skip(now);
-    if (boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
+    const bool booting = app_profile().boot_animation;
+    if (boot_skip.exchange(false, std::memory_order_relaxed) && booting) boot.skip(now);
+    if (booting && boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
     shell.snapshot(*frame, now);
     { // Settings' Screensaver (shell/screensaver.h): not while the sequencer plays, a take waits or records, or a render runs
         using Take = TakeRecorder::State;
@@ -547,7 +548,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
     g.fillAll(ui::colour::bg);
     page_spec(frame->ui.page).draw(p, *frame);
     draw_overlays(p, *frame);
-    boot.draw(g, now); // its fade out, over the app; nothing once it has ended
+    if (booting) boot.draw(g, now); // its fade out, over the app; nothing once it has ended
 }
 
 // The speaker plays while neither headphones nor line out is plugged in (and
@@ -594,7 +595,7 @@ void MelodeeApp::service(Hardware& hardware) {
     host.looper().service(); // the Looper's memory in and out, its fits (docs/LOOPER.md)
     card_access(hardware);
     if (melodee::app_profile().card_updates) card_update(hardware);
-    web_service(hardware);
+    if (melodee::app_profile().web_page) web_service(hardware);
     // The card is Melodee's only while the base has it home: nothing reads or writes it meanwhile.
     if (hardware.card.status().state == CardShareState::Home && !warm_card(hardware)) {
         library.service(hardware);
@@ -810,11 +811,12 @@ bool MelodeeApp::update_ready() {
         std::error_code error;
         auto exe = std::filesystem::read_symlink("/proc/self/exe", error);
         if (!error) update_setup.script = (exe.parent_path() / "sd-update.sh").string();
-        update_setup.package = "melodee";
-        update_setup.app = "melodee";
-        update_setup.key = "/run/melodee-release-key.pem";
+        const auto& profile = melodee::app_profile();
+        update_setup.package = profile.update_package;
+        update_setup.app = profile.update_app;
+        update_setup.key = "/run/" + update_setup.package + "-release-key.pem";
         std::ofstream out(update_setup.key, std::ios::trunc);
-        out << melodee::release_key_pem;
+        out << (profile.release_key ? profile.release_key : melodee::release_key_pem);
         out.close();
         if (!out) update_setup.key.clear();
     }

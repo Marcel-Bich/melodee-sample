@@ -38,6 +38,16 @@ struct AppProfile {
     // Melodee's release zips on the card (or sent from the web page) offered and installed (shell/update.h). Off for
     // an app without releases of its own yet: a Melodee zip would install Melodee in its place.
     bool card_updates = true;
+    // The app's own releases for card updates: its folder under the card's autorun/ (sd-update.sh's PACKAGE), its --app
+    // name, and the Ed25519 public key (PEM) its releases are signed with. Null key: Melodee's (shell/update.h).
+    const char* update_package = "melodee";
+    const char* update_app = "melodee";
+    const char* release_key = nullptr;
+    // Melodee's web page (web/web_app.h) on port 80, in place of the stock web server, and melodee.local. Off: no web
+    // page is started and the stock web server keeps running.
+    bool web_page = true;
+    // Melodee's boot animation (ui/boot.h) over the first frames. Off: the app's first frame at once.
+    bool boot_animation = true;
     // The wheel on Trim's Start, End and loop point as the stock app turns it (shell/zoom_view.h stock_trim_step): a
     // hundredth of the view a detent, no faster for a quick spin. Off: Melodee's 1024th of the view, spins going further.
     bool stock_trim_wheel = false;

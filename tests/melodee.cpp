@@ -1640,6 +1640,10 @@ void button_remap() {
         CHECK(!full_features(f) && !looper_shown(f) && page_hidden(PageId::Roll) && !page_hidden(PageId::Stage));
         app_profile() = AppProfile {};
         CHECK(full_features(f) && !page_hidden(PageId::Roll));
+        // Melodee's own: its releases for card updates, its key, its web page and its boot animation.
+        CHECK(app_profile().card_updates && std::string(app_profile().update_package) == "melodee" &&
+              std::string(app_profile().update_app) == "melodee" && !app_profile().release_key &&
+              app_profile().web_page && app_profile().boot_animation);
         { // The stock app's button map (stock_controls): Melodee's rules unchanged without it.
             UiState s; s.track = 0; s.page = PageId::Patterns; s.mute_latch = true;
             Project p; p.tracks[0].repeat = true;
