@@ -91,6 +91,12 @@ bool ask_button(Context& c, SurfaceButton button) {
     else if (kind == UiState::Ask::InstallUpdate) begin_update(c); // shell/update.h
     else if (kind == UiState::Ask::MissingSamples && c.store) c.store->settle_missing(true); // RESOLVE: opened without them
     else if (kind == UiState::Ask::OverwriteMixdown) { c.mixdown_overwrite = true; c.mixdown(ui.ask_name.data()); } // Yes: written over
+    else if (kind == UiState::Ask::LoadProject && c.store && !c.load_asked.empty()) { // Yes: opened, then Sample mode, as the stock app
+        c.store->load(c.load_asked);
+        c.load_asked.clear();
+        ui.project_list = false;
+        c.open(PageId::Stage);
+    }
     else if (kind == UiState::Ask::Flatten) { // the stock app's Resample Pad, with the tail asked (offered again next time)
         ui.flatten_tail = std::clamp<int32_t>(ui.ask_target, 0, flatten_tail_max);
         c.flatten_pad();
@@ -125,6 +131,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::ClearTrack: return "Clear track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::InstallUpdate: return std::string("Update to ") + ui.update.version + "?";
     case UiState::Ask::OverwriteMixdown: return "Sample Already Exists";
+    case UiState::Ask::LoadProject: return "Load project";
     case UiState::Ask::Flatten: return "Flatten pad " + key_label(t, int(t.last_pad % sampler_pads)) + "?";
     case UiState::Ask::Unfreeze: return "Unfreeze track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::DeleteFile: return std::string("Delete ") + ui.ask_name.data() + "?";
@@ -165,6 +172,7 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
         return std::to_string(ui.ask_target) + (ui.ask_target == 1 ? " slice hit changes" : " slice hits change") + " sound. Undo brings them back.";
     if (ui.ask == UiState::Ask::MissingSamples) // the stock app's words
         return ui.ask_target == 1 ? std::string(ui.ask_name.data()) : "Resolving the issue will remove them from your project.";
+    if (ui.ask == UiState::Ask::LoadProject) return "This will replace everything in memory. Do you want to continue?"; // the stock app's words
     if (ui.ask == UiState::Ask::NewProject)
         return ui.ask_target == 1 ? "Changes are saved first." : ui.ask_target == 2 || ui.ask_target == 3 ? "Unsaved changes are lost." : "The open project closes.";
     return {};

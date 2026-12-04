@@ -652,6 +652,7 @@ public:
     // loaded onto one starts from them, as in the stock app. Null: Melodee's new pad (PadSound {}).
     std::shared_ptr<const StockEmptyPads> stock_empty;
     PadSound empty_pad(unsigned track, unsigned pad) const;
+    std::string load_asked;    // stock_projects: the project the "Load project" question opens (UiState::Ask::LoadProject)
     bool save_internal = true; // stock_projects: the Save sheet's last place, Internal after a start, as the stock app's
     bool save_sample_internal = true; // stock_record: Save Sample's last place, Internal after a start
     bool mixdown_internal = true;     // stock_song: the song's mixdown's last place, Internal after a start

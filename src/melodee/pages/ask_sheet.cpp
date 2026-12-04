@@ -197,6 +197,12 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.lines = {"Would you like to overwrite it?"};
         verb = "YES"; verb_glyph = Icon::Check; cancel = "NO";
         break;
+    case Ask::LoadProject: // app_profile stock_projects: a project picked on an app's own Load list, as the stock app asks
+        sheet.icon = Icon::Folder;
+        sheet.title = "Load project";
+        sheet.lines = {"This will replace everything in memory.", "Do you want to continue?"};
+        verb = "YES"; verb_glyph = Icon::Check; cancel = "NO";
+        break;
     case Ask::Flatten: { // app_profile stock_sample_mode: the stock app's Resample Pad, its tail on the wheel
         char label[4];
         pad_label(t.last_pad, label);

@@ -357,7 +357,7 @@ void Shell::press(Button b, bool pressed) {
     if (new_track_lock(context_, b, pressed)) return; // an empty track in hand: made or left first (shell/new_track.h)
     if (ui.name.open()) { // the Name sheet takes the controls it uses; Play and Stop still work
         if (!pressed) { if (b == Button::TapTempo) tap.down = false; let_go(context_, b); return; }
-        if (stock_record() && ui.name.target == NameTarget::Sample) { // the stock app's Save Sample (shell/name_entry.h stock_*)
+        if (stock_record() && (ui.name.target == NameTarget::Sample || ui.name.place)) { // the stock app's Save Sample and Save sheet (shell/name_entry.h stock_*)
             switch (b) {
             case Button::TopLeft: context_.cancel_name(); return;
             case Button::TopMiddle: if (ui.shift) { ui.shift_used = true; ui.name.clear(); } else ui.name.stock_erase(); return; // Shift: Erase All
@@ -750,7 +750,7 @@ void Shell::wheel(int delta) {
     if (ui_.ask == UiState::Ask::Flatten) { ui_.ask_target = std::clamp<int32_t>(ui_.ask_target + delta, 0, flatten_tail_max); return; } // the tail
     if (ui_.ask != UiState::Ask::None) { ui_.ask_pick = key_pick_turn(ui_.ask_pick, delta, 0b101); return; } // CANCEL or the verb
     if (ui_.name.open()) { // Shift: the character under the cursor; else the cursor
-        if (stock_record() && ui_.name.target == NameTarget::Sample) { ui_.name.stock_turn(delta); return; } // the stock app's Save Sample
+        if (stock_record() && (ui_.name.target == NameTarget::Sample || ui_.name.place)) { ui_.name.stock_turn(delta); return; } // the stock app's Save Sample and Save sheet
         if (ui_.shift) { ui_.shift_used = true; ui_.name.step_char(delta); } else ui_.name.move(delta);
         return;
     }

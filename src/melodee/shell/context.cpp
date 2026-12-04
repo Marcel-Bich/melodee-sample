@@ -1491,6 +1491,7 @@ void Context::finish_name() {
             if (path != project_path && std::filesystem::exists(path, error)) { notice("A project has that name"); break; }
             save_project_to(path);
             store->list(project_folder);
+            if (ui.page == PageId::Project) back(); // from Project: the page before it, as the stock app's Save Project
         } else if (store) { save_project_to(store->named_path(text)); store->list(project_folder); }
         break;
     case NameTarget::ProjectRename:
