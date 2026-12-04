@@ -3044,6 +3044,10 @@ and Melodee's:
   the computer is locked to the MPC's clock, the pitch it is asked to send
   at, the ring's target and lowest fill, underruns (base/docs/HARDWARE.md,
   Input recording showcase).
+- `melodee-usb-host [status|on|off]`: the USB-C port's role, as Settings'
+  SYSTEM page USB HOST row (shell/usb_host.h). `on` and `off` only ask:
+  the service thread switches the port and the row follows its answer.
+  While the port is a host, SSH over USB-C is gone; `off` brings it back.
 - `melodee-midi [usb] HEX...`: one message into the input path, as if from
   the External (or USB) port. `melodee-midi panic`: MIDI Config's MIDI
   Panic.

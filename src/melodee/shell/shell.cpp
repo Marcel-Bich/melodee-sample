@@ -130,6 +130,12 @@ void Shell::midi_panic(uint32_t now) {
     context_.midi_panic();
 }
 
+void Shell::usb_host_answer(UsbHost::Answer answer, uint32_t now) {
+    std::lock_guard<std::mutex> guard(lock);
+    context_.now = now;
+    context_.usb_host_answer(answer);
+}
+
 void Shell::midi_lost() {
     std::lock_guard<std::mutex> guard(lock);
     ++context_.heavy_serial;

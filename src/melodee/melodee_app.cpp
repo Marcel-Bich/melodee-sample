@@ -194,6 +194,7 @@ void MelodeeApp::midi_output(MidiOutput& out, Clock::time_point now) {
         shell.midi(port, injected.packet, now_ms());
     }
     if (panic_asked.exchange(false)) shell.midi_panic(now_ms());
+    if (auto done = melodee::UsbHost::Answer(usb_host_done.exchange(0))) shell.usb_host_answer(done, now_ms());
     shell.midi_output(out, now, now_ms());
 }
 
@@ -401,14 +402,12 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
         panic_asked.store(true);
         return "OK melodee-midi panic";
     }
-    if (action == "melodee-usb-host") { // melodee-usb-host status: on|off, USB role on the USB-C port
+    if (action == "melodee-usb-host") { // melodee-usb-host status|on|off: the USB-C port a USB host or a device
         if (argument.empty() || argument == "status") return shell.context().usb_host_status();
         if (argument != "on" && argument != "off")
             return "ERR melodee-usb-host status|on|off";
-        std::string ret = shell.context().usb_host_set(argument);
-        if (ret.find("OK ") == 0)
-            shell.ui().settings.usb_port = argument == "on" ? 1 : 0;
-        return ret;
+        shell.context().usb_port().want(argument == "on"); // switched on the service thread; the row follows its answer
+        return "OK melodee-usb-host " + argument + " asked";
     }
     if (action == "melodee-midi") { // melodee-midi [usb] 90 3c 64
         RemoteMidi m;
@@ -607,6 +606,8 @@ void MelodeeApp::service(Hardware& hardware) {
     keep_rest_off();
     note_dropout();
     read_machine(hardware);
+    // Settings' USB HOST row or `melodee-usb-host`: the port switched here, up to a few seconds, never on the MIDI thread.
+    if (auto done = shell.context().usb_port().service()) usb_host_done.store(uint8_t(done));
     input_route.service(hardware, session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1);
     host.looper().service(); // the Looper's memory in and out, its fits (docs/LOOPER.md)
     card_access(hardware);

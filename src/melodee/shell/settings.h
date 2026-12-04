@@ -22,7 +22,7 @@
 // device's rate and buffer, whether USB-C's main mix follows the main volume knob, and the MPC's recording toggles
 // (Shift + Pad 4 Count-In, Shift + Pad 10 Rec Quantize), what Double Seq puts in the new half and Input Config (Shift + Sample), and Screen Mirror
 // (the screen as a USB webcam, or a network stream on firmware 1.4, drivers/screen_mirror.h, and its size), File sharing (the card as a network drive,
-// drivers/file_share.h), and USB port host status. Kept as key=value lines in the
+// drivers/file_share.h), and whether the USB-C port is a USB host (never kept: Off at every start). Kept as key=value lines in the
 // `settings` file next to the projects (with the project to open at start).
 namespace melodee {
 
@@ -214,7 +214,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB mode"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {

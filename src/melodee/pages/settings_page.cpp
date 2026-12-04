@@ -29,9 +29,11 @@
 //   load as a meter, and the audio blocks' share of their time), AUDIO (the
 //   rate and the buffer, its dropouts in amber), CARD (room on it, and the
 //   times it could not stream a sample in time), PLUG-INS (how many, and
-//   what they cost), USB PORT (the USB-C port's role, Gadget / Host / OTG,
-//   applied at once; the wheel picks the row, Minus / Plus step it). B3 again
-//   shows what this is and what it is made of.
+//   what they cost), USB HOST (the USB-C port a USB host, On, or a device,
+//   Off at every start; the wheel picks the row, Minus / Plus switch it on
+//   the service thread, shell/usb_host.h) and DEVICES (how many are on the
+//   port). It opens on USB HOST. B3 again shows what this is and what it is
+//   made of.
 #include "drivers/audio.h"
 #include "drivers/screen_mirror.h"
 #include "melodee/engine/effect_info.h"
@@ -70,7 +72,7 @@ const std::array<Door, 8> doors {{
 #undef ROWS
 constexpr unsigned screen_door = 3, audio_door = 4, midi_door = 6, system_door = 7;
 constexpr std::pair<Icon, const char*> system_rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"},
-        {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "HOST MODE"},{Icon::Usb, "DEVICES"}};
+        {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB HOST"}, {Icon::Usb, "DEVICES"}};
 constexpr unsigned usb_host_row = 4;
 void trouble(Paint& p, float right, float cy, unsigned count);
 
@@ -253,7 +255,7 @@ void open_door(Context& c) {
     auto& ui = c.ui;
     unsigned n = ui.settings_door % doors.size();
     if (n == midi_door) { c.open(PageId::MidiConfig); return; }
-    if (n == system_door) { ui.system_view = 0; c.open(PageId::System); return; }
+    if (n == system_door) { ui.system_view = 0; ui.system_cursor = usb_host_row; c.open(PageId::System); return; }
     ui.settings_in = true;
     ui.settings_cursor = uint8_t(doors[n].rows[0]);
 }
@@ -315,8 +317,7 @@ void trouble(Paint& p, float right, float cy, unsigned count) {
 
 void machine_draw(Paint& p, const Snapshot& s) {
     const auto& m = s.machine;
-    constexpr float lx = zone::pad + 6, vx = 124, right = zone::width - 12, row_h = 26;
-    constexpr unsigned usb_row = 4; // the fifth row: the USB port, the one the wheel can turn
+    constexpr float lx = zone::pad + 6, vx = 124, right = zone::width - 12, row_h = 22, top = 4; // six rows fit the picture zone: 4 + 6 * 22
     auto value = [&](float y, const juce::String& text, juce::Colour c) {
         p.text(text, right - 90, y, 90, 18, plain(c, type::body, Weight::SemiBold), juce::Justification::centredRight);
     };
@@ -326,18 +327,18 @@ void machine_draw(Paint& p, const Snapshot& s) {
     };
     const unsigned n_rows = std::size(system_rows);
     for (unsigned r = 0; r < n_rows; ++r) {
-        float y = zone::picture_y + 8 + r * row_h;
+        float y = zone::picture_y + top + r * row_h;
         bool cursor = r == s.ui.system_cursor;
         if (cursor) { p.fill(zone::pad, y - 1, zone::width - 2 * zone::pad, row_h - 2, colour::raised, 4); p.fill(zone::pad, y - 1, 2.5f, row_h - 2, colour::text, 1); }
         icon(p, system_rows[r].first, lx, y + 3, 16, cursor ? colour::text : colour::sec, 1.4f);
         p.text(system_rows[r].second, lx + 26, y + 4, 80, 14, caps_text(cursor ? colour::text : colour::mid));
     }
     // RENDER: each core's load as a meter, and the audio blocks' share of their time.
-    float y = zone::picture_y + 8;
+    float y = zone::picture_y + top;
     for (unsigned c = 0; c < m.cores; ++c) {
         float load = m.core_load[c] / 100.0f, x = vx + c * 12;
-        p.fill(x, y, 8, 22, colour::line, 2);
-        p.fill(x, y + 22 * (1 - std::clamp(load, 0.0f, 1.0f)), 8, 22 * std::clamp(load, 0.0f, 1.0f), load_colour(load), 2);
+        p.fill(x, y, 8, 18, colour::line, 2);
+        p.fill(x, y + 18 * (1 - std::clamp(load, 0.0f, 1.0f)), 8, 18 * std::clamp(load, 0.0f, 1.0f), load_colour(load), 2);
     }
     value(y + 2, juce::String(int(std::lround(m.render_load * 100))) + " %", load_colour(m.render_load));
     // AUDIO: the rate and the buffer; its dropouts in amber, a check while there are none.
@@ -366,14 +367,14 @@ void machine_draw(Paint& p, const Snapshot& s) {
         bar(vx + 18, y + 9, 102, m.plugins_load, colour::sec);
         value(y + 2, juce::String(int(std::lround(m.plugins_load * 100))) + " %", load_colour(m.plugins_load));
     }
-    // USB HOST: the USB-C port's role, switched at once (shell/usb_host.cpp).
+    // USB HOST: the USB-C port a host or a device, switched on the service thread (shell/usb_host.h).
     y += row_h;
-    bool cursor = s.ui.system_cursor == usb_row;
+    bool cursor = s.ui.system_cursor == usb_host_row;
     juce::String usb_host = juce::String(s.ui.settings.value_text(Settings::UsbPort));
     auto style = plain(cursor ? colour::text : colour::mid, type::body, Weight::SemiBold);
     p.text(usb_host, vx, y + 2, 120, 18, style);
     p.text(cursor ? "<  >" : "", vx + 80, y + 2, 60, 18, plain(colour::dim, type::small));
-    // DEVICES: number of connected USB devices
+    // DEVICES: how many devices are on the port, hubs not counted
     y += row_h;
     p.text(m.usb_devices == 0 ? juce::String("None") : juce::String(m.usb_devices),
         vx, y + 2, 120, 18, plain(colour::sec, type::body));
@@ -419,7 +420,7 @@ void system_soft(Context& c, int key) {
     if (key == 0) c.back();
     else if (key == 2) c.ui.system_view = uint8_t((c.ui.system_view + 1) % 2);
 }
-void system_nudge(Context& c, int way) { // Minus / Plus on the USB port row: its role, at once
+void system_nudge(Context& c, int way) { // Minus / Plus on the USB HOST row: asks for the switch
     if (c.ui.system_view || c.ui.system_cursor != usb_host_row) return;
     c.change_setting(Settings::UsbPort, way);
 }

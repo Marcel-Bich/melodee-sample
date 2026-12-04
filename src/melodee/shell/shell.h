@@ -56,6 +56,7 @@ public:
     void midi_lost();
     void midi_output(MidiOutput& out, MidiIo::Clock::time_point now, uint32_t now_ms);
     void midi_panic(uint32_t now_ms); // `melodee-midi panic`, as MIDI Config's row
+    void usb_host_answer(UsbHost::Answer answer, uint32_t now_ms); // the USB HOST switch done on the service thread
     void looper_ask(const LooperAsk& ask, uint32_t now_ms); // `melodee-looper` (shell/looper_jobs.h)
     float volume() const { return main_volume.load(std::memory_order_relaxed); }
     // Any thread: Settings' USB volume, Full: USB-C's main mix at full main volume, the knob left out.

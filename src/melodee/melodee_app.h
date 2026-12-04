@@ -46,7 +46,7 @@ public:
     void service(Hardware& hardware) override;                          // service thread
     void jack(const JackEvent& event, Hardware& hardware) override;     // service thread
     std::string command(const std::string& action, const std::string& argument, Hardware&) override;
-    std::string command_names() const override { return "melodee-press, melodee-midi, melodee-update, melodee-print, melodee-freeze, melodee-unfreeze, melodee-autosample, melodee-usb-input"; }
+    std::string command_names() const override { return "melodee-press, melodee-midi, melodee-update, melodee-print, melodee-freeze, melodee-unfreeze, melodee-autosample, melodee-usb-input, melodee-usb-host"; }
     std::string status() const override;
     bool claims_wheel_push() const override { return true; }
     bool finished() const override { return shell.leaving() || power_off_failed.load(); }
@@ -108,6 +108,7 @@ private:
     MidiQueue<4, melodee::Context::PrintAsk> remote_print;
     MidiQueue<2, std::array<char, 40>> remote_stems; // `melodee-stems NAME`: STEMS from Song's export, as B2 there
     std::atomic<bool> panic_asked {false}; // `melodee-midi panic`
+    std::atomic<uint8_t> usb_host_done {0}; // UsbHost::Answer of the last USB HOST switch, for the MIDI thread
     bool power_known = false;
     bool power_off_asked = false;             // service thread: systemd asked to turn the MPC off
     std::atomic<bool> power_off_failed {false}; // it could not be asked (or this is not the MPC): leave for the stock app
