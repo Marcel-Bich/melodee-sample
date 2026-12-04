@@ -869,7 +869,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "SOURCE";
         unsigned code = input_choices(s.project, s.ui.track, s.ui.settings.input).code_at(b.value);
         if (code < input_track_code) {
-            c.value = input_source_name(InputSource(code));
+            c.value = source_name(s, InputSource(code)); // a USB audio device on the port by its name
             if (source_in_use(s, InputSource(code))) c.unit = "IN USE"; // the ADC is on the other input: silent
             break;
         }
@@ -1264,9 +1264,19 @@ juce::String engine_word(EngineKind kind) {
 
 bool source_in_use(const Snapshot& s, InputSource source) { return InputRoute::adc_taken(source, s.ui.adc_needs); }
 
+juce::String usb_device_name(const Snapshot& s) {
+    return s.ui.settings.usb_port == 1 && s.machine.usb_card_in ? juce::String(s.ui.settings.usb_dev()) : juce::String();
+}
+
+juce::String source_name(const Snapshot& s, InputSource source) {
+    juce::String device = from_usb(source) ? usb_device_name(s) : juce::String();
+    if (device.isEmpty()) return input_source_name(source);
+    return device + (source == InputSource::UsbL ? " L" : source == InputSource::UsbR ? " R" : "");
+}
+
 juce::String input_name(const Snapshot& s, bool with_tap) {
     const auto& in = s.ui.settings.input;
-    if (in.source != InputSource::Track) return input_source_name(in.source);
+    if (in.source != InputSource::Track) return source_name(s, in.source);
     unsigned t = in.track % track_count;
     juce::String name = "Track " + juce::String(t + 1);
     if (with_tap) return name + (in.post ? " Post" : " Pre"); // the header: the track and its tap

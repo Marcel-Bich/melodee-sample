@@ -65,6 +65,13 @@ public:
     bool usb_direct_on() const { return usb_direct.load(std::memory_order_relaxed); }
     bool usb_submixes_on() const { return usb_submixes.load(std::memory_order_relaxed); } // Settings' USB out
     float usb_direct_gain() const { return direct_gain.load(std::memory_order_relaxed); }
+    // Any thread: the USB DEVICE page's cards: where the main mix plays (0 the jacks, 1 the device, 2 both), the
+    // device's out level and its in gain, as gains.
+    unsigned usb_dev_out() const { return dev_out.load(std::memory_order_relaxed); }
+    float usb_dev_out_gain() const { return dev_out_gain.load(std::memory_order_relaxed); }
+    float usb_dev_in_gain() const { return dev_in_gain.load(std::memory_order_relaxed); }
+    // MIDI thread: the USB audio devices on the port, from the service thread.
+    void usb_cards(const std::vector<std::string>& names, uint32_t now_ms);
     unsigned screen() const { return screen_wanted.load(std::memory_order_relaxed); } // brightness %, 0: leave it
     // Any thread: Settings' sample rate and buffer (periods): the card's from start_settings(), else the default.
     unsigned audio_rate() const { return audio_wanted.load(std::memory_order_relaxed) & 0xfffff; }
@@ -181,6 +188,8 @@ private:
     std::atomic<uint32_t> mirror_wanted {3u << 1}; // on | size << 1 | 60 fps << 4: off, 1280 x 960, 30 fps
     std::atomic<bool> usb_full {true}, usb_direct {true}, usb_submixes {false}, file_sharing_wanted {true};
     std::atomic<float> direct_gain {1.0f};
+    std::atomic<uint8_t> dev_out {2};
+    std::atomic<float> dev_out_gain {1.0f}, dev_in_gain {1.0f};
     void want_audio_format() {
         audio_wanted.store(ui_.settings.audio_rate | uint32_t(ui_.settings.audio_periods) << 20, std::memory_order_relaxed);
         mirror_wanted.store(uint32_t(ui_.settings.mirror) | uint32_t(ui_.settings.mirror_size & 7) << 1 | uint32_t(ui_.settings.mirror_fps == 60) << 4,
@@ -190,6 +199,9 @@ private:
         usb_submixes.store(ui_.settings.usb_submixes, std::memory_order_relaxed);
         file_sharing_wanted.store(ui_.settings.file_sharing, std::memory_order_relaxed);
         direct_gain.store(ui_.settings.direct_gain(), std::memory_order_relaxed);
+        dev_out.store(ui_.settings.usb_dev_out % 3, std::memory_order_relaxed);
+        dev_out_gain.store(ui_.settings.usb_dev_level_gain(), std::memory_order_relaxed);
+        dev_in_gain.store(ui_.settings.usb_dev_in_gain(), std::memory_order_relaxed);
     }
     std::atomic<unsigned> power {0};
     unsigned power_seen = 0;

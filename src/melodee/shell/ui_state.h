@@ -36,6 +36,7 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             AutoSample,                        // the AUTO SAMPLE sheet: Resample (Shift + Pad 11) on a plug-in track
                             Stems,                             // the STEMS sheet: Shift + B3 on a kit pad's TRIM (shell/stems_jobs.cpp)
                             Mixer,                             // the mixer (docs/MIXER_PLAN.md): Pad FX + Knob FX
+                            UsbDevice,                         // SYSTEM, DEVICES, Push: the USB audio device on the port (USB host)
                             Count };
 
 // Takeover (shell/takeover.h): a pot or the fader drives its value once it has
@@ -532,6 +533,7 @@ struct UiState {
     uint8_t settings_look_before = 0;         // the palette or face to go back to on BACK
     uint8_t system_view = 0;                  // System (round 2): 0 how the machine is doing, 1 the credits (B3 again)
     uint8_t system_cursor = 0;                // the SYSTEM page: the row in hand, the last of them the USB port row
+    uint8_t usb_card = 0;                     // the USB DEVICE page: the USB audio device in hand (Context::usb_card_list)
     std::array<Pot, 3> pots {};
     int8_t turning = -1;      // the card turned last
     uint32_t turned_at = 0;   // when, in ms

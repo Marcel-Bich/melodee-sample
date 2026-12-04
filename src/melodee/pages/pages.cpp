@@ -66,6 +66,7 @@ const PageSpec& melodee_page_spec(PageId page) {
     case PageId::Print: return print_page; // freeze plan F2c
     case PageId::AutoSample: return auto_sample_page;
     case PageId::Stems: return stems_page;
+    case PageId::UsbDevice: return usb_device_page;
     case PageId::Mixer: case PageId::Tracks: case PageId::Sends: return mixer_page; // the last two gone with it (step 6)
     case PageId::Trim: // lives on Stage now (Context::open lands there)
     case PageId::Stage:

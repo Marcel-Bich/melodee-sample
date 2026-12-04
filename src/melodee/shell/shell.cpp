@@ -136,6 +136,12 @@ void Shell::usb_host_answer(UsbHost::Answer answer, uint32_t now) {
     context_.usb_host_answer(answer);
 }
 
+void Shell::usb_cards(const std::vector<std::string>& names, uint32_t now) {
+    std::lock_guard<std::mutex> guard(lock);
+    context_.now = now;
+    context_.usb_cards(names);
+}
+
 void Shell::midi_lost() {
     std::lock_guard<std::mutex> guard(lock);
     ++context_.heavy_serial;

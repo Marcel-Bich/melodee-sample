@@ -1326,6 +1326,7 @@ void Context::change_setting(unsigned row, int way) {
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
     if (row == Settings::UsbPort) apply_usb_port();
+    if (row == Settings::UsbDevOut || row == Settings::UsbDevLevel || row == Settings::UsbDevGain) ui.settings.keep_usb_device();
     if (store) store->save_settings(ui.settings.text());
 }
 
@@ -1333,6 +1334,24 @@ void Context::change_setting(unsigned row, int way) {
 // (MelodeeApp::service) and usb_host_answer() puts the row right if it did not take.
 void Context::apply_usb_port() {
     usb_host.want(ui.settings.usb_port % ui.settings.choices(Settings::UsbPort) == 1);
+}
+
+// MIDI thread: the USB audio devices on the port changed (MelodeeApp::read_machine, every 5 s and at a switch). The
+// one in hand stays when it is still there (by name), else the first; its kept cards come with it.
+void Context::usb_cards(const std::vector<std::string>& names) {
+    std::string now = ui.settings.usb_dev();
+    unsigned at = 0;
+    for (unsigned i = 0; i < names.size(); ++i) if (names[i] == now) at = i;
+    usb_card_names = names;
+    set_usb_card(at);
+}
+
+void Context::set_usb_card(unsigned at) {
+    if (usb_card_names.empty()) { ui.usb_card = 0; ui.settings.use_usb_device({}); usb_card_wanted.store(0); return; }
+    at = std::min<unsigned>(at, unsigned(usb_card_names.size()) - 1);
+    ui.usb_card = uint8_t(at);
+    ui.settings.use_usb_device(usb_card_names[at]);
+    usb_card_wanted.store(uint8_t(at));
 }
 
 void Context::usb_host_answer(UsbHost::Answer answer) {
@@ -1356,6 +1375,7 @@ void Context::set_setting(unsigned row, unsigned value) {
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
     if (row == Settings::UsbPort) apply_usb_port();
+    if (row == Settings::UsbDevOut || row == Settings::UsbDevLevel || row == Settings::UsbDevGain) ui.settings.keep_usb_device();
     settings_save_at = std::max<uint32_t>(now, 1) + 1000; // pots move in many steps: the card gets the last
 }
 

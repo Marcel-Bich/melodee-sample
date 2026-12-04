@@ -54,6 +54,10 @@ juce::String pad_name(const Snapshot& s, unsigned kit, bool short_form);
 enum class StageKind : uint8_t;
 void instrument_picture(ui::Paint& p, const Snapshot& s, StageKind kind);
 // The input source as Record and Input Config name it: "Rear", or a track's "Track 3 Prophet" (with_tap: "Track 3 Post").
+// While the USB-C port is a USB host, the audio device on it by name ("" otherwise), and a source's name with it in
+// place of USB (Input Config's USB socket and SOURCE card).
+juce::String usb_device_name(const Snapshot& s);
+juce::String source_name(const Snapshot& s, InputSource source);
 juce::String input_name(const Snapshot& s, bool with_tap);
 juce::String engine_word(EngineKind kind); // "Prophet", "FM6"
 // The mic or the rear inputs while a loop or MIDI track has the ADC on the other one: silent, shown IN USE.

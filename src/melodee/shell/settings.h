@@ -39,7 +39,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, UsbPort, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, UsbPort, UsbDevOut, UsbDevLevel, UsbDevGain, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -152,6 +152,37 @@ struct Settings {
     // USB-C port role: 0 off = gadget (peripheral, as the stock app) and 1 on = host. Changed in Settings'
     // SYSTEM door: and the new role is applied at once (shell/usb_host.cpp).
     uint8_t usb_port = 0;
+    // The USB DEVICE page (SYSTEM, DEVICES, Push): the audio device in use on the port while it is a USB host, and its
+    // three cards: where the main mix plays (0 the jacks, 1 the device, 2 both), the device's out level after MAIN
+    // VOLUME (-24..+6 dB) and the gain on what it sends in (-24..+24 dB). Kept per device name (usb_dev_kept, the
+    // last eight), so the same device plugged in again finds its levels.
+    static constexpr int usb_level_min = -24, usb_level_max = 6, usb_gain_min = -24, usb_gain_max = 24;
+    struct UsbDevKeep { std::array<char, 40> name {}; uint8_t out = 2; int8_t level = 0, gain = 0; };
+    std::array<char, 40> usb_dev_name {}; // "" while none is in use
+    uint8_t usb_dev_out = 2;
+    int8_t usb_dev_level = 0, usb_dev_gain = 0;
+    std::array<UsbDevKeep, 8> usb_dev_kept {};
+    std::string usb_dev() const { return std::string(usb_dev_name.data()); }
+    float usb_dev_level_gain() const { return std::pow(10.0f, float(usb_dev_level) / 20.0f); }
+    float usb_dev_in_gain() const { return std::pow(10.0f, float(usb_dev_gain) / 20.0f); }
+    // A device in use (its card's name; "" none): its kept cards, else Both, 0 dB, 0 dB.
+    void use_usb_device(const std::string& name) {
+        if (name == usb_dev()) return;
+        std::snprintf(usb_dev_name.data(), usb_dev_name.size(), "%s", name.c_str());
+        usb_dev_out = 2; usb_dev_level = 0; usb_dev_gain = 0;
+        for (const auto& k : usb_dev_kept)
+            if (k.name[0] && name == k.name.data()) { usb_dev_out = k.out % 3; usb_dev_level = k.level; usb_dev_gain = k.gain; }
+    }
+    // The device's cards changed: kept under its name (first in the list; the oldest goes past eight).
+    void keep_usb_device() {
+        if (!usb_dev_name[0]) return;
+        UsbDevKeep now {usb_dev_name, usb_dev_out, usb_dev_level, usb_dev_gain};
+        unsigned at = unsigned(usb_dev_kept.size()) - 1;
+        for (unsigned i = 0; i < usb_dev_kept.size(); ++i)
+            if (!std::string(usb_dev_kept[i].name.data()).compare(usb_dev_name.data())) { at = i; break; }
+        for (unsigned i = at; i > 0; --i) usb_dev_kept[i] = usb_dev_kept[i - 1];
+        usb_dev_kept[0] = now;
+    }
     // Screen Mirror: the screen offered to a computer over USB-C as a webcam, at one of ScreenMirror's sizes, the
     // screen times a whole number (0 320 x 240, 1 640 x 480, 2 1280 x 720, 3 1280 x 960), 30 or 60 fps. Off until
     // asked for: on or off, another size or rate rebinds the USB gadget (about a second without USB audio and MIDI).
@@ -214,7 +245,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host", "Out to", "Out level", "In gain"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -279,6 +310,9 @@ struct Settings {
         }
         case DirectLevel: { int db = direct_levels[direct_level % direct_levels.size()]; return (db > 0 ? "+" : "") + std::to_string(db) + " dB"; }
         case UsbPort: return usb_port == 1 ? "On" : "Off";
+        case UsbDevOut: return usb_dev_out % 3 == 0 ? std::string("Jacks") : usb_dev_out % 3 == 2 ? std::string("Both") : usb_dev_name[0] ? usb_dev() : std::string("Device");
+        case UsbDevLevel: return (usb_dev_level > 0 ? "+" : "") + std::to_string(usb_dev_level) + " dB";
+        case UsbDevGain: return (usb_dev_gain > 0 ? "+" : "") + std::to_string(usb_dev_gain) + " dB";
         default: return std::to_string(screen) + " %";
         }
     }
@@ -332,6 +366,9 @@ struct Settings {
         case ScreensaverArt: saver_cover = !saver_cover; break;
         case ScreensaverRow: screensaver = uint8_t(step_in(screensaver % screensaver::minutes.size(), unsigned(screensaver::minutes.size()), way)); break;
         case DirectLevel: direct_level = uint8_t(step_in(direct_level % direct_levels.size(), unsigned(direct_levels.size()), way)); break;
+        case UsbDevOut: usb_dev_out = uint8_t(step_in(usb_dev_out % 3u, 3, way)); break;
+        case UsbDevLevel: usb_dev_level = int8_t(std::clamp(int(usb_dev_level) + (way < 0 ? -1 : 1), usb_level_min, usb_level_max)); break;
+        case UsbDevGain: usb_dev_gain = int8_t(std::clamp(int(usb_dev_gain) + (way < 0 ? -1 : 1), usb_gain_min, usb_gain_max)); break;
         case UsbPort: {
             // Allow the new value to roll around - use choices() to find the number of options
             int n_choices = choices(row);
@@ -365,6 +402,9 @@ struct Settings {
         case PadFade: return unsigned(fades.size());
         case DirectLevel: return unsigned(direct_levels.size());
         case UsbPort: return 2;
+        case UsbDevOut: return 3;
+        case UsbDevLevel: return unsigned(usb_level_max - usb_level_min + 1);
+        case UsbDevGain: return unsigned(usb_gain_max - usb_gain_min + 1);
         default: return row < Rows ? 2 : 1; // On / Off, and the two-way rows
         }
     }
@@ -418,6 +458,9 @@ struct Settings {
         case ScreensaverRow: return screensaver % screensaver::minutes.size();
         case DirectLevel: return direct_level % direct_levels.size();
         case UsbPort: return usb_port % 2u;
+        case UsbDevOut: return usb_dev_out % 3u;
+        case UsbDevLevel: return unsigned(usb_dev_level - usb_level_min);
+        case UsbDevGain: return unsigned(usb_dev_gain - usb_gain_min);
         default: return 0;
         }
     }
@@ -472,6 +515,9 @@ struct Settings {
         case ScreensaverRow: screensaver = uint8_t(n); break;
         case DirectLevel: direct_level = uint8_t(n); break;
         case UsbPort: usb_port = uint8_t(n); break;
+        case UsbDevOut: usb_dev_out = uint8_t(n % 3); break;
+        case UsbDevLevel: usb_dev_level = int8_t(std::clamp(int(n) + usb_level_min, usb_level_min, usb_level_max)); break;
+        case UsbDevGain: usb_dev_gain = int8_t(std::clamp(int(n) + usb_gain_min, usb_gain_min, usb_gain_max)); break;
         default: break;
         }
     }
@@ -529,6 +575,8 @@ struct Settings {
         if (stock_levels_origin != 3) out << "stock_levels_origin=" << int(stock_levels_origin) << '\n';
         if (!stock_fader_on) out << "stock_fader_on=0\n";
         if (stock_fader_target) out << "stock_fader_target=" << int(stock_fader_target) << '\n';
+        for (const auto& k : usb_dev_kept) // usb_device=OUT,LEVEL,GAIN,NAME (the name last: it may hold commas)
+            if (k.name[0]) out << "usb_device=" << int(k.out) << ',' << int(k.level) << ',' << int(k.gain) << ',' << k.name.data() << '\n';
         write_midi_config(out, midi);
         for (unsigned e = 0; e < engines; ++e) {
             if (favourites[e].none()) continue;
@@ -620,6 +668,17 @@ struct Settings {
             else if (key == "audio_periods") { audio_periods = uint8_t(std::clamp(value, 2, 8)); audio_periods = buffers[size_t(buffer_index())]; }
             else if (key == "screen_mirror") mirror = value != 0;
             else if (key == "file_sharing") file_sharing = value != 0;
+            else if (key == "usb_device") { // usb_device=OUT,LEVEL,GAIN,NAME, newest first
+                int o = 2, l = 0, g = 0, used = 0;
+                if (std::sscanf(line.c_str() + eq + 1, "%d,%d,%d,%n", &o, &l, &g, &used) < 3 || !used) continue;
+                for (auto& k : usb_dev_kept) {
+                    if (k.name[0]) continue;
+                    std::snprintf(k.name.data(), k.name.size(), "%s", line.c_str() + eq + 1 + used);
+                    k.out = uint8_t(std::clamp(o, 0, 2)); k.level = int8_t(std::clamp(l, usb_level_min, usb_level_max));
+                    k.gain = int8_t(std::clamp(g, usb_gain_min, usb_gain_max));
+                    break;
+                }
+            }
             else if (key == "screensaver_art") saver_cover = value != 0;
             else if (key == "shelf_order") shelf_order = uint8_t(std::clamp(value, 0, 2));
             else if (key == "screensaver") screensaver = uint8_t(std::clamp(value, 0, int(screensaver::minutes.size()) - 1));

@@ -162,7 +162,25 @@ void MelodeeApp::render(const AudioBlock& input, AudioBlock& output) {
     host.set_usb_submixes(shell.usb_submixes_on());
     host.render(output.data(), audio_frames, shell.volume(), input.data(), &stem_block.track[0][0], input_route.usb_block(audio_frames),
                 usb_full ? usb_block.data() : nullptr);
-    if (host_out_live.load(std::memory_order_acquire)) host_out.push((usb_full ? usb_block : output).data(), audio_frames);
+    // The USB DEVICE page (a device on the port while it is a USB host): the main mix, after MAIN VOLUME, to the device
+    // at OUT LEVEL when OUT TO is it or Both; the jacks go quiet when it is the device alone and the device plays.
+    input_route.set_host_gain(shell.usb_dev_in_gain());
+    if (host_out_live.load(std::memory_order_acquire)) {
+        const unsigned out_to = shell.usb_dev_out();
+        if (out_to != 0) {
+            const float gain = shell.usb_dev_out_gain();
+            int32_t top = 0;
+            for (size_t i = 0; i < output.size(); ++i) {
+                float v = std::clamp(float(output[i]) * gain, -2147483520.0f, 2147483520.0f);
+                host_out_block[i] = int32_t(v);
+                top = std::max(top, host_out_block[i] == INT32_MIN ? INT32_MAX : std::abs(host_out_block[i]));
+            }
+            host_out.push(host_out_block.data(), audio_frames);
+            float peak = float(top) / 2147483648.0f;
+            if (peak > host_out_peak.load(std::memory_order_relaxed)) host_out_peak.store(peak, std::memory_order_relaxed);
+        }
+        if (out_to == 1 && host_out.state() == UsbStreamState::Running) output.fill(0);
+    }
     // Settings' USB-C in Direct: what a computer plays goes straight to the jacks, dry, while something here would
     // have played it, at the level it would have (before its effects), the direct level and the main volume, eased
     // (base's drivers/direct_monitor.h).
@@ -197,6 +215,12 @@ void MelodeeApp::midi_output(MidiOutput& out, Clock::time_point now) {
     }
     if (panic_asked.exchange(false)) shell.midi_panic(now_ms());
     if (auto done = melodee::UsbHost::Answer(usb_host_done.exchange(0))) shell.usb_host_answer(done, now_ms());
+    if (unsigned serial = machine.usb_cards_serial.load(std::memory_order_acquire); serial != usb_cards_seen) { // the USB DEVICE page's list
+        usb_cards_seen = serial;
+        std::vector<std::string> names;
+        { std::lock_guard<std::mutex> lock(machine.usb_lock); names = machine.usb_cards; }
+        shell.usb_cards(names, now_ms());
+    }
     shell.midi_output(out, now, now_ms());
 }
 
@@ -551,7 +575,12 @@ void MelodeeApp::draw(juce::Graphics& g) {
         m.plugins = machine.plugins.load(std::memory_order_relaxed);
         m.plugins_load = machine.plugins_load.load(std::memory_order_relaxed);
         m.usb_devices = machine.usb_devices.load(std::memory_order_relaxed);
-        { std::lock_guard<std::mutex> lock(machine.usb_lock); m.usb_device = machine.usb_device; }
+        { std::lock_guard<std::mutex> lock(machine.usb_lock); m.usb_device = machine.usb_device; m.usb_cards = machine.usb_cards; }
+        m.usb_card_rate = machine.usb_card_rate.load(std::memory_order_relaxed);
+        m.usb_card_in = machine.usb_card_in.load(std::memory_order_relaxed);
+        m.usb_card_out = machine.usb_card_out.load(std::memory_order_relaxed);
+        m.usb_in_peak = input_route.take_host_peak();
+        m.usb_out_peak = host_out_peak.exchange(0, std::memory_order_relaxed);
     }
     show_track_colours(frame->project); // issue 69: the colour each track shows, as this frame's project has them
     ui::use_palette(frame->ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
@@ -568,7 +597,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
 // did, which is often off.
 void MelodeeApp::jack(const JackEvent&, Hardware& hardware) {
     bool plugged = session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1;
-    input_route.service(hardware, plugged, shell.context().usb_port().host());
+    input_route.service(hardware, plugged, host_target);
 }
 
 // System (round 2): each core's load and the plug-ins' every half second, the card's space every five (statvfs()
@@ -611,18 +640,40 @@ void MelodeeApp::read_machine(Hardware& hardware) {
 // The audio device on the USB-C port while it is a USB host (an FM-1, say: audio and MIDI in one device; its MIDI ports
 // come in by themselves, base's drivers/hardware_midi.cpp): it plays the mix a computer would record. Input Config's
 // USB source reads it (InputRoute::service).
-void MelodeeApp::follow_usb_host(Hardware&) {
+void MelodeeApp::follow_usb_host(uint32_t now) {
     bool on = shell.context().usb_port().host();
-    if (on == host_out_on) return;
-    host_out_on = on;
-    if (on) {
-        host_out.set_device_rate(session().audio.rate.load());
-        host_out.start("host");
-        host_out_live.store(true, std::memory_order_release);
-    } else {
+    if (on != host_was || (on && now - host_cards_at >= 1000)) {
+        host_was = on;
+        host_cards_at = now;
+        auto cards = on ? list_usb_host_cards() : std::vector<UsbHostCard> {};
+        bool same = cards.size() == host_cards.size();
+        for (size_t i = 0; same && i < cards.size(); ++i) same = cards[i].id == host_cards[i].id && cards[i].name == host_cards[i].name;
+        if (!same) {
+            host_cards = cards;
+            std::vector<std::string> names;
+            for (const auto& c : cards) names.push_back(c.name);
+            { std::lock_guard<std::mutex> lock(machine.usb_lock); machine.usb_cards = names; }
+            machine.usb_cards_serial.fetch_add(1, std::memory_order_release);
+        }
+    }
+    const UsbHostCard* card = nullptr;
+    if (on && !host_cards.empty()) card = &host_cards[std::min<size_t>(shell.context().usb_card_in_use(), host_cards.size() - 1)];
+    host_target = card ? "host:" + card->id : std::string();
+    std::string out_target = card && card->playback ? host_target : std::string();
+    if (out_target != host_out_target) {
+        host_out_target = out_target;
         host_out_live.store(false, std::memory_order_release);
         host_out.stop();
+        if (!out_target.empty()) {
+            host_out.set_device_rate(session().audio.rate.load());
+            host_out.start(out_target);
+            host_out_live.store(true, std::memory_order_release);
+        }
     }
+    machine.usb_card_in.store(card && card->capture, std::memory_order_relaxed);
+    machine.usb_card_out.store(card && card->playback, std::memory_order_relaxed);
+    unsigned rate = host_out.rate() ? host_out.rate() : input_route.usb_state() == UsbStreamState::Running ? input_route.usb_rate() : 0;
+    machine.usb_card_rate.store(card ? rate : 0, std::memory_order_relaxed);
 }
 
 void MelodeeApp::service(Hardware& hardware) {
@@ -631,9 +682,8 @@ void MelodeeApp::service(Hardware& hardware) {
     read_machine(hardware);
     // Settings' USB HOST row or `melodee-usb-host`: the port switched here, up to a few seconds, never on the MIDI thread.
     if (auto done = shell.context().usb_port().service()) usb_host_done.store(uint8_t(done));
-    follow_usb_host(hardware);
-    input_route.service(hardware, session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1,
-                        shell.context().usb_port().host());
+    follow_usb_host(now_ms());
+    input_route.service(hardware, session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1, host_target);
     host.looper().service(); // the Looper's memory in and out, its fits (docs/LOOPER.md)
     card_access(hardware);
     if (melodee::app_profile().card_updates) card_update(hardware);

@@ -68,8 +68,16 @@ private:
     // (base's UsbAudioOutput on "host"): started and stopped on the service thread, fed by the audio thread.
     UsbAudioOutput host_out;
     std::atomic<bool> host_out_live {false};
-    bool host_out_on = false; // service thread
-    void follow_usb_host(Hardware& hardware); // service thread
+    std::atomic<float> host_out_peak {0.0f}; // audio thread: the loudest sample sent to the device since the screen looked
+    std::array<int32_t, audio_frames * audio_channels> host_out_block {}; // audio thread: the block at OUT LEVEL
+    // Service thread: the USB audio devices on the port (looked at every second while it is a host), the one opened
+    // ("host:<card id>"; "" none) for USB in (InputRoute) and for host_out (only when it plays).
+    std::vector<UsbHostCard> host_cards;
+    uint32_t host_cards_at = 0;
+    bool host_was = false;
+    std::string host_target, host_out_target;
+    void follow_usb_host(uint32_t now); // service thread
+    unsigned usb_cards_seen = 0; // MIDI thread: the machine.usb_cards_serial last handed to the shell
     melodee::PluginRack plugins;     // its own thread: the plug-ins the project uses (freed before the engine host)
     melodee::PrintEngine printer;    // its own thread: prints (freeze plan F2a), stopped before the rack and library go
     // System (round 2): how the machine is doing, read on the service thread (each core every half second, the
@@ -82,6 +90,10 @@ private:
         std::atomic<uint64_t> card_free {0}, card_total {0};
         std::atomic<unsigned> usb_devices {0};
         std::mutex usb_lock; std::string usb_device; // the first device's name; the lock is never the audio thread's
+        std::vector<std::string> usb_cards;          // the USB audio devices' names (under usb_lock)
+        std::atomic<unsigned> usb_cards_serial {0};  // counts changes to usb_cards
+        std::atomic<unsigned> usb_card_rate {0};
+        std::atomic<bool> usb_card_in {false}, usb_card_out {false};
     } machine;
     std::vector<CpuTimes> cpu_before; // service thread: the last reading of each core
     uint32_t machine_at = 0, card_at = 0, usb_at = 0; // service thread: when they were read

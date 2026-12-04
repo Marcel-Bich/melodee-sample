@@ -2685,6 +2685,11 @@ const Preview previews[] {
          m.usb_devices = 0;
      }},
     {"aboutcredits", [](Shell&, Snapshot& s) { s.ui.page = PageId::System; s.ui.system_view = 1; }},
+    {"usbdevice", [](Shell&, Snapshot& s) { // A2: an FM-1 on the port, Both, its in gain up 6 dB
+         s.ui.page = PageId::UsbDevice; s.ui.settings.usb_port = 1; s.ui.settings.use_usb_device("FM-1"); s.ui.settings.usb_dev_gain = 6;
+         auto& m = s.machine;
+         m.usb_cards = {"FM-1"}; m.usb_card_rate = 48000; m.usb_card_in = m.usb_card_out = true; m.usb_in_peak = 0.4f; m.usb_out_peak = 0.2f;
+     }},
     // Round 2, pad-fx C: Low latched from the bar's start and Stutter held from its third beat, heard; an Echo kept
     // with the pattern on the fourth (quieter); the playhead between.
     {"punch", [](Shell& shell, Snapshot& s) {

@@ -73,7 +73,7 @@ const std::array<Door, 8> doors {{
 constexpr unsigned screen_door = 3, audio_door = 4, midi_door = 6, system_door = 7;
 constexpr std::pair<Icon, const char*> system_rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"},
         {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB HOST"}, {Icon::Usb, "DEVICES"}};
-constexpr unsigned usb_host_row = 4;
+constexpr unsigned usb_host_row = 4, devices_row = 5;
 void trouble(Paint& p, float right, float cy, unsigned count);
 
 // Screen Mirror, under SCREEN's rows while it is on: how it goes (the runtime's state). Amber when it waits on the card or failed, and
@@ -424,13 +424,78 @@ void system_soft(Context& c, int key) {
     if (key == 0) c.back();
     else if (key == 2) c.ui.system_view = uint8_t((c.ui.system_view + 1) % 2);
 }
+void system_push(Context& c) { // Push on DEVICES: the USB DEVICE page
+    if (c.ui.system_view || c.ui.system_cursor != devices_row) return;
+    c.open(PageId::UsbDevice);
+}
 void system_nudge(Context& c, int way) { // Minus / Plus on the USB HOST row: asks for the switch
     if (c.ui.system_view || c.ui.system_cursor != usb_host_row) return;
     c.change_setting(Settings::UsbPort, way);
 }
+
+// USB DEVICE (SYSTEM, DEVICES, Push): the USB audio device on the port while it is a USB host. Its name and rate, what
+// comes in and what goes out to it as meters, where the main mix plays as lit pills; K1 OUT TO, K2 OUT LEVEL, K3 IN GAIN
+// (Settings rows, kept per device). The wheel picks another device when there are two or more.
+void usb_device_draw(Paint& p, const Snapshot& s) {
+    Header h = header_of(s);
+    h.left.push_back(chip(Icon::Usb, "USB DEVICE", colour::text));
+    h.right.push_back(label(s.project.name));
+    SoftKeys keys {{"BACK", "", ""}, 0, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
+    frame(p, s, keys, h);
+    const auto& m = s.machine;
+    constexpr float x = zone::pad + 6, right = zone::width - 12;
+    if (m.usb_cards.empty()) {
+        icon(p, Icon::Usb, zone::width / 2 - 10, zone::picture_y + 40, 20, colour::mid, 1.4f);
+        juce::String none = s.ui.settings.usb_port == 1 ? "No USB audio device" : "USB host is Off";
+        p.text(none, 0, zone::picture_y + 70, zone::width, 18, plain(colour::sec, type::body), juce::Justification::centred);
+        return;
+    }
+    unsigned at = std::min<unsigned>(s.ui.usb_card, unsigned(m.usb_cards.size()) - 1);
+    float y = zone::picture_y + 6;
+    juce::String name(m.usb_cards[at]);
+    p.text(name, x, y, 190, 26, p.fit(name, plain(colour::text, type::title, Weight::SemiBold), 190, type::floor));
+    juce::String side = m.usb_card_rate ? juce::String(m.usb_card_rate / 1000.0, m.usb_card_rate % 1000 ? 1 : 0) + " kHz" : juce::String();
+    if (m.usb_cards.size() > 1) side = juce::String(at + 1) + " / " + juce::String(m.usb_cards.size()) + (side.isEmpty() ? "" : "  " + side);
+    p.text(side, right - 110, y + 6, 110, 18, plain(colour::sec, type::body), juce::Justification::centredRight);
+    // IN and OUT: twenty segments each, green to the last two (amber, then red past -1 dBFS); the card's value beside.
+    auto meter = [&](float my, const char* word, float peak, const juce::String& value, bool live) {
+        p.text(word, x, my, 30, 16, caps_text(colour::mid));
+        constexpr unsigned segments = 20;
+        float db = 20 * std::log10(std::max(peak, 1e-5f));
+        unsigned lit = live ? unsigned(std::clamp((db + 48) / 48 * segments, 0.0f, float(segments))) : 0;
+        for (unsigned n = 0; n < segments; ++n) {
+            juce::Colour on = n >= segments - 1 ? colour::rec : n >= segments - 3 ? colour::amber : colour::play;
+            p.fill(x + 38 + n * 9.0f, my + 3, 7, 10, n < lit ? on : colour::line, 1);
+        }
+        p.text(live ? value : juce::String::fromUTF8("â"), right - 60, my, 60, 16, plain(colour::text, type::body, Weight::SemiBold),
+               juce::Justification::centredRight);
+    };
+    meter(zone::picture_y + 44, "IN", m.usb_in_peak, s.ui.settings.value_text(Settings::UsbDevGain), m.usb_card_in);
+    meter(zone::picture_y + 72, "OUT", m.usb_out_peak, s.ui.settings.value_text(Settings::UsbDevLevel), m.usb_card_out);
+    // Where the main mix plays: the jacks, the device, both; the ones it does not, dim.
+    unsigned out = s.ui.settings.usb_dev_out % 3;
+    float px = x + 38;
+    auto place = [&](Icon i, const juce::String& word, bool lit) {
+        auto style = caps_text(lit ? colour::text : colour::dim);
+        float w = 26 + p.width(word, style);
+        p.fill(px, zone::picture_y + 100, w, 18, lit ? colour::raised : colour::quiet, 9);
+        icon(p, i, px + 6, zone::picture_y + 103, 12, lit ? colour::text : colour::dim, 1.2f);
+        p.text(word, px + 21, zone::picture_y + 100, w - 21, 18, style);
+        px += w + 6;
+    };
+    place(Icon::Speaker, "JACKS", out != 1);
+    place(Icon::Usb, name.toUpperCase(), out != 0 && m.usb_card_out);
+}
+void usb_device_wheel(Context& c, int delta) { c.set_usb_card(unsigned(std::max(0, int(c.ui.usb_card) + delta))); }
+void usb_device_soft(Context& c, int key) { if (key == 0) c.back(); }
+void usb_device_nudge(Context& c, int way) { // Minus / Plus: the card turned last (OUT TO before any)
+    unsigned card = c.ui.turning >= 0 && c.ui.turning < 3 ? unsigned(c.ui.turning) : 0;
+    c.change_setting(Settings::UsbDevOut + card, way);
+}
 } // namespace
 
-const PageSpec system_page {system_draw, play_pad, system_wheel, no_push, system_soft, system_nudge};
+const PageSpec system_page {system_draw, play_pad, system_wheel, system_push, system_soft, system_nudge};
+const PageSpec usb_device_page {usb_device_draw, play_pad, usb_device_wheel, no_push, usb_device_soft, usb_device_nudge};
 
 const PageSpec settings_page {settings_draw, play_pad, settings_wheel, settings_push, settings_soft, settings_nudge};
 } // namespace melodee

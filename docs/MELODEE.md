@@ -3052,7 +3052,12 @@ and Melodee's:
   `find_usb_host_pcm()`) is Input Config's USB source while the port is a
   host (InputRoute starts USB-C in on "host" instead of "auto"), and plays
   the USB mix (MelodeeApp's `host_out`, base's UsbAudioOutput on "host").
-  Its MIDI ports come in as any USB MIDI device's.
+  Its MIDI ports come in as any USB MIDI device's. The USB DEVICE page
+  (SYSTEM, DEVICES, Push; PageId::UsbDevice) picks the card (base
+  `list_usb_host_cards()`, opened as "host:<id>") and sets Settings'
+  UsbDevOut / UsbDevLevel / UsbDevGain, kept per card name as `usb_device=`
+  lines: OUT TO routes the main mix (after MAIN VOLUME, at OUT LEVEL) to the
+  jacks, the device or both; IN GAIN scales InputRoute's host block.
 - `melodee-midi [usb] HEX...`: one message into the input path, as if from
   the External (or USB) port. `melodee-midi panic`: MIDI Config's MIDI
   Panic.

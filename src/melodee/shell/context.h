@@ -993,10 +993,18 @@ public:
     UsbHost& usb_port() { return usb_host; }
     // MIDI thread, under the shell's lock: how the last switch went; the row shows the role the port has now.
     void usb_host_answer(UsbHost::Answer answer);
+    // The USB DEVICE page: the USB audio devices' names (MelodeeApp hands them over on the MIDI thread), the one in
+    // hand by index (its cards: Settings::use_usb_device), and which one the service thread opens (any thread).
+    void usb_cards(const std::vector<std::string>& names);
+    void set_usb_card(unsigned at);
+    const std::vector<std::string>& usb_card_list() const { return usb_card_names; }
+    unsigned usb_card_in_use() const { return usb_card_wanted.load(std::memory_order_relaxed); }
     // Returns the product names for connected non-host, non-hub devices
     std::vector<std::string> usb_connected_devices() { return usb_host.connected_devices(); }
 private:
     UsbHost usb_host;
+    std::vector<std::string> usb_card_names;
+    std::atomic<uint8_t> usb_card_wanted {0};
     void double_notes();
     void scale_notes(bool slower);
     unsigned held_pads() const { unsigned n = 0; for (auto& pad : pad_keys) n += pad[0] >= 0; return n; }
