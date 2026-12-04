@@ -4,6 +4,7 @@
 #include "melodee/model/project.h"
 #include "melodee/model/scene_links.h"
 #include "melodee/shell/ui_state.h"
+#include "melodee/shell/app_profile.h"
 #include <algorithm>
 
 // Sequences first. A sequence (the model's Scene) keeps a pattern, or off, for each track, and a pattern picked by
@@ -18,10 +19,15 @@
 // shell, the screen and the tests.
 namespace melodee {
 
+// Settings > SEQ > Sequences (Off by default): with it Off there are patterns only. No sequence is in hand, nothing is
+// kept in one, nothing launches one, and the SEQ hub's B1 is Patterns alone. The stock app's sequencer
+// (shell/app_profile.h) always has its sequences.
+inline bool sequences_on(const UiState& ui) { return ui.settings.sequences || stock_sequencer(); }
+
 // Whether a pad launches a sequence rather than the selected track's pattern: Shift + pad, or with Settings > SEQ >
 // Seq + pad on Sequences (issue 50) Seq + pad, and Shift then gives the patterns. The setting only turns Seq held's
 // pads round: on Patterns without Seq, Shift + pad stays the sequence.
-inline bool pad_launches_sequence(const UiState& ui) { return ui.shift != (ui.seq_held && ui.settings.seq_pads_sequences); }
+inline bool pad_launches_sequence(const UiState& ui) { return sequences_on(ui) && ui.shift != (ui.seq_held && ui.settings.seq_pads_sequences); }
 // Whether Seq held's pads launch sequences now (pad_launches_sequence). Not while patterns freeze (Seq + Sample
 // Record) or a pattern copy waits for its pads.
 inline bool sequences_on_pads(const UiState& ui) {
@@ -36,7 +42,7 @@ inline unsigned sequence_in_view(const Project& project, const UiState&) { retur
 // playing where it keeps off (moved by a follow action, a chain or Song). Launching the sequence puts it back.
 inline bool own_pattern(const Project& project, const UiState& ui, unsigned t) {
     const auto& track = project.tracks[t % track_count];
-    if (!track.used()) return false;
+    if (!track.used() || !sequences_on(ui)) return false;
     const int target = scene_target(track, sequence_in_view(project, ui));
     if (target == scene_plays_on) return false;
     if (target == scene_stops) return !track.off;

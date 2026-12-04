@@ -5,6 +5,7 @@
 #include "melodee/shell/features.h"
 #include "melodee/shell/lesson.h"
 #include "melodee/shell/levels_keys.h"
+#include "melodee/shell/sequences.h"
 #include "melodee/shell/ui_state.h"
 #include "surface/controls.h"
 #include <algorithm>
@@ -137,7 +138,7 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
         add(J::SequenceClear, "CLEAR", "ERASE", true);
         break;
     case PageId::Patterns:
-        add(J::SequenceLaunch, "LAUNCH SEQUENCE", "PUSH");
+        if (sequences_on(ui)) add(J::SequenceLaunch, "LAUNCH SEQUENCE", "PUSH"); // Sequences Off: none to launch
         add(J::SequenceColour, "SEQUENCE COLOUR", "SHIFT + B1, K2");
         add(J::PatternDouble, "DOUBLE", "SHIFT + PAD 3");
         add(J::PatternHalf, "HALF", "SHIFT + PAD 2");

@@ -25,6 +25,7 @@ void follow(Context& c, uint32_t tick, int key) {
     unsigned step = tick / pattern.q();
     c.ui.step_cursor = int16_t(std::min<unsigned>(step, 0x7fff));
     c.ui.steps_bar = uint8_t(std::min<unsigned>(step / bar_steps, 255));
+    c.ui.roll_at = int32_t(tick); // Roll's cursor on the note's own tick
     auto in = step_events(pattern, step);
     c.ui.step_event = 0;
     for (unsigned n = 0; n < in.count; ++n) {
@@ -55,7 +56,7 @@ std::string key_label(const Track& t, int key) {
 
 bool select_key(Context& c, int key) {
     const auto& pattern = c.pattern();
-    auto in = step_events(pattern, cursor_step(pattern, c.ui));
+    auto in = step_events(pattern, cursor_step(pattern, c.ui), stock_sequencer());
     for (unsigned n = 0; n < in.count; ++n)
         if (pattern.events[in.first + n].key == key) { c.ui.step_event = uint8_t(std::min(n, 255u)); return true; }
     return false;
@@ -80,16 +81,18 @@ void seq_follow(Context& c) {
     uint64_t elapsed = uint64_t(c.host.pass_of(ui.track)) * std::max<uint32_t>(pattern.length, 1) + uint32_t(position);
     unsigned at = unsigned(elapsed % loop / pattern.q()); // the step that plays, on a kit lane of its own length too
     if (at >= steps) return;
-    int mark = int(mode == 2 ? at : at / bar_steps);
+    // Roll zoomed in under a bar (Shift + K3) pages a view at a time, so it marks each view's worth.
+    const unsigned page = roll ? std::min<unsigned>(roll_view_steps(pattern, ui), bar_steps) : bar_steps;
+    int mark = int(mode == 2 ? at : at / page);
     if (mark == ui.follow_step) return;
     ui.follow_step = int16_t(mark);
     if (ui.held_step >= 0 || ui.held_note >= 0 || ui.sheet_open) return; // in the middle of an edit: it stays
     unsigned caret = cursor_step(pattern, ui), to = at;
     if (mode == 1 && roll) { // the playing bar in view, the cursor where it sat in the view
-        unsigned first = roll_first(pattern, ui);
-        if (at >= first && at < first + roll_columns) return;
-        int offset = std::clamp(int(caret) - int(first), int(roll_margin), int(roll_columns - 1 - roll_margin));
-        ui.roll_view = int16_t(at / bar_steps * bar_steps);
+        unsigned first = roll_first(pattern, ui), view = roll_view_steps(pattern, ui), margin = roll_view_margin(view);
+        if (at >= first && at < first + view) return;
+        int offset = std::clamp(int(caret) - int(first), int(margin), std::max(int(margin), int(view) - 1 - int(margin)));
+        ui.roll_view = int16_t(at / page * page);
         to = std::min(roll_first(pattern, ui) + unsigned(offset), steps - 1);
     } else if (mode == 1) { // the same step of the playing bar
         if (caret / bar_steps == at / bar_steps) return;
@@ -99,7 +102,7 @@ void seq_follow(Context& c) {
     ui.steps_bar = uint8_t(std::min(to / bar_steps, 255u));
     ui.step_event = 0;
     ui.spare_step = -1;
-    if (roll) { roll_follow(pattern, ui); roll_select(pattern, ui, roll_lane(c.track())); }
+    if (roll) { roll_follow(pattern, ui, roll_lane(c.track())); roll_select(pattern, ui, roll_lane(c.track())); }
 }
 
 void step_move(Context& c, int way) {
@@ -112,7 +115,7 @@ void step_move(Context& c, int way) {
 
 void event_move(Context& c, int way) {
     const auto& pattern = c.pattern();
-    auto in = step_events(pattern, cursor_step(pattern, c.ui));
+    auto in = step_events(pattern, cursor_step(pattern, c.ui), stock_sequencer());
     if (!in.count) return;
     c.ui.step_event = uint8_t(std::clamp<int>(int(std::min<unsigned>(c.ui.step_event, in.count - 1)) + way, 0, int(in.count) - 1));
 }
@@ -374,7 +377,7 @@ void set_event_nudge(Context& c, int offset) {
     const auto& e = pattern.events[size_t(at)];
     int64_t to = int64_t(nudge_base(pattern, e)) + offset;
     nudge_event(c, int(std::clamp<int64_t>(to, 0, int64_t(pattern.length) - 1) - int64_t(e.tick)));
-    if (c.ui.page == PageId::Roll) roll_follow(c.pattern(), c.ui); // the view onto it, so it stays in focus
+    if (c.ui.page == PageId::Roll) roll_follow(c.pattern(), c.ui, roll_lane(c.track())); // the view onto it, so it stays in focus
 }
 
 void erase_key_events(Context& c, int key) {

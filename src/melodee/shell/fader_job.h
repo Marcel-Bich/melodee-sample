@@ -14,7 +14,8 @@
 // browser its preview's level (Step Edit, step entry since round 2, has
 // none: Roll's Shift + K1 nudges a note).
 // Everywhere else the track's own target (the Fader page, Shift + Pad 9),
-// unless it is off.
+// unless it is off. Fader lock (Settings::fader_lock) goes over all of it but the mixer's: the last pad hit's volume
+// (a track with no pads, its level), whatever the page, the pots turned and the track's target.
 // Plain functions of the project and the interface, for the test.
 namespace melodee {
 
@@ -26,6 +27,7 @@ struct FaderJob {
     bool learned = false;         // Target: the pot it learned (fader C), not one of the eight
     bool pad = false;             // Target: the last pad hit's own value (its name carries the pad)
     bool bend = false;            // a pitch bend (a plug-in's, a MIDI track's BEND): a wide middle, Pickup, springs back
+    bool locked = false;          // Target: set by Fader lock, not by the track's target
 };
 
 // Pitch bend on the fader (Kerem): the middle `bend_snap` places either side of 64 are no bend, the rest of the
@@ -41,6 +43,9 @@ bool is_bend(const Track& track, const Binding& b); // a plug-in's PITCH BEND or
 FaderJob fader_job(const Project& project, const UiState& ui);
 // The track's own target as a card (whatever the page): pad values of the last pad hit.
 Binding fader_target_binding(const Track& track, FaderTarget target);
+// The stock app's target 0-6 (shell/stock_fader.h) as a card, on the last pad whether it holds a sample or not; under
+// app_profile stock_steps at the stock app's steps (stock_card()).
+Binding stock_fader_binding(const Track& track, unsigned target);
 // Fader C (round 2): what the fader can learn from a card turned on track `t`
 // (one of its values: an engine parameter, an effect's on its chain, a kit
 // pad's own value, the mod wheel, its level, pan or a send); None for the

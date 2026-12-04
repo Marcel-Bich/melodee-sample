@@ -35,11 +35,15 @@
 // /run the first time a plug-in loads. Plug-ins keep their presets
 // and settings under $HOME, which is read only on the MPC: before one opens,
 // $HOME points at Melodee/Plugin Data on the card.
+namespace sample_host {
+class CompanionHost;
+} // namespace sample_host
+
 namespace melodee {
 
 class EngineHost;
 class PluginHandle;
-class CompanionHost;
+using sample_host::CompanionHost;
 struct PluginSkin;
 
 using PluginStates = std::array<std::vector<uint8_t>, max_plugins>;
@@ -112,7 +116,7 @@ public:
     uint8_t screen_keys(unsigned entry) const;
     void set_screen_param(unsigned entry, unsigned k, int value);
     ScreenPicturePtr screen_picture() const;
-    // Companion screens (plugin/companion_screen.h, sdk/melodee-screen/melodee_companion.h). MIDI thread:
+    // Companion screens (plugin/companion_screen.h, sdk/sample-plugin-sdk/include/sample_companion.h). MIDI thread:
     // take_screen_requests() what the screens asked for since, to make as a pot turn does; set_param_index() one
     // parameter by its index in the plug-in (a companion's edit, 0..plugin_param_max) while the entry is still on
     // `generation`; screen_notice() why a screen stopped, once ("" none). screens() for `status`: entry:folder:state
@@ -120,6 +124,10 @@ public:
     void take_screen_requests(std::vector<ScreenRequest>& out);
     void set_param_index(unsigned entry, uint32_t generation, int index, int value);
     uint32_t live_generation(unsigned entry) const; // the generation the entry's plug-in was loaded on, 0 none
+    // Every parameter's value 0..1 now (false: not open), and one's value as the plug-in shows it ("" none). Any
+    // thread but audio.
+    bool param_values(unsigned entry, std::vector<float>& out) const;
+    std::string param_text(unsigned entry, int index) const;
     std::string screen_notice();
     std::string screens() const;
     // Its skin (plugin/plugin_skin.h), null none; loaded with it and never changed after. Any thread.

@@ -13,6 +13,7 @@
 // of the rest, so undo, a project switch or a removed effect need nothing more.
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/delete_jobs.h"
 #include "melodee/engine/effect_info.h"
@@ -362,7 +363,7 @@ bool Context::plugin_screen_input(ScreenKey key, int value) {
 }
 
 // MUTE or ERASE tapped on a plug-in's own page (not an effect's strip, where the chain's own jobs act): handed to it
-// when its page takes that button (melodee_screen.h keys()), asked now rather than from the panel's last refresh.
+// when its page takes that button (sample_screen.h keys()), asked now rather than from the panel's last refresh.
 bool Context::plugin_screen_key(ScreenKey key) {
     const auto at = plugin_screen_place(project, ui);
     if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen) return false;
@@ -390,6 +391,7 @@ void Context::plugins_tick(uint32_t at) {
     if (!plugins) return;
     if (library) plugins->set_card(library->card()); // the card's top folder, as the sample library found it
     split_shared_plugins();
+    if (stock_knob_fx()) stock_vst_tick(); // Purist's Knob FX on a card VST2 effect (phase 9)
     plugins->sync(project, plugins_asleep());
     delete_tick(*this); // the picker listed again once a plug-in is deleted (shell/delete_jobs.h)
     // The web page installed or deleted a plug-in: an open picker lists again, its cursor on the plug-in it was on.
@@ -414,6 +416,7 @@ void Context::plugins_tick(uint32_t at) {
         if (const auto at = plugin_screen_place(project, ui); at.entry >= 0) {
             view.entry = uint8_t(at.entry);
             view.area = at.area;
+            view.rows = at.area ? app_profile().plugin_strip_rows : app_profile().plugin_page_rows;
             view.shift = ui.shift;
             view.playing = host.playing();
             view.colour = ui::track_colour(ui.track).getARGB() & 0xffffffu;

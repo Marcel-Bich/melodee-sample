@@ -23,6 +23,10 @@ void fader_check(Context& c);
 // The Fader page: pick the selected track's target (pad targets on kit tracks only), B3 on / off.
 void set_fader_target(Context& c, unsigned target);
 void toggle_fader(Context& c);
+// The stock app's Fader page (app_profile stock_fader, shell/stock_fader.h): Push makes row `target` (0-6) the target,
+// B3 the fader on or off; both kept in the settings (the stock app's settings file).
+void stock_fader_pick(Context& c, unsigned target);
+void stock_fader_toggle(Context& c);
 // Fader C (round 2): a pot turned on the selected track (`pot` 0..2) with
 // card `b`: unless PIN holds what it has, the fader follows it where it is
 // one of the track's values. The wheel on the Fader page walks the stock
@@ -30,6 +34,8 @@ void toggle_fader(Context& c);
 void learn_fader(Context& c, const Binding& b, unsigned pot);
 void step_fader_target(Context& c, int delta);
 void toggle_fader_pin(Context& c);
+// Fader lock (Settings::fader_lock; the Fader page's B1 LOCK, or Settings > KNOBS): the fader on the last pad's volume.
+void toggle_fader_lock(Context& c);
 // A pitch bend the fader moved goes back to the middle once its track holds no note and the fader has been
 // still for bend_rest_ms (shell/fader_job.h); the fader then picks it up from the middle. Called on the MIDI
 // thread's beat (Shell::midi_output).

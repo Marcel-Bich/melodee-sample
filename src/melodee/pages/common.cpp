@@ -7,11 +7,15 @@
 #include "melodee/shell/features.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/pad_job.h"
+#include "melodee/shell/roll.h"
 #include "melodee/pages/common.h"
+#include "melodee/shell/stock_seq.h"
+#include "melodee/shell/sequences.h"
 #include "melodee/shell/song_range.h"
 #include "melodee/model/print.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/step_sounds.h"
+#include "melodee/shell/stock_chop.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/midi_ports.h"
 #include "melodee/shell/midi_config_rows.h"
@@ -22,6 +26,7 @@
 #include "melodee/engine/macros.h"
 #include "melodee/engine/take_recorder.h"
 #include "melodee/engine/pad_fx_info.h"
+#include "melodee/engine/stock_knob_fx.h"
 #include "melodee/engine/sampler.h"
 #include "melodee/model/chords.h"
 #include "melodee/model/mod_matrix.h"
@@ -170,6 +175,7 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (s.ui.page == PageId::Stage) c.focus = int(n) == stage_focus(s.ui, s.track()); // the wheel's card
         if (s.ui.page == PageId::Samples && s.ui.browse.up()) c.focus = int(n) == 1 + s.ui.browse.focus; // the trim sheet: the wheel's end
         if (s.ui.page == PageId::FaderPage) c.focus = followed.bound() && followed.kind == b.kind && followed.id == b.id;
+        if (s.ui.page == PageId::Motion) c.focus = b.kind == Binding::Kind::MotionLane && int(b.id) == motion_hand_lane(s.project, s.ui, s.pattern); // the lane in hand
         // A bus or the master belongs to no track: its cards are neutral.
         bool neutral = s.ui.page == PageId::Bus || s.ui.page == PageId::Master;
         bool loop = s.ui.page == PageId::Looper || (s.ui.page == PageId::Rack && s.ui.fx_loop >= 0); // L1-L4: their own colours
@@ -200,7 +206,8 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (int(n) == moved) { // as a pot turning, or hollow with the fader's place until it reaches the value
             const auto& f = s.ui.fader;
             c.fader = true;
-            c.state = f.position >= 0 && !f.engaged ? ui::KnobCard::State::Pickup : ui::KnobCard::State::Turning;
+            // The stock app's fader (shell/stock_fader.h) moves the card only when it sets the value: always its value.
+            c.state = !stock_fader() && f.position >= 0 && !f.engaged ? ui::KnobCard::State::Pickup : ui::KnobCard::State::Turning;
             c.pot = c.state == ui::KnobCard::State::Pickup ? f.position / 127.0f : -1;
         }
         describe_card(s, b, c);
@@ -361,6 +368,17 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::LaneLength: // a kit lane's own length (roadmap P1); as long as the pattern: none of its own
         c.label = "LANE"; c.value = b.value >= int(s.pattern.steps()) ? juce::String("All") : juce::String(b.value); c.unit = b.value >= int(s.pattern.steps()) ? "" : "steps";
         break;
+    case Kind::MotionLane: { // Motion's K1-K3: the lane's own card under the lane's name ("A03 LEVEL")
+        const int lane = int(b.id);
+        Binding own = lane_binding(track, s.ui.track % track_count, lane, &s.project, true);
+        own.value = std::clamp(b.value, own.min, own.max); // its value, or drawing the point's under the cursor (motion_point_on)
+        auto m = motion_param(track, lane, &s.project);
+        if (own.bound()) describe_card(s, own, c);
+        else if (m.info) { auto shown = show(*m.info, b.value); c.value = shown.value; c.unit = shown.unit; c.bipolar = bipolar(*m.info); c.fill = gauge_of(*m.info, b.value); }
+        else { c.value = "Empty"; c.fill = 0; } // its parameter is gone (an emptied effect slot): Erase + this K clears it
+        c.label = juce::String(lane_name(track, lane, &s.project));
+        break;
+    }
     case Kind::Lock: { // a lane locked on the step or note held (roadmap P1): as the lane's own card
         auto m = motion_param(track, int(b.id), &s.project);
         if (!m.info) break;
@@ -443,6 +461,16 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value));
         break;
     case Kind::TcSwing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
+    // The stock app's sequencer (app_profile stock_sequencer): its own pages word them.
+    case Kind::StockLength: c.label = "LENGTH"; c.value = juce::String(1 << std::clamp(b.value, 0, 7)); c.unit = "bars"; break;
+    case Kind::StockBars: c.label = "LENGTH"; c.value = juce::String(b.value); c.unit = "bars"; break;
+    case Kind::StockDivision: c.label = "Q"; c.value = division_name(stock_divisions[unsigned(std::clamp(b.value, 0, int(stock_division_count) - 1))]); break;
+    case Kind::StockSignature: {
+        const auto sig = time_signatures[stock_signatures[unsigned(std::clamp(b.value, 0, int(stock_signature_count) - 1))]];
+        c.label = "TIME SIG"; c.value = juce::String(sig.beats) + "/" + juce::String(sig.unit);
+        break;
+    }
+    case Kind::RtSwing: c.label = "RT SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::Swing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::JamFrom: c.label = "FROM"; c.value = juce::String(b.value); c.unit = "bar"; break;
     case Kind::JamTo: c.label = "TO"; c.value = juce::String(b.value); c.unit = "bar"; break;
@@ -509,6 +537,12 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     }
     case Kind::SongZoom: c.label = "ZOOM"; c.value = juce::String(song_zooms[b.value]); c.unit = "bars"; break;
+    case Kind::RollZoom: { // Roll's Shift + K3: the view's width
+        const auto stops = roll_zoom_stops(s.pattern, s.project.bar_ticks(), s.project.beat_ticks());
+        const auto name = roll_zoom_name(s.pattern, stops[size_t(std::clamp(b.value, 0, int(stops.size()) - 1))], s.project.bar_ticks(), s.project.beat_ticks());
+        c.label = "ZOOM"; c.value = juce::String(name.value); c.unit = juce::String(name.unit);
+        break;
+    }
     case Kind::SongPattern: { // issue 60: the place in the list, named as the pattern is elsewhere
         const int clip = s.project.song.clip_at(s.ui.track, s.ui.song_cursor);
         const unsigned now = clip >= 0 ? s.project.song.clips[size_t(clip)].pattern : s.ui.song_pattern;
@@ -713,7 +747,10 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "PLAY";
         c.value = b.value >= int(LayerPlay::Cc) ? "CC " + juce::String(b.value - int(LayerPlay::Cc) + 1) : name_case(juce::String(layer_play_name(LayerPlay(b.value))));
         break;
-    case Kind::ChopMode: c.label = "CHOP TYPE"; c.value = chop_mode_name(ChopMode(b.value)); break;
+    case Kind::ChopMode: // id 1: the stock app's five (shell/stock_chop.h)
+        c.label = "CHOP TYPE";
+        c.value = b.id == 1 ? stock_chop_name(unsigned(std::max(b.value, 0))) : chop_mode_name(ChopMode(b.value));
+        break;
     case Kind::ChopAmount: {
         auto mode = ChopMode(b.id);
         c.label = mode == ChopMode::Threshold ? "THRESHOLD" : mode == ChopMode::Regions || mode == ChopMode::Auto ? "SLICES" : "DIVISION";
@@ -746,6 +783,19 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     case Kind::ProjectSort: c.label = "SORT"; c.value = b.value ? "Name" : "Newest"; break;
     case Kind::PadFine: c.label = "FINE"; c.value = juce::String(b.value); c.unit = "ct"; c.bipolar = true; break;
+    // An app's Sample mode at the stock app's steps (app_profile stock_steps; core model/sampler.h StockValue): its
+    // own pages word them; here the value as a number, Volume and the kit's in dB (40 log10 v + 6).
+    case Kind::PadStep: case Kind::KitStep: {
+        static const char* const names[] {"VOLUME", "ATTACK", "DECAY", "RELEASE", "VEL SENS", "CUTOFF", "RESO", "ATTACK", "DECAY", "RELEASE", "DEPTH"};
+        static_assert(sizeof(names) / sizeof(names[0]) == stock_values, "a name a StockValue");
+        const auto k = b.kind == Kind::KitStep ? StockValue::Volume : StockValue(std::clamp(b.id, 0, int(stock_values) - 1));
+        c.label = b.kind == Kind::KitStep ? "KIT VOLUME" : names[size_t(k)];
+        if (k != StockValue::Volume) { c.value = juce::String(b.value); break; }
+        c.value = b.value > 0 ? juce::String::formatted("%+.2f", double(stock_volume_db(b.value))) : juce::String("-INF");
+        c.unit = b.value > 0 ? "dB" : "";
+        break;
+    }
+    case Kind::PadFineStep: c.label = "FINE"; c.value = juce::String(b.value * 10); c.unit = "ct"; c.bipolar = true; break;
     case Kind::PadPlayMode: c.label = "NOTE ON"; c.value = b.value ? "Off" : "On"; break;
     case Kind::PadGroup: c.label = "MUTE GROUP"; c.value = b.value ? juce::String(b.value) : juce::String("Off"); break;
     case Kind::PadColour: // Stage's COLOUR: the last pad's by name (the card keeps the track's colours); Kit: the kit's own
@@ -773,6 +823,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "CHARACTER"; c.value = ch == ' ' ? juce::String("Space") : juce::String::charToString(juce::juce_wchar(ch));
         break;
     }
+    case Kind::NamePlace: c.label = "PLACE"; c.value = b.value ? "External" : "Internal"; break; // the stock app's words
     case Kind::PunchDepth: c.label = "DEPTH"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::PunchSnap: c.label = "SNAP"; c.value = punch_snaps[b.value % punch_snap_count]; break;
     case Kind::PunchTail: c.label = "TAIL"; c.value = punch_tails[b.value % 3]; break;
@@ -838,6 +889,16 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::KnobParam: {
         if (unsigned(b.id) == knob_morph) { // the fader on Knob FX (knob fx C): the way from A to B
             c.label = "A TO B"; c.value = juce::String(b.value * 100 / 127); c.unit = "%"; c.fill = b.value / 127.0f;
+            break;
+        }
+        if (stock_knob_fx()) { // the stock app's insert: its labels and value text (core engine/stock_knob_fx.h)
+            const auto& k = s.project.stock_knob;
+            const int at = s.ui.stock_vst_param(k.fx, unsigned(b.id));
+            const float v = at >= 0 ? k.values[size_t(at)] : 0.0f;
+            c.label = at >= 0 ? stock_knob_label(k.fx, unsigned(b.id)) : "-"; c.label_mixed = c.label;
+            c.value = stock_knob_is_vst2(k.fx) ? juce::String(s.ui.stock_vst_text[unsigned(b.id) % 6].data()) // the plug-in's own
+                                               : juce::String(stock_knob_text(k.fx, unsigned(b.id), v));
+            c.fill = v;
             break;
         }
         const auto& pi = effect_info(EffectKind(s.project.knob_fx.kind)).params[unsigned(b.id) % effect_params];
@@ -1018,7 +1079,7 @@ void frame(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys, const ui::
 }
 
 void frame_keys(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys) {
-    if (s.ui.pad_bank && !track_overlay_shown(s.ui)) { // Pad Bank held: its keys over the page's (shell/pad_bank.h)
+    if (s.ui.pad_bank && !track_overlay_shown(s.ui) && !stock_controls()) { // Pad Bank held: its keys over the page's (shell/pad_bank.h; the stock app: the page's)
         ui::SoftKeys held {{"TRACKS", "MOVE", "COPY"}, -1, colour_of(s)};
         held.glyphs[1] = ui::Icon::Swap; held.glyphs[2] = ui::Icon::Copy;
         ui::soft_keys(p, held);
@@ -1050,7 +1111,7 @@ unsigned key_pages(const Snapshot& s, unsigned key, std::array<juce::String, 6>&
     bool kit = t.engine == EngineKind::Sampler;
     if (s.ui.page == PageId::Stage) { // the group's pages, as its key names them
         if (!t.used()) return 0;
-        const auto& g = stage_groups(t.engine);
+        const auto& g = stage_table(t.engine);
         StageSkip instrument = stage_skip(s.project, s.ui, t);
         if (!stage_has(g, key) || stage_opens_edit(t, key)) return 0;
         auto here = stage_at(s.ui, t, instrument);
@@ -1078,7 +1139,7 @@ unsigned key_pages(const Snapshot& s, unsigned key, std::array<juce::String, 6>&
     } else if ((s.ui.page == PageId::Motion || s.ui.page == PageId::ModPage) && key == 2 && mod_shown(s.ui)) { // Seq's B3: its three pages
         names[0] = "MOTION"; names[1] = "MOD"; names[2] = "MACRO"; n = 3;
         at = s.ui.page == PageId::Motion ? 0 : s.ui.mod_view == 1 ? 2 : 1;
-    } else if ((s.ui.page == PageId::Patterns || s.ui.page == PageId::Scenes) && key == 0) { // Seq's B1: its two pages
+    } else if ((s.ui.page == PageId::Patterns || s.ui.page == PageId::Scenes) && key == 0 && sequences_on(s.ui)) { // Seq's B1: its two pages
         names[0] = "SEQUENCES"; names[1] = "PATTERNS"; n = 2; at = s.ui.page == PageId::Patterns ? 1 : 0;
     }
     return n > 1 ? n : 0;
@@ -1110,7 +1171,7 @@ void mix_soft(Context& c, int key) {
 const char* motion_key(const Snapshot& s) { return motion_shown(s.ui, s.pattern) ? "MOTION" : ""; }
 
 void seq_hub_soft(Context& c, int key) {
-    static const PageId pages[] {seq_home, PageId::Roll, PageId::Motion}; // B1: Sequences (again there: Patterns)
+    const PageId pages[] {seq_home(c.ui), PageId::Roll, PageId::Motion}; // B1: Sequences (again there: Patterns; Sequences Off: Patterns)
     if (unsigned(key) % 3 == 2 && !motion_shown(c.ui, c.pattern())) return; // Basic: no MOTION key (shell/features.h)
     if (pages[unsigned(key) % 3] != c.ui.page) c.open(pages[unsigned(key) % 3]);
 }
@@ -1119,7 +1180,7 @@ void play_soft(Context& c, int key) {
     // Stage on that section: its first page, or its own kept when it was the one open (as Sample held's keys).
     const auto& t = c.track();
     c.open(PageId::Stage);
-    if (t.used() && stage_has(stage_groups(t.engine), unsigned(key) % 3) && stage_at(c.ui, t, stage_skip(c.project, c.ui, t)).group != unsigned(key) % 3)
+    if (t.used() && stage_has(stage_table(t.engine), unsigned(key) % 3) && stage_at(c.ui, t, stage_skip(c.project, c.ui, t)).group != unsigned(key) % 3)
         stage_go(c.ui, unsigned(key) % 3, 0);
 }
 

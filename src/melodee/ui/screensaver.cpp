@@ -3,8 +3,10 @@
 #include "melodee/ui/screensaver.h"
 #include "melodee/shell/screensaver.h"
 #include "melodee/ui/boot_art.h"
+#include "melodee/ui/covers.h"
 #include "melodee/ui/tokens.h"
 #include <algorithm>
+#include <cmath>
 
 namespace melodee::ui {
 namespace {
@@ -85,8 +87,24 @@ void Screensaver::tint(juce::Colour colour, juce::Colour ground, bool light_grou
     }
 }
 
-void Screensaver::draw(juce::Graphics& g, uint32_t now) {
+void Screensaver::draw(juce::Graphics& g, uint32_t now, const std::string& cover) {
     g.fillAll(colour::bg);
+    if (!cover.empty()) { // a cover 100 px square, at the screen's own pixels, its corners rounded
+        constexpr int side = 100;
+        const float scale = std::max(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int pixels = int(std::lround(side * scale));
+        const juce::Image art = cover_image(cover, pixels, pixels);
+        if (art.isValid()) {
+            const auto at = screensaver::place(now - began, side, side, zone::width, zone::height, x0, y0);
+            juce::Path shape;
+            shape.addRoundedRectangle(float(at.x), float(at.y), float(side), float(side), 4.0f);
+            g.saveState();
+            g.reduceClipRegion(shape);
+            g.drawImage(art, juce::Rectangle<float>(float(at.x), float(at.y), float(side), float(side)));
+            g.restoreState();
+            return;
+        }
+    }
     if (!logo.isValid()) return;
     auto at = screensaver::place(now - began, logo.getWidth(), logo.getHeight(), zone::width, zone::height, x0, y0);
     // A track colour a bounce, five tracks on each time (well apart from the last), the greys left out unless the

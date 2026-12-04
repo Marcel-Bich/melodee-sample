@@ -17,6 +17,7 @@
 // track: makes it),
 // Shift + Push is Back.
 // The pads play the track; on a kit the pad played is the pad edited.
+#include "melodee/shell/ask.h"
 #include "melodee/engine/arp.h"
 #include "melodee/shell/features.h"
 #include "melodee/engine/dsp.h"
@@ -31,6 +32,7 @@
 #include "melodee/shell/key_pick.h"
 #include "melodee/shell/meter_lights.h"
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/print_engine.h"
 #include "melodee/shell/stage_map.h"
@@ -467,6 +469,21 @@ HeaderItem layers_pill(const Snapshot& s) {
 }
 
 // Shift on LAYERS: B1 LOAD onto the layer in hand, B2 CLEAR it (dim on layer 1 or an empty layer).
+// TUNE's tuner (shell/pad_tuner.h): a kit pad holding a sample, Melodee's own pages (the stock app's have none).
+bool tuner_shown(const Snapshot& s) {
+    return !stock_sample_mode() && s.track().engine == EngineKind::Sampler && !instrument_pad(s) && sampler_pad(s).used();
+}
+// Warp by Pitch: the pad's pitch follows the tempo, Pitch and Fine are not turned, nor is it tuned.
+bool warped_by_pitch(const Snapshot& s) { return sampler_pad(s).warped() && s.track().params[sampler::FollowHow] == 2; }
+// TUNE with Shift held: B1 TUNE <note>, the note the pad plays put in tune; drawn off with no note found.
+ui::SoftKeys tune_keys(const Snapshot& s) {
+    const auto& pad = sampler_pad(s);
+    const auto tuning = pad_tuning(s.project.samples[pad.sample % sample_slots], pad);
+    ui::SoftKeys keys {{tuning.known ? "TUNE " + juce::String(note_letter(unsigned(tuning.pitch_class))) : juce::String("TUNE"), "", ""}, -1, colour_of(s)};
+    if (!tuning.known || warped_by_pitch(s)) keys.tints[0] = colour::dim;
+    return keys;
+}
+
 ui::SoftKeys layers_keys(const Snapshot& s) {
     const auto& pad = sampler_pad(s);
     unsigned n = s.ui.pad_layer % pad_layers;
@@ -530,8 +547,11 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
 
     // Filter and Kit filter: the wave gives a third of its height to the filter's own band below it (frequency, not time).
     const bool band = page.kind == StageKind::Filter || page.kind == StageKind::KitFilter;
+    // Tune: the wave gives its foot to the tuner (shell/pad_tuner.h), the note a hit plays and its cents.
+    const bool tuner = page.kind == StageKind::Tune && tuner_shown(s);
     const float full_h = wh;
     if (band) wh = std::floor(full_h * 0.64f);
+    if (tuner) wh = full_h - 27;
     uint32_t frames = s.sample.frames, end = pad.end ? std::min(pad.end, frames) : frames, start = std::min(pad.start, end);
     float region_from = float(start) / frames, region_to = float(end) / frames;
     float from = 0, to = 1;
@@ -678,7 +698,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         if (on) draw_filter_curve(p, wx, by, ww, bh, shape, 2, hz, q, knob_shade(s.ui.track, 1), knob_shade(s.ui.track, 0), false);
         else p.fill(wx, by + bh / 2, ww, 1, colour::dim);
     }
-    if (page.kind == StageKind::Tune) { // a pitch ruler under the wave: two octaves each way, the pad's pitch marked (K1)
+    if (page.kind == StageKind::Tune && !tuner) { // a pitch ruler under the wave: two octaves each way, the pad's pitch marked (K1)
         float ry = wy + wh - 8, cx = wx + ww / 2, per = ww / 50;
         p.fill(wx, ry - 6, ww, 14, colour::bg.withAlpha(0.85f));
         p.fill(wx, ry, ww, 1, colour::line);
@@ -690,6 +710,30 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         juce::Path mark;
         mark.addTriangle(at - 4.5f, ry - 7, at + 4.5f, ry - 7, at, ry);
         p.g.setColour(knob_shade(s.ui.track, 0)); p.g.fillPath(mark);
+    }
+    if (tuner) { // the note a hit plays, a needle over -50 .. +50 cents, and the cents: amber off, green within 3
+        const float ty = wy + wh + 4, th = full_h - wh - 4;
+        p.fill(wx, ty, ww, th, colour::panel, 2);
+        const auto tuning = pad_tuning(s.project.samples[pad.sample % sample_slots], pad);
+        const bool on = tuning.known && !warped_by_pitch(s);
+        const bool in = on && std::abs(tuning.cents) <= 3;
+        const juce::Colour mark = in ? colour::play : colour::amber;
+        const float sx0 = wx + 40, sw = ww - 40 - 56, mid = sx0 + sw / 2, cy = ty + th / 2;
+        const juce::String note = on ? juce::String(note_letter(unsigned(tuning.pitch_class))) : juce::String("-");
+        p.text(note, wx + 8, ty, 30, th, plain(on ? colour::text : colour::dim, type::list, Weight::SemiBold), juce::Justification::centredLeft);
+        if (on) {
+            const float per = sw / 100;
+            p.fill(mid - 5 * per, ty + 3, 10 * per, th - 6, colour::play.withAlpha(0.18f));
+            p.fill(sx0, cy - 0.5f, sw, 1, colour::line);
+            for (int ct = -50; ct <= 50; ct += 10) {
+                const float tick = ct ? 7.0f : th - 6;
+                p.fill(sx0 + (ct + 50) * per - 0.5f, cy - tick / 2, 1, tick, ct ? colour::dim : colour::sec);
+            }
+            p.fill(mid + tuning.cents * per - 1, ty + 2, 2, th - 4, mark, 1);
+        }
+        const juce::String cents = !tuning.known ? juce::String("No note") : !on ? juce::String("Warp")
+                                 : (tuning.cents > 0 ? "+" : tuning.cents < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : "") + juce::String(std::abs(tuning.cents)) + " ct";
+        p.text(cents, wx + ww - 60, ty, 54, th, plain(on ? mark : colour::mid, type::small, Weight::SemiBold), juce::Justification::centredRight);
     }
     modes();
     // The cards carry the values; the row says only what they cannot: on Trim the length kept (and the file's after
@@ -992,7 +1036,7 @@ bool plugin_has_presets(const Snapshot& s);
 
 ui::SoftKeys stage_keys(const Snapshot& s) {
     const auto& t = s.track();
-    const auto& g = stage_groups(t.engine);
+    const auto& g = stage_table(t.engine);
     const bool instrument = instrument_pad(s);
     const StageSkip skip = skip_of(s);
     auto at = stage_at(s.ui, t, skip);
@@ -1152,13 +1196,15 @@ void draw(Paint& p, const Snapshot& s) {
         keys = SoftKeys {{"", "", deep ? "" : "DEEP FREEZE"}, -1, c};
         if (!deep) { keys.glyphs[2] = Icon::DeepSnow; keys.tints[2] = colour::ice; }
     }
-    if (s.ui.shift && page.kind == StageKind::Trim && t.engine == EngineKind::Sampler && !instrument_pad(s)) // the old Trim's Shift jobs on B1 and B2
-        { // and STEMS on B3 (shell/stems_jobs.cpp), where the pad holds a sample
+    const bool stock_kit = stock_sample_mode() && stage_kit_page(page.kind) != PageId::Count; // the stock app's Sample mode: on every kit page
+    if (s.ui.shift && (page.kind == StageKind::Trim || stock_kit) && t.engine == EngineKind::Sampler && !instrument_pad(s)) // the old Trim's Shift jobs on B1 and B2
+        { // and STEMS on B3 (shell/stems_jobs.cpp), where the pad holds a sample; the stock app's FLATTEN (Resample Pad) there
             const bool stems = sampler_pad(s).used();
-            keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", stems ? "STEMS" : ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
-            if (stems) keys.glyphs[2] = Icon::Layers;
+            keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", stock_kit ? "FLATTEN" : stems ? "STEMS" : ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
+            if (stems && !stock_kit) keys.glyphs[2] = Icon::Layers;
         }
     if (s.ui.shift && page.kind == StageKind::Layers && t.engine == EngineKind::Sampler) keys = layers_keys(s);
+    if (s.ui.shift && page.kind == StageKind::Tune && !stock_kit && tuner_shown(s)) keys = tune_keys(s);
     if (s.ui.shift && !frozen && t.engine == EngineKind::Plugin && stage_plugin_page(page.kind)) keys = plugin_shift_keys(s);
     if (!t.used()) { // what it becomes: B1 BACK to the types, or CANCEL to the nearest track that is not empty
         bool any = s.ui.new_sources;
@@ -1224,10 +1270,16 @@ void soft(Context& c, int key) {
         if (key == 2) c.deep_freeze(c.ui.track); // freeze plan F2d
         return;
     }
-    if (c.ui.shift && page.kind == StageKind::Trim && c.track().engine == EngineKind::Sampler && !zones) {
+    const bool stock_kit = stock_sample_mode() && stage_kit_page(page.kind) != PageId::Count; // the stock app's: every kit page
+    if (c.ui.shift && (page.kind == StageKind::Trim || stock_kit) && c.track().engine == EngineKind::Sampler && !zones) {
         if (key == 0) c.toggle_loop_lock(); // Shift + B1, as on the MPC's Trim
         if (key == 1) c.normalize();        // Shift + B2
-        if (key == 2) c.open_stems_sheet(); // Shift + B3: the pad's sample into its stems
+        if (key == 2 && stock_kit) { if (c.pad().used()) ask(c, UiState::Ask::Flatten, c.ui.flatten_tail); } // Shift + B3 FLATTEN: the tail asked first, the last one offered
+        else if (key == 2) c.open_stems_sheet(); // Shift + B3: the pad's sample into its stems
+        return;
+    }
+    if (c.ui.shift && page.kind == StageKind::Tune && !stock_kit && c.track().engine == EngineKind::Sampler && !zones) {
+        if (key == 0) c.tune_pad(); // Shift + B1 TUNE
         return;
     }
     if (c.ui.shift && page.kind == StageKind::Layers && c.track().engine == EngineKind::Sampler) {
@@ -1249,6 +1301,10 @@ void soft(Context& c, int key) {
         return;
     }
     if (stage_opens_edit(c.track(), unsigned(key))) { c.open(PageId::Edit); return; } // a MIDI track's B3 EDIT
+    if (c.ui.chop_held && key == 0 && c.track().engine == EngineKind::Sampler) { // the stock app's Chop mode: B1 Chop, Mix, Amp Env
+        const auto at = stage_at(c.ui, c.track(), stage_skip(c.project, c.ui, c.track()));
+        if (at.group != 0 || at.sub + 1 >= stage_count(stage_table(c.track().engine), 0)) { c.open(PageId::Chop); return; }
+    }
     stage_press(c.ui, c.track(), unsigned(key), stage_skip(c.project, c.ui, c.track()));
 }
 
@@ -1303,8 +1359,9 @@ void push(Context& c) {
     }
     auto cards = page_bindings(c.project, c.ui, c.pattern(), false);
     int from = stage_focus(c.ui, t);
+    const bool back = c.ui.shift && stock_controls(); // the stock app's Shift + Push: the card before
     for (int k = 1; k <= 3; ++k) { // the next card that holds something
-        int n = (from + k) % 3;
+        int n = (from + (back ? 3 - k : k)) % 3;
         if (cards[size_t(n)].bound()) {
             c.ui.last_pot = int8_t(n); c.ui.last_pot_shift = false; c.ui.turning = int8_t(n); c.ui.turned_at = c.now;
             focus_handle(c.ui, cards[size_t(n)]); // Trim: the view zoomed in goes to that handle
@@ -1315,6 +1372,7 @@ void push(Context& c) {
 
 // Minus / Plus: a synth's octave; a kit's bank, as on its pages.
 void nudge(Context& c, int way) {
+    if (stock_controls()) { wheel(c, way); return; } // the stock app: − / + step the selected value, as the wheel
     const auto kind = stage_page_now(c.ui, c.track(), stage_skip(c.project, c.ui, c.track())).kind;
     if (kind == StageKind::PluginEdit || kind == StageKind::PluginScreen) { // its own screen's, else its pages
         if (!c.plugin_screen_input(ScreenKey::Step, way)) plugin_page_step(c, way);
@@ -1334,7 +1392,8 @@ void kit_page(Paint& p, const Snapshot& s, StageKind kind, int row) {
     if (kind == StageKind::Follow) h.left.push_back(follow_pill(s));
     if (kind == StageKind::Layers) h.left.push_back(layers_pill(s));
     h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, s.ui.shift && kind == StageKind::Layers ? layers_keys(s) : sampler_keys(s.ui.page, colour_of(s)), h);
+    frame(p, s, s.ui.shift && kind == StageKind::Layers ? layers_keys(s)
+                : s.ui.shift && kind == StageKind::Tune && tuner_shown(s) ? tune_keys(s) : sampler_keys(s.ui.page, colour_of(s)), h);
     StagePage page {"", kind, StagePicture::Wave};
     wave_picture(p, s, page);
     if (row >= 0) page_dots(p, zone::width - zone::pad - 64, bottom - 9, 2, row, colour_of(s), true); // beside the length

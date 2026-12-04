@@ -78,6 +78,7 @@ void trade_tracks(Context& c, unsigned a, unsigned b) {
                       records.end());
     }
     std::swap(c.chain_queued[a], c.chain_queued[b]);
+    std::swap(c.chain_queued_start[a], c.chain_queued_start[b]);
     c.free_retired();
     send_track(c, a);
     send_track(c, b);

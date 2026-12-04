@@ -5,6 +5,8 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/fader_job.h"
+#include "melodee/shell/stock_fader.h"
+#include "melodee/shell/stock_seq.h"
 #include "melodee/shell/takeover.h"
 #include <algorithm>
 #include <cstdlib>
@@ -64,6 +66,28 @@ void erase_lane(Context& c, const FaderJob& job) {
         ask(c, UiState::Ask::EraseLane, lane);
     else c.notice("No motion on " + lane_name(track, lane, &c.project));
 }
+// The stock app's fader (shell/stock_fader.h): a new card, another pad, or the value moved by something else since the
+// fader last set it ends the takeover (its last place kept); then the stock app's SoftTakeover.
+void stock_move(Context& c, const FaderJob& job, int before, int position) {
+    auto& pot = c.ui.fader;
+    const auto& b = job.binding;
+    if (!b.bound()) return;
+    const unsigned target = c.ui.settings.stock_fader_target % stock_fader_targets;
+    uint32_t key = b.key(c.ui.track);
+    if (job.pad) key ^= uint32_t(c.track().last_pad % sampler_pads + 1) << 18;
+    if (pot.bound != key || ((pot.engaged || pot.scaled >= 0) && pot.set != b.value)) {
+        pot.bound = key;
+        pot.engaged = false;
+        pot.scaled = -1;
+        pot.set = b.value;
+    }
+    float place = 0;
+    if (!stock_takeover_move(c.ui.settings.fader_takeover, pot, before, position, stock_fader_place(target, b), place)) return;
+    const int to = stock_fader_value(target, b, place);
+    pot.set = to;
+    c.ui.fader_moved_at = c.now; // the page's card for it shows the value, as a pot's turn
+    if (to != b.value) c.apply(b, to);
+}
 } // namespace
 
 void fader_move(Context& c, int value, bool syncing) {
@@ -71,24 +95,35 @@ void fader_move(Context& c, int value, bool syncing) {
     int before = ui.fader.position;
     ui.fader.position = int16_t(value);
     auto job = fader_job(c.project, ui);
+    bool live = !c.show_drawn(job.binding); // its value as the page shows it, for takeover; drawing on Motion: a bend point set, the track's bend left alone
     before = fader_reach(job, before); // a bend's wide middle: where the fader reaches, not where it sits
+    if (stock_fader()) { // the stock app's (shell/stock_fader.h)
+        if (syncing || ui.ask != UiState::Ask::None) return;
+        if (ui.erase) ui.erase_used = true;
+        if (stock_sequencer() && ui.page == PageId::StepEdit) { stock_step_fader(c, value); return; }
+        stock_move(c, job, before, value);
+        return;
+    }
     int reach = fader_reach(job, value);
     check_takeover(c, job, before);
     if (syncing) return; // where it sits at start: nothing moves
     ui.fader_moved_at = c.now;
     if (ui.erase) ui.erase_used = true; // Erase + fader: its release deletes nothing
     if (ui.ask != UiState::Ask::None) return; // a question open: the fader waits, as the pots do
+    if (stock_sequencer() && ui.page == PageId::StepEdit && !ui.erase) { stock_step_fader(c, value); return; } // the stock app's: the note in hand's place in its step
     if (!job.binding.bound()) return;
     if (ui.erase) { erase_lane(c, job); return; }
     int to = 0;
     if (takeover_move(takeover_of(c, job), ui.fader, before, reach, job.binding, to)) {
         c.apply(job.binding, to);
-        if (job.bend) c.fader_bent = uint16_t(c.fader_bent | 1u << (ui.track % track_count));
+        if (job.bend && live) c.fader_bent = uint16_t(c.fader_bent | 1u << (ui.track % track_count));
     }
 }
 
 void fader_check(Context& c) {
+    if (stock_fader()) return; // the stock app's: its takeover is checked as the fader moves (stock_move())
     auto job = fader_job(c.project, c.ui);
+    c.show_drawn(job.binding);
     check_takeover(c, job, fader_reach(job, c.ui.fader.position));
 }
 
@@ -121,9 +156,12 @@ void set_fader_target(Context& c, unsigned target) {
     c.notice("Fader: " + std::string(fader_target_name(FaderTarget(target))) + ", pinned");
 }
 
-void learn_fader(Context& c, const Binding& b, unsigned pot) {
+void learn_fader(Context& c, const Binding& card, unsigned pot) {
+    if (stock_fader()) return; // the stock app's fader keeps its one target
     auto& t = c.track();
-    if (!t.used()) return;
+    if (!t.used() || c.ui.settings.fader_lock) return; // Fader lock: a pot turned leaves the fader where it is
+    // Motion's card (Binding::Kind::MotionLane): the lane's own card, the one its turn turns (Context::apply)
+    const Binding b = card.kind == Binding::Kind::MotionLane ? lane_binding(t, c.ui.track % track_count, int(card.id), &c.project, true) : card;
     auto learned = fader_follow(t, c.ui.track, b, c.ui.page == PageId::FaderPage);
     if (!learned.learned()) return; // not one of the track's values (a tempo, a pattern's length, a bus's effect): it keeps what it has
     learned.pot = uint8_t(pot % 3);
@@ -133,6 +171,7 @@ void learn_fader(Context& c, const Binding& b, unsigned pot) {
 void step_fader_target(Context& c, int delta) { // over the targets the track can take, in fader_order, from the one it has
     auto& t = c.track();
     if (!t.used() || delta == 0) return;
+    if (c.ui.settings.fader_lock) { c.notice("Fader lock on"); return; }
     int at = int(fader_place(fader_target(t))), step = delta > 0 ? 1 : -1;
     for (int left = std::abs(delta); left > 0; --left)
         for (int n = at + step; n >= 0 && n < int(fader_targets); n += step)
@@ -140,11 +179,28 @@ void step_fader_target(Context& c, int delta) { // over the targets the track ca
     set_fader_target(c, unsigned(fader_order[at]));
 }
 
+void toggle_fader_lock(Context& c) {
+    c.change_setting(Settings::FaderLock, 1); // kept on the card with Melodee's settings
+    c.notice(c.ui.settings.fader_lock ? "Fader lock on" : "Fader lock off");
+}
+
 void toggle_fader_pin(Context& c) {
     auto& t = c.track();
     if (!t.used()) return;
     t.fader_pin = !t.fader_pin;
     c.notice(t.fader_pin ? "Fader pinned" : "Fader follows the pots");
+}
+
+void stock_fader_pick(Context& c, unsigned target) {
+    auto& s = c.ui.settings;
+    if (target >= stock_fader_targets || s.stock_fader_target == target) return;
+    s.stock_fader_target = uint8_t(target);
+    c.settings_save_at = std::max<uint32_t>(c.now, 1) + 1000; // into the stock app's settings file, in place
+}
+
+void stock_fader_toggle(Context& c) {
+    c.ui.settings.stock_fader_on = !c.ui.settings.stock_fader_on;
+    c.settings_save_at = std::max<uint32_t>(c.now, 1) + 1000;
 }
 
 void toggle_fader(Context& c) {

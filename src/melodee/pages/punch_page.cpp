@@ -158,9 +158,9 @@ void punch_draw(Paint& p, const Snapshot& s) {
     }
 }
 
-void punch_pad(Context& c, unsigned pad, uint8_t, bool down) {
+void punch_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (down && c.ui.erase) { c.erase_kept_punch(pad); return; } // Erase + pad: its kept punches go (a release still lets go)
-    c.punch_pad(pad, down);
+    c.punch_pad(pad, down, velocity);
 }
 void punch_soft(Context& c, int key) {
     if (c.ui.shift) { // Shift + B3: quantize on or off; B1 and B2 have no Shift job

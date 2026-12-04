@@ -105,9 +105,10 @@ page and control, read the [user guide](docs/GUIDE.md).
    On firmware 1.4 it asks whether to run the card's autorun script: press
    Yes. A few seconds later Melodee starts.
 
-On firmware 1.4, Screen Mirror is not available and Melodee runs at
-44.1 kHz only: the firmware no longer lets apps load their own kernel
-drivers, and its audio driver takes 44.1 kHz alone.
+On firmware 1.4, Melodee runs at 44.1 kHz only, and Screen Mirror sends
+the screen over the USB-C network instead of as a camera (open
+melodee.local/mirror in a browser): the firmware no longer lets apps load
+their own kernel drivers, and its audio driver takes 44.1 kHz alone.
 
 The [quickstart](docs/QUICKSTART.md) has the full steps, with screenshots.
 

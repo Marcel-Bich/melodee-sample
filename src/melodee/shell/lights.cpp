@@ -4,6 +4,7 @@
 // 5 ms; the runtime sends only what changed). Colours come from the track
 // palette; button light values from surface/leds.h.
 #include "melodee/engine/engine_host.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/step_sounds.h"
 #include "melodee/shell/history_jobs.h"
 #include "melodee/shell/lesson_jobs.h"
@@ -79,10 +80,13 @@ void Shell::autosave_tick(uint32_t now) {
                || ui.auto_sheet.sampling || ui.auto_sheet.checking || (store_ && store_->exporting());
     f.sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || card_owns_controls(ui) || ui.update.phase != 0;
     f.loading = ui.loading || context_.samples_to_load < sample_slots;
-    f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || ui.page == PageId::Record || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
+    f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || (ui.page == PageId::Record && !stock_record()) || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
+    const bool stock = app_profile().stock_projects; // the MPC's own projects: only SAVE writes them; the background save
+    if (stock) f.dirty = f.dirty && temp_for_ != last_input_; // goes to the stock app's temp project, once after each input
     f.failed = autosave_failed_;
     f.now = now; f.last_input = last_input_; f.last_try = autosave_try_;
     if (!autosave_due(f)) return;
+    if (stock) { context_.autosave_temp(); temp_for_ = last_input_; autosave_try_ = now; return; }
     autosave_failed_ = !context_.autosave();
     autosave_try_ = now;
 }
@@ -184,6 +188,10 @@ bool Shell::light_show_pass(SurfaceLights& lights, uint32_t now) {
 
 void Shell::lights(SurfaceLights& lights, uint32_t now) {
     std::lock_guard<std::mutex> guard(lock); // the screen thread may be copying the state
+    struct OwnLights { // an app's own lights over Melodee's, however this ends (shell/app_profile.h lights)
+        Context& context; SurfaceLights& lights; uint32_t now;
+        ~OwnLights() { if (const auto own = app_profile().lights) own(context, lights, now); }
+    } own_lights {context_, lights, now};
     { // SD card access: the service thread's view of the card. Lent from anywhere (the remote too): the page
       // opens and owns the controls; back: Project again, its lists read anew.
         CardView view;
@@ -219,6 +227,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 ref.one_key_zones = one_key && zone_key_count(ref) >= 2;
                 ref.streamed = shown.streamed;
                 if (ref.root == root_unread) ref.root = ref.instrument() ? root_none : library_->root_of(n, ref.path); // once, then kept
+                if (ref.root >= 0 && ref.cents == cents_unread && library_->root_of(n, ref.path) >= 0) // a project from before cents were kept
+                    ref.cents = library_->cents_of(n, ref.path);
             }
         ui_.files_count = uint16_t(std::min<size_t>(library_->files().size(), 0xffff));
         if (ui_.files_cursor >= ui_.files_count) ui_.files_cursor = uint16_t(ui_.files_count ? ui_.files_count - 1 : 0); // a row deleted: the last one left
@@ -252,13 +262,18 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             unsigned version = 0;
             PluginStates plugin_states;
             PrintTable prints;
-            if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints).empty()) {
+            if (!loaded->missing.empty()) { // an MPC project's samples not found: asked first, as the stock app asks
+                ask(context_, UiState::Ask::MissingSamples, int(loaded->missing.size()));
+                std::snprintf(context_.ui.ask_name.data(), context_.ui.ask_name.size(), "%s", loaded->missing.front().c_str());
+            } else if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints).empty()) {
                 for (auto& t : project->tracks) upgrade_params(t.engine, version, t.params); // older files: pad expression at its defaults
                 samples_on_card_now(*project, loaded->card); // saved on another card: its files at the same place on this one
                 if (!context_.kit_from.empty() && context_.kit_from == loaded->path) // Load Kit: only its kit, onto the selected track
                     context_.load_kit(*project, std::filesystem::path(loaded->path).stem().string());
                 else if (loaded->imported) { // not saved yet: the .xpj stays as it is (its takes wait beside the projects)
                     context_.switch_to(*project, *bank, {});
+                    context_.temp_serial = 0;
+                    context_.stock_empty = nullptr;
                     context_.audio_staging_from = loaded->audio_from;
                     context_.dirty = true;
                     context_.import_unsaved = true; // opening one writes nothing: no background save until it has a file
@@ -266,11 +281,14 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 }
                 else {
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
+                    context_.temp_serial = loaded->serial; // its background saves go to its temp project only
+                    context_.stock_empty = loaded->empty_pads; // what a sample loaded onto an empty pad starts from
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
                     context_.publish_jams();
+                    if (loaded->stock && !loaded->note.empty()) context_.notice(loaded->note); // an MPC project's missing samples
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
-            if (context_.kit_from == loaded->path) context_.kit_from.clear();
+            if (context_.kit_from == loaded->path && loaded->missing.empty()) context_.kit_from.clear(); // asked: kept for RESOLVE
         }
         if (auto note = store_->take_note()) context_.notice(*note); // an MPC 3 or Live Set export's outcome
         if (leave_after_save >= 0 && int(store_->saves()) >= leave_after_save && !(library_ && library_->loops_busy())) { // loop files too
@@ -330,7 +348,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         unsigned slot = context_.slots_waiting.front();
         follow_moved_sample(*project_, slot, *library_);
         const auto& ref = project_->samples[slot % sample_slots];
-        if (ref.used() && !library_->load(slot, ref.path, ref.root == root_unread)) break;
+        if (ref.used() && !library_->load(slot, ref.path, ref.root == root_unread || (ref.root >= 0 && ref.cents == cents_unread))) break;
         context_.slots_waiting.erase(context_.slots_waiting.begin());
     }
     // After a switch, every sample slot loads again (or empties), a few each pass. A slot the project leaves empty
@@ -340,7 +358,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         follow_moved_sample(*project_, slot, *library_);
         const auto& ref = project_->samples[slot];
         bool real = ref.used() && ref.path[0] == '/';
-        if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && ref.root == root_unread)) break;
+        if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && (ref.root == root_unread || (ref.root >= 0 && ref.cents == cents_unread)))) break;
         if (real && !project_->chops[slot].unwritten) project_->chops.edit(slot) = read_mpc_slices(ref.path); // the file's slices are its chop (an older project's waits to be written)
         ++context_.samples_to_load;
     }
@@ -369,8 +387,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         for (const auto& [slot, ranges] : holds_sent) if (!find(holds, slot)) library_->hold(slot, {});
         holds_sent = std::move(holds);
     }
-    if (encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
-    if (history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
+    if (!stock_controls() && encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
+    if (!stock_controls() && history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
     mixer_view_tick(mixer_view, ui_, now); // the mixer's Plus / Minus held: the card or the strips (shell/mixer_channels.h)
     lesson_tick(context_, now); // a lesson: its kit loaded, or its last step done (shell/lesson_jobs.h)
     if (ui_.levels_sheet && ui_.track != ui_.levels_sheet_track) ui_.levels_sheet = 0; // 16 Levels' FILE or SET (shell/levels_keys.h): another track selected closes it
@@ -436,7 +454,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             motion_now.store(uint32_t(shown.motion.size()), std::memory_order_relaxed); // the pattern's Motion points (roadmap P1)
             if (ui_.page == PageId::Roll) { // the view as the page draws it
                 UiState roll = ui_;
-                roll_follow(shown, roll);
+                roll_follow(shown, roll, roll_lane(context_.track()));
                 roll_key_now.store(roll.roll_key, std::memory_order_relaxed);
                 roll_focus_now.store(roll_focus(shown, roll, roll_lane(context_.track())) >= 0 ? 1 : 0, std::memory_order_relaxed);
                 roll_view_now.store(roll_first(shown, roll), std::memory_order_relaxed);
@@ -495,7 +513,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             fader_bits.store(uint32_t(fader_target(t)) | uint32_t(t.fader_on) << 4 | uint32_t(job.source) << 5 | uint32_t(ui_.fader.engaged) << 7
                              | uint32_t(ui_.settings.knob_takeover) << 8 | uint32_t(ui_.settings.knob_fx_takeover) << 10
                              | uint32_t(ui_.settings.fader_takeover) << 12 | uint32_t(job.learned) << 14 | uint32_t(t.fader_pin) << 15 // fader C
-                             | uint32_t(light & 0x7f) << 16 | uint32_t(t.wheel & 0x7f) << 24,
+                             | uint32_t(light & 0x7f) << 16 | uint32_t(job.locked) << 23 | uint32_t(t.wheel & 0x7f) << 24,
                              std::memory_order_relaxed);
             fader_value.store(uint32_t(uint16_t(int16_t(job.binding.value))) | uint32_t(job.binding.kind) << 16, std::memory_order_relaxed);
             fader_at.store(ui_.fader.position, std::memory_order_relaxed);

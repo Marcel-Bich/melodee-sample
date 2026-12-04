@@ -50,7 +50,7 @@ void Context::vary(Variation v) {
         patterns.at[ui.track][unsigned(into)] = made;
         sync_pattern(ui.track, unsigned(into));
     });
-    pick(ui.track, unsigned(into)); // it plays from the next bar (stopped: at once), kept in the sequence in hand
+    pick(ui.track, unsigned(into), LaunchAt::NextBar); // it plays from the next bar (stopped: at once), kept in the sequence in hand
     notice(what);
 }
 
