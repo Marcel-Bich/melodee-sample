@@ -1553,6 +1553,24 @@ void button_remap() {
         CHECK(one.midi.out_channel == 1 && !stock_settings::write(factory, one) && factory.find("val=\"0\"") != std::string::npos);
         one.midi.out_channel = 16;
         CHECK(stock_settings::write(factory, one) && factory.find("val=\"16\"") != std::string::npos);
+        // CV/Sync Base and Division: the file's 0-based values as 1-8 and 1-24, written back the same way; a value
+        // out of that range is not read and stays.
+        {
+            std::string cv = "  <VALUE name=\"AC5xMidiProperties.CVBase\" val=\"0\"/>\r\n"
+                             "  <VALUE name=\"AC5xMidiProperties.CVDivision\" val=\"23\"/>\r\n";
+            Settings cs;
+            stock_settings::read(cv, cs);
+            CHECK(cs.midi.cv_base == 1 && cs.midi.cv_division == 24 && cs.midi.cv_ppqn() == 24);
+            std::string same = cv;
+            CHECK(!stock_settings::write(same, cs) && same == cv);
+            cs.midi.cv_base = 4; cs.midi.cv_division = 1;
+            CHECK(stock_settings::write(cv, cs) && cv.find("CVBase\" val=\"3\"") != std::string::npos
+                  && cv.find("CVDivision\" val=\"0\"") != std::string::npos);
+            std::string odd = "  <VALUE name=\"AC5xMidiProperties.CVBase\" val=\"9\"/>\r\n";
+            Settings os;
+            stock_settings::read(odd, os);
+            CHECK(os.midi.cv_base == Settings {}.midi.cv_base && !stock_settings::write(odd, os) && odd.find("val=\"9\"") != std::string::npos);
+        }
         // Sample Record's entries (stock_record), one of them broken before val as the stock app writes it: read, and
         // written in place only where a value changed (the threshold as "-40.0").
         {
