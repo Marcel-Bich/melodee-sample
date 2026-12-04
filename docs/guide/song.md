@@ -31,7 +31,7 @@ cursor's bar and time, and the loop.
 | **SHIFT** + encoder push | Add a marker. On a marker: name it. |
 | **−** / **+** | Jump between markers (with no markers, between clip edges). |
 | **PLAY** | Play the song from the cursor. |
-| **SHIFT** + **PLAY** | After the song stopped: continue it from the bar where it stopped. |
+| **SHIFT** + **PLAY** | After the song stopped: continue it from the bar where it stopped. After the song played to its end: play it from bar 1. |
 
 Each clip edit is one undo step. While the loop plays, each time it comes
 round every track's clip plays its pattern from where the song is, so a

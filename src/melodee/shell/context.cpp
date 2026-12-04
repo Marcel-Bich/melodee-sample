@@ -2765,7 +2765,10 @@ void Context::play_continue(bool external) {
         song_started = host.song_bar();
         return;
     }
-    if (played_song) song_started = host.song_bar(); // from the bar it stopped in
+    if (played_song) { // from the bar it stopped in; a song that played to its end from its first bar
+        song_started = host.song_bar();
+        if (song_started >= std::max(project.song.length(), 1u)) song_started = 0;
+    }
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
     bool count = (ui.recording || host.looper().armed()) && ui.settings.count_in && !external;
