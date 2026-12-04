@@ -119,6 +119,16 @@ public:
     void export_mpc3(const std::string& path, std::vector<uint8_t> bytes, const std::string& name);
     void export_live(const std::string& path, std::vector<uint8_t> bytes, const std::string& name);
     std::unique_ptr<std::string> take_note(); // MIDI thread: an export's outcome, if one is waiting
+    // Issue 90: the sample files `missing` of the project `project` opened looked for on the card by name, on a thread
+    // of its own (shell/project_samples.h find_moved_samples); a newer ask ends one still looking. What it found
+    // comes back through take_relinked().
+    struct Relinked {
+        std::string project;
+        std::vector<RelinkedSample> found;
+        unsigned missing = 0; // asked for in all
+    };
+    void relink(const std::string& project, std::vector<std::string> missing);
+    std::unique_ptr<Relinked> take_relinked(); // MIDI thread
     bool exporting() const { return export_busy.load(std::memory_order_acquire); }
     // A project path in the folder in view for a typed name: the name itself,
     // or with " 2", " 3"... when a project has it already.
@@ -168,7 +178,7 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock, SaveTemp, Settle } kind;
+        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock, SaveTemp, Settle, Relink } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
@@ -178,6 +188,7 @@ private:
         std::vector<CollectedSample> collect = {};
         std::vector<uint8_t> linked = {};
         std::vector<std::pair<std::string, SampleChop>> chops = {};
+        std::vector<std::string> missing = {}; // Relink: the files looked for
     };
     // Issue 90: the copies a save's project names made in its folder, the files no slot names taken out; false (and
     // nothing taken out) when a copy could not be made.
@@ -214,6 +225,11 @@ private:
     MidiQueue<4, std::string*> notes;           // the export thread produces
     std::thread exporter;                       // service thread starts and joins it
     std::atomic<bool> export_busy {false};
+    std::thread relinker;                       // service thread starts and joins it (issue 90)
+    std::atomic<bool> relink_stop {false};
+    std::mutex relink_lock;
+    std::unique_ptr<Relinked> relinked;         // the relinker's answer, under relink_lock
+    void start_relink(Request& request);        // service thread
     void start_export(Request& request);        // service thread
     std::string root, folder, start, settings;  // service thread
     std::string own;                            // service thread: own_root()

@@ -14511,6 +14511,26 @@ void project_sample_copies() {
     CHECK(!samples_folder_made((top / "Moved" / "Song Samples").string()));
     std::ofstream(top / "Moved" / "Song Samples" / samples_folder_mark);
     CHECK(samples_folder_made((top / "Moved" / "Song Samples").string()));
+    // Moved before the project kept copies: looked for on the card by name; the folder names nearest the old place
+    // win, a dot folder is not looked in, a name found nowhere stays missing.
+    fs::create_directories(top / "Card" / "User" / "A");
+    fs::create_directories(top / "Card" / "Other");
+    fs::create_directories(top / "Card" / ".Trashes");
+    std::ofstream(top / "Card" / "Other" / "Kick.wav") << "RIFF";
+    std::ofstream(top / "Card" / "User" / "A" / "KICK.wav") << "RIFF";
+    std::ofstream(top / "Card" / ".Trashes" / "Snare.wav") << "RIFF";
+    Project old_one;
+    const std::string gone_kick = (top / "Card" / "Packs" / "A" / "Kick.wav").string(), gone_snare = (top / "Card" / "Packs" / "Snare.wav").string();
+    std::snprintf(old_one.samples.edit(0).path, sizeof(SampleRef::path), "%s", gone_kick.c_str());
+    std::snprintf(old_one.samples.edit(1).path, sizeof(SampleRef::path), "%s", gone_snare.c_str());
+    std::snprintf(old_one.samples.edit(2).path, sizeof(SampleRef::path), "%s", gone_kick.c_str());
+    std::snprintf(old_one.samples.edit(3).path, sizeof(SampleRef::path), "%s", "/gone/Strings.sfz"); // an instrument: not asked
+    const auto missing = missing_samples(old_one);
+    CHECK(missing.size() == 2 && missing[0] == gone_kick && missing[1] == gone_snare);
+    const auto found = find_moved_samples((top / "Card").string(), missing);
+    CHECK(found.size() == 1 && found[0].from == gone_kick && found[0].to == (top / "Card" / "User" / "A" / "KICK.wav").string());
+    std::atomic<bool> stop {true};
+    CHECK(find_moved_samples((top / "Card").string(), missing, &stop).empty());
     fs::remove_all(top);
     std::puts("project sample copies ok");
 }

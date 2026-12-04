@@ -6,7 +6,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Changed: read this first
 
-- **A project keeps its own copies of its samples** (#90), as the stock app does. Each save copies the samples the project plays into `<name> Samples` beside it, and the project plays those copies, so moving, renaming or deleting sample packs no longer breaks it. Rename, Move and Duplicate take the folder along. Instruments (`.sfz`, `.xpm`, `.sf2`) stay where they are. An older project takes its copies at its next save. See [A project's samples](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/projects-and-files.md#a-projects-samples).
+- **A project keeps its own copies of its samples** (#90), as the stock app does. Each save copies the samples the project plays into `<name> Samples` beside it, and the project plays those copies, so moving, renaming or deleting sample packs no longer breaks it. Rename, Move and Duplicate take the folder along. Instruments (`.sfz`, `.xpm`, `.sf2`) stay where they are. An older project whose samples moved finds them on the card by name when it opens, and takes its copies at its next save. See [A project's samples](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/projects-and-files.md#a-projects-samples).
 
 ## 0.12.0 (2026-12-03)
 

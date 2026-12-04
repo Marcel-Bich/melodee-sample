@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/model/project.h"
+#include <atomic>
 #include <cctype>
 #include <cstdio>
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
@@ -115,6 +117,71 @@ inline void samples_follow_project(Project& project, const std::string& from, co
         const std::string now = (after / fs::path(ref.path).filename()).string();
         if (now.size() < sizeof(SampleRef::path)) std::snprintf(project.samples.edit(n).path, sizeof(SampleRef::path), "%s", now.c_str());
     }
+}
+
+// Issue 90: a project opened with samples not where it names them, nor in its own folder (moved before it kept
+// copies): the files of those names looked for on the card. Each found file replaces the missing one.
+struct RelinkedSample {
+    std::string from, to;
+};
+
+// The sample files `project` names that are not on the card: plain files only (an instrument names files of its own).
+inline std::vector<std::string> missing_samples(const Project& project) {
+    std::vector<std::string> missing;
+    std::error_code e;
+    for (size_t n = 0; n < project.samples.size(); ++n) {
+        const auto& ref = project.samples[n];
+        if (!ref.used() || ref.instrument() || ref.path[0] != '/' || std::filesystem::exists(ref.path, e)) continue;
+        if (std::find(missing.begin(), missing.end(), ref.path) == missing.end()) missing.emplace_back(ref.path);
+    }
+    return missing;
+}
+
+// Each of `missing` looked for under `top` by its name, in any case. Of several files of that name, the one whose
+// folders match most of the missing file's last folders wins ("Packs/X/Kick.wav" moved to "User/X/Kick.wav": X
+// matches), then the shorter path. Dot folders and the system's own are not looked in; `stop` ends the walk early,
+// and it ends after `limit` entries.
+inline std::vector<RelinkedSample> find_moved_samples(const std::string& top, const std::vector<std::string>& missing,
+                                                     const std::atomic<bool>* stop = nullptr, size_t limit = 500000) {
+    namespace fs = std::filesystem;
+    auto lower = [](std::string s) { for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; };
+    std::unordered_map<std::string, std::vector<std::string>> found; // a wanted name (lower case): files of that name
+    for (const auto& m : missing) found.emplace(lower(fs::path(m).filename().string()), std::vector<std::string> {});
+    std::vector<RelinkedSample> out;
+    if (top.empty() || found.empty()) return out;
+    std::error_code e;
+    fs::recursive_directory_iterator walk(top, fs::directory_options::skip_permission_denied, e), end;
+    size_t seen = 0;
+    for (; !e && walk != end && seen < limit; walk.increment(e), ++seen) {
+        if (stop && stop->load(std::memory_order_relaxed)) return out;
+        const auto& path = walk->path();
+        const std::string name = path.filename().string();
+        std::error_code d;
+        if (walk->is_directory(d)) {
+            if (name.empty() || name[0] == '.' || name == "System Volume Information" || name == "LOST.DIR" || name == "$RECYCLE.BIN")
+                walk.disable_recursion_pending();
+            continue;
+        }
+        if (auto at = found.find(lower(name)); at != found.end() && path.string().size() < sizeof(SampleRef::path)) at->second.push_back(path.string());
+    }
+    for (const auto& m : missing) {
+        const fs::path gone(m);
+        const auto& files = found[lower(gone.filename().string())];
+        int best_score = -1;
+        std::string best;
+        for (const auto& f : files) {
+            int score = 0;
+            fs::path a = gone.parent_path(), b = fs::path(f).parent_path();
+            for (int k = 0; k < 4 && !a.filename().empty() && !b.filename().empty() && lower(a.filename().string()) == lower(b.filename().string()); ++k) {
+                ++score;
+                a = a.parent_path();
+                b = b.parent_path();
+            }
+            if (score > best_score || (score == best_score && f.size() < best.size())) { best_score = score; best = f; }
+        }
+        if (!best.empty()) out.push_back({m, best});
+    }
+    return out;
 }
 
 } // namespace melodee

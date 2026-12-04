@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/shell/project_samples.h"
 #include "melodee/engine/command.h"
 #include "melodee/model/sound_file.h"
 #include "melodee/engine/effect_info.h"
@@ -721,6 +722,9 @@ public:
     std::bitset<sample_slots> loading_instruments; // the project's sample slots that hold an instrument, a bit each (switch_to)
     uint32_t loading_moved = 0;       // when something last came in (ms)
     unsigned samples_to_load = sample_slots; // next sample slot to (re)load after a switch
+    // Issue 90: the files found on the card for samples the project opened without, named in their place and read;
+    // marked to save, so the next save copies them in. `asked`: how many were looked for.
+    void relink_samples(const std::vector<RelinkedSample>& found, unsigned asked);
     std::vector<uint16_t> slots_waiting;     // slots sample_slot() named while the library's queue was full: asked for again each pass
     // Roadmap P4 (docs/MIDI_TRACKS.md M4-M5): SysEx files read for MIDI tracks, waiting for MidiIo to send them; the
     // input each MIDI track was last told it plays, and when (sent again a second on, a track reload forgets it).

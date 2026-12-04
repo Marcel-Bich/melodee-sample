@@ -302,6 +302,8 @@ struct ProjectStore::StockOpen {
 ProjectStore::ProjectStore() = default;
 ProjectStore::~ProjectStore() {
     if (exporter.joinable()) exporter.join();
+    relink_stop.store(true);
+    if (relinker.joinable()) relinker.join();
     std::string* n;
     while (notes.pop(n)) delete n;
     Request* r;
@@ -332,6 +334,32 @@ void ProjectStore::export_mpc3(const std::string& path, std::vector<uint8_t> byt
 }
 void ProjectStore::export_live(const std::string& path, std::vector<uint8_t> bytes, const std::string& name) {
     push(new Request {Request::Kind::ExportLive, name, std::move(bytes), path});
+}
+void ProjectStore::relink(const std::string& project, std::vector<std::string> missing) {
+    auto* r = new Request {Request::Kind::Relink, project, {}};
+    r->missing = std::move(missing);
+    push(r);
+}
+std::unique_ptr<ProjectStore::Relinked> ProjectStore::take_relinked() {
+    std::lock_guard<std::mutex> guard(relink_lock);
+    return std::move(relinked);
+}
+// Issue 90: the card walked on a thread of its own (a card of many files takes a while); one still walking for an
+// earlier project ends first.
+void ProjectStore::start_relink(Request& r) {
+    relink_stop.store(true);
+    if (relinker.joinable()) relinker.join();
+    relink_stop.store(false);
+    if (root.empty() || r.missing.empty()) return;
+    relinker = std::thread([this, top = card_of(root), project = r.path, missing = std::move(r.missing)] {
+        auto answer = std::make_unique<Relinked>();
+        answer->project = project;
+        answer->missing = unsigned(missing.size());
+        answer->found = find_moved_samples(top, missing, &relink_stop);
+        if (relink_stop.load()) return;
+        std::lock_guard<std::mutex> guard(relink_lock);
+        relinked = std::move(answer);
+    });
 }
 std::unique_ptr<std::string> ProjectStore::take_note() {
     std::string* n = nullptr;
@@ -978,6 +1006,9 @@ void ProjectStore::run(Request& r) {
     }
     case Request::Kind::ExportMpc3: case Request::Kind::ExportLive:
         start_export(r);
+        return;
+    case Request::Kind::Relink:
+        start_relink(r);
         return;
     case Request::Kind::Load: {
         auto* l = new LoadedProject {r.path, {}, read_file(r.path), false, {}, {}, card_of(root)};

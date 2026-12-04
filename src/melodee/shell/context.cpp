@@ -2394,6 +2394,22 @@ int Context::sample_slot(const std::string& path, const std::string& name) {
     return free;
 }
 
+void Context::relink_samples(const std::vector<RelinkedSample>& found, unsigned asked) {
+    unsigned slots = 0;
+    for (const auto& r : found)
+        for (unsigned n = 0; n < sample_slots; ++n) {
+            if (!project.samples[n].used() || r.from != project.samples[n].path || r.to.size() >= sizeof(SampleRef::path)) continue;
+            std::snprintf(project.samples.edit(n).path, sizeof(SampleRef::path), "%s", r.to.c_str());
+            if (library && !library->load(n, r.to)) slots_waiting.push_back(uint16_t(n));
+            ++slots;
+        }
+    if (slots) dirty = true;
+    const unsigned left = asked > found.size() ? asked - unsigned(found.size()) : 0;
+    if (!found.empty()) notice(std::to_string(found.size()) + (found.size() == 1 ? " sample" : " samples") + " found on the card" +
+                               (left ? ", " + std::to_string(left) + " not" : std::string()));
+    else if (asked) notice(std::to_string(asked) + (asked == 1 ? " sample" : " samples") + " not found");
+}
+
 // Chop's slices of the region it holds, by its type. Manual starts as one
 // slice, the whole region, armed: pad 1 plays it and the pads tapped
 // meanwhile cut it (chop_tap()).

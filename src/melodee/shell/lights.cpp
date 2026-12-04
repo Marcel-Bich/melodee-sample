@@ -291,11 +291,14 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
                     context_.publish_jams();
                     if (loaded->stock && !loaded->note.empty()) context_.notice(loaded->note); // an MPC project's missing samples
+                    if (!loaded->stock) // issue 90: samples moved before it kept copies, looked for on the card
+                        if (auto missing = missing_samples(context_.project); !missing.empty()) store_->relink(loaded->path, std::move(missing));
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
             if (context_.kit_from == loaded->path && loaded->missing.empty()) context_.kit_from.clear(); // asked: kept for RESOLVE
         }
         if (auto note = store_->take_note()) context_.notice(*note); // an MPC 3 or Live Set export's outcome
+        if (auto relinked = store_->take_relinked(); relinked && relinked->project == context_.project_path) context_.relink_samples(relinked->found, relinked->missing);
         if (leave_after_save >= 0 && int(store_->saves()) >= leave_after_save && !(library_ && library_->loops_busy())) { // loop files too
             if (!off_after_save) leave.store(true);
             else if (!ui_.exit_saved) { ui_.exit_saved = true; off_saved_at = now; } // the sheet says it is saved, then off
