@@ -124,6 +124,10 @@ public:
     void take_screen_requests(std::vector<ScreenRequest>& out);
     void set_param_index(unsigned entry, uint32_t generation, int index, int value);
     uint32_t live_generation(unsigned entry) const; // the generation the entry's plug-in was loaded on, 0 none
+    // Every parameter's value 0..1 now (false: not open), and one's value as the plug-in shows it ("" none). Any
+    // thread but audio.
+    bool param_values(unsigned entry, std::vector<float>& out) const;
+    std::string param_text(unsigned entry, int index) const;
     std::string screen_notice();
     std::string screens() const;
     // Its skin (plugin/plugin_skin.h), null none; loaded with it and never changed after. Any thread.

@@ -20,6 +20,7 @@
 #include "melodee/plugin/vst2_bridge_instance.h"
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/xpl_preset.h"
+#include "melodee/shell/app_profile.h"
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include "melodee/plugin/screen_ids.h"
 #include <algorithm>
@@ -1118,6 +1119,26 @@ void PluginRack::set_param_index(unsigned entry, uint32_t generation, int index,
     h->poked.store(true, std::memory_order_release);
 }
 
+bool PluginRack::param_values(unsigned entry, std::vector<float>& out) const {
+    out.clear();
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready) return false;
+    for (auto* p : e.live->instance->getParameters()) out.push_back(p->getValue());
+    return true;
+}
+
+std::string PluginRack::param_text(unsigned entry, int index) const {
+    if (entry >= max_plugins) return {};
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready) return {};
+    const auto& params = e.live->instance->getParameters();
+    if (index < 0 || index >= params.size()) return {};
+    return params[index]->getText(params[index]->getValue(), 64).trim().toStdString();
+}
+
 uint32_t PluginRack::live_generation(unsigned entry) const {
     if (entry >= max_plugins) return 0;
     std::lock_guard<std::mutex> held(lock);
@@ -1548,7 +1569,9 @@ void PluginRack::load(const Job& job) {
     } else if (file.format == PluginFormat::Clap) {
         instance = ClapInstance::load(juce::File(library), job.id, rate, block, why);
     } else if (file.format == PluginFormat::Vst2) {
-        instance = Vst2Instance::load(juce::File(library), rate, block, why);
+        auto vst2 = Vst2Instance::load(juce::File(library), rate, block, why);
+        if (vst2 && stock_knob_fx()) vst2->useFxbState(true); // Purist: its state as the stock app's files keep it
+        instance = std::move(vst2);
     } else {
         auto bridged = Vst2BridgeInstance::load(juce::File(library), juce::File(plugin_support_folder() + "/bridge32"), rate, block, why);
         if (bridged) bridged->setProcessTimeout(bridge_block_ms);

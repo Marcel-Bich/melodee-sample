@@ -53,6 +53,11 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    // Its state as JUCE's VST2 host keeps one, an fxb ("CcnK"): a bank of its programs' parameters, or its bank chunk
+    // (sample-purist's Purist, whose projects keep a VST2 effect's state as the stock MPC Sample app writes it). Off,
+    // Melodee's own (vst2::state). setStateInformation() takes either.
+    void useFxbState (bool on) { fxbState = on; }
+
     // Opcodes the plug-in sent that this host does not answer, for the probe.
     juce::String unansweredHostOpcodes() const;
 
@@ -76,12 +81,15 @@ private:
     static intptr_t hostCallback (vst2::Effect*, int32_t opcode, int32_t index, intptr_t value, void* ptr, float opt);
     intptr_t dispatch (int32_t opcode, int32_t index = 0, intptr_t value = 0, void* ptr = nullptr, float opt = 0.0f) const;
     juce::String dispatchString (int32_t opcode, int32_t index = 0) const;
+    void writeFxb (juce::MemoryBlock&);
+    void readFxb (const juce::uint8* data, size_t size);
+    bool readFxbProgram (const juce::uint8* data, size_t size, size_t at);
 
     void* library;
     vst2::Effect* effect;
     juce::File file;
     juce::String name, vendor;
-    bool midiIn = false, active = false;
+    bool midiIn = false, active = false, fxbState = false;
     double rate;
     int block;
     vst2::TimeInfo timeInfo {};

@@ -391,6 +391,7 @@ void Context::plugins_tick(uint32_t at) {
     if (!plugins) return;
     if (library) plugins->set_card(library->card()); // the card's top folder, as the sample library found it
     split_shared_plugins();
+    if (stock_knob_fx()) stock_vst_tick(); // Purist's Knob FX on a card VST2 effect (phase 9)
     plugins->sync(project, plugins_asleep());
     delete_tick(*this); // the picker listed again once a plug-in is deleted (shell/delete_jobs.h)
     // The web page installed or deleted a plug-in: an open picker lists again, its cursor on the plug-in it was on.

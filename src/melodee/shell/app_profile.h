@@ -124,7 +124,9 @@ struct AppProfile {
     // kept as the project's insert on the drum track's submix (Project::stock_knob) and heard on the kit's pads that go
     // through it whether the mode is on or not; K1-K3 and Shift + K1-K3 its parameters on its knobs' 0..127 (on the list
     // page always, elsewhere while the mode is on); its pads the kit's routes through the submix (PadSound::stock_direct,
-    // all 128: with all on, a pad leaves that pad alone on; B2 all on), B3 the insert off.
+    // all 128: with all on, a pad leaves that pad alone on; B2 all on), B3 the insert off. Phase 9: the card's VST2
+    // effects after the 28 (core shell/stock_vst2.h), each played by the plug-in rack's entry Project::stock_knob names,
+    // a VST2 plug-in's state kept as JUCE's fxb (plugin/vst2_instance.h useFxbState) as the stock app's files keep it.
     bool stock_knob_fx = false;
     // The fader as the stock app's (sample-purist docs/PLAN.md, phase 8; shell/stock_fader.h): one target for the app,
     // Settings::stock_fader_target (the settings file's AC50FaderProperties.TargetMapping) on the selected pad, on or off

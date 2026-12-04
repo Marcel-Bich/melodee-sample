@@ -353,6 +353,9 @@ struct UiState {
     uint8_t comp_bank = 0;                                     // Compressor: the kit bank those pads show
     bool comp_pads = false;                                    // Compressor, Sidechain on a kit: the pads pick the key pad, not the track
     uint8_t knob_cursor = 0;                                   // Knob FX: the list's entry under the cursor (Push loads it)
+    // Knob FX on a card VST2 effect (sample-purist's Purist, phase 9): each knob's value as the plug-in shows it (K1-K3,
+    // then Shift + K1-K3), "" none.
+    std::array<std::array<char, 24>, 6> stock_vst_text {};
     // Plug-ins (docs/MELODEE.md): the picker's cursor and rows (copied in by the shell), what Push loads into (a
     // PLUGIN track's instrument, or a chain's slot), the plug-in in focus as the page shows it, and each entry's row.
     enum class PluginTarget : uint8_t { Instrument, Effect };

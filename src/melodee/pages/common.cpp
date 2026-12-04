@@ -896,7 +896,9 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
             const int at = stock_knob_param(k.fx, unsigned(b.id));
             const float v = at >= 0 ? k.values[size_t(at)] : 0.0f;
             c.label = stock_knob_label(k.fx, unsigned(b.id)); c.label_mixed = c.label;
-            c.value = juce::String(stock_knob_text(k.fx, unsigned(b.id), v)); c.fill = v;
+            c.value = stock_knob_is_vst2(k.fx) ? juce::String(s.ui.stock_vst_text[unsigned(b.id) % 6].data()) // the plug-in's own
+                                               : juce::String(stock_knob_text(k.fx, unsigned(b.id), v));
+            c.fill = v;
             break;
         }
         const auto& pi = effect_info(EffectKind(s.project.knob_fx.kind)).params[unsigned(b.id) % effect_params];

@@ -16,6 +16,7 @@
 #include "melodee/engine/sample_data.h"
 #include "melodee/shell/settings.h"
 #include "melodee/shell/stock_settings.h"
+#include "melodee/shell/stock_vst2.h"
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/ui/shades.h"
@@ -520,6 +521,7 @@ void ProjectStore::service(Hardware& hardware) {
         std::string found = projects_root(storage);
         const StorageSpace* card = first_card(storage);
         uint64_t free_bytes = card ? card->free_bytes : 0;
+        if (card && stock_knob_fx()) stock_vst2_scan(card->path); // the card's VST2 effects, before a project names one
         if (found != root) {
             root = found;
             own = own_root(storage);
@@ -717,7 +719,9 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     if (stock_sequencer()) stock_sequence_defaults(*project, *patterns, open->map); // a sequence not made yet, as the stock app shows it
     if (source != l.path) // read from the temp project: named after the project it stands for, untitled when none
         std::snprintf(project->name, sizeof(project->name), "%s", fs::path(l.path).stem().string().c_str());
-    l.bytes = save_project(*project, *patterns);
+    std::array<std::vector<uint8_t>, max_plugins> states; // a card VST2 effect's state, for its plug-in to open with
+    for (auto& [entry, state] : report.plugin_states) if (entry < max_plugins) states[entry] = std::move(state);
+    l.bytes = save_project(*project, *patterns, &states);
     open->baseline = l.bytes;
     l.empty_pads = stock_empty_pads(open->map);
     l.stock = true;
@@ -764,7 +768,8 @@ bool ProjectStore::save_stock(const Request& r) {
     auto before_patterns = std::make_unique<PatternBank>();
     auto after = std::make_unique<Project>();
     auto after_patterns = std::make_unique<PatternBank>();
-    if (!load_project(stock_open->baseline, *before, *before_patterns).empty() || !load_project(r.bytes, *after, *after_patterns).empty()) {
+    std::array<std::vector<uint8_t>, max_plugins> states; // the plug-ins' states now (a card VST2 effect's for its insert)
+    if (!load_project(stock_open->baseline, *before, *before_patterns).empty() || !load_project(r.bytes, *after, *after_patterns, nullptr, &states).empty()) {
         publish_message("Could not save");
         return false;
     }
@@ -776,7 +781,7 @@ bool ProjectStore::save_stock(const Request& r) {
         return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
     };
     save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, frames,
-                          [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm(), wav_seconds);
+                          [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm(), wav_seconds, &states);
     if (!fs::is_directory(data, error) && fs::create_directories(data, error)) fs::permissions(data, fs::perms(0755), error);
     error.clear();
     // Every sample the project lists, in its data folder under the name the list gives it: a WAV file put on a pad
@@ -895,7 +900,8 @@ void ProjectStore::run(Request& r) {
             auto before_patterns = std::make_unique<PatternBank>();
             auto after = std::make_unique<Project>();
             auto after_patterns = std::make_unique<PatternBank>();
-            if (!load_project(stock_open->baseline, *before, *before_patterns).empty() || !load_project(r.bytes, *after, *after_patterns).empty())
+            std::array<std::vector<uint8_t>, max_plugins> states;
+            if (!load_project(stock_open->baseline, *before, *before_patterns).empty() || !load_project(r.bytes, *after, *after_patterns, nullptr, &states).empty())
                 return;
             xpj::Document document = stock_open->document; // the project's own text and map stay for SAVE
             MpcProjectMap map = stock_open->map;
@@ -903,7 +909,7 @@ void ProjectStore::run(Request& r) {
             save_into_mpc_project(document, map, *before, *before_patterns, *after, *after_patterns, report, [](const std::string& path) {
                 WavReader reader;
                 return reader.open(path, 6 * 3600).empty() ? reader.frames() : 0u;
-            }, [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm(), wav_seconds);
+            }, [this](const std::string& path) { return stock_sample_name(path); }, stock_new_sequence_bpm(), wav_seconds, &states);
             write_temp(document, {}, report.copy);
         }();
         saved.fetch_add(1, std::memory_order_release); // written or not: an exit or an update waiting on it goes on
