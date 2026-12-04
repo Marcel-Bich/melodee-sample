@@ -3,6 +3,7 @@
 #pragma once
 #include "melodee/model/sound_file.h"
 #include "melodee/shell/mpc_project_save.h"
+#include "melodee/shell/project_samples.h"
 #include "melodee/shell/xpj_document.h"
 #include "melodee/shell/xpj_upgrade.h"
 #include "surface/midi.h"
@@ -86,6 +87,11 @@ public:
     void list(const std::string& folder);   // relative to the root; "" is the root
     // `from`: the file it was saved as before (Save As, freeze plan F2d): its Prints folder copied beside the new one.
     void save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from = "");
+    // Issue 90: a save that copies the samples in `collect` into the project's own folder (shell/project_samples.h)
+    // first, `bytes` naming the copies. A copy that cannot be made: `linked` (the project naming the files where they
+    // are) is written instead. `chops`: slices to write into a copy once made (Chop's, written this save).
+    void save_collected(const std::string& path, std::vector<uint8_t> bytes, std::vector<uint8_t> linked, std::vector<CollectedSample> collect,
+                        std::vector<std::pair<std::string, SampleChop>> chops, const std::string& from = "");
     void load(const std::string& path);
     void new_stock(); // stock_projects: the MPC's blank project, unsaved (shell/app_profile.h)
     // stock_projects: the open project as it is now (save_project's bytes) into the stock app's temp project
@@ -167,7 +173,15 @@ private:
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
         uint32_t serial = 0;   // SaveTemp: the opening the bytes were made from; Settle: 1 RESOLVE, 0 ABORT
+        // Save (issue 90): the samples copied in first, the project naming the files where they are if they cannot
+        // be, and slices for the copies (ProjectStore::save_collected).
+        std::vector<CollectedSample> collect = {};
+        std::vector<uint8_t> linked = {};
+        std::vector<std::pair<std::string, SampleChop>> chops = {};
     };
+    // Issue 90: the copies a save's project names made in its folder, the files no slot names taken out; false (and
+    // nothing taken out) when a copy could not be made.
+    bool collect_samples(const Request& r);
     void push(Request* request);
     void run(Request& request);
     void scan();

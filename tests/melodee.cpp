@@ -36,6 +36,7 @@
 #include "melodee/engine/dspreset.h"
 #include "melodee/shell/expansion_install.h"
 #include "melodee/shell/packs.h"
+#include "melodee/shell/project_samples.h"
 #include "melodee/engine/stream_pager.h"
 #include "melodee/shell/sample_cache.h"
 #include "melodee/engine/take_recorder.h"
@@ -14461,6 +14462,59 @@ void expansion_covers() {
 }
 
 
+// Issue 90: a project's samples copied into "<name> Samples" beside it, the file naming the copies; a copy found there
+// once the project moved; the open project's copies named where a rename took them.
+void project_sample_copies() {
+    namespace fs = std::filesystem;
+    const auto top = fs::temp_directory_path() / "melodee-collect-test";
+    fs::remove_all(top);
+    fs::create_directories(top / "Packs" / "A");
+    fs::create_directories(top / "Packs" / "B");
+    const std::string project_path = (top / "Song.mldp").string();
+    CHECK(project_samples_folder(project_path) == (top / "Song Samples").string());
+    Project project;
+    auto set = [&](unsigned slot, const std::string& path) { std::snprintf(project.samples.edit(slot).path, sizeof(SampleRef::path), "%s", path.c_str()); };
+    const std::string kick_a = (top / "Packs" / "A" / "Kick.wav").string(), kick_b = (top / "Packs" / "B" / "kick.wav").string();
+    set(0, kick_a);
+    set(1, kick_b);                           // another file of that name, in another case: numbered
+    set(2, kick_a);                           // the same file again: the same copy
+    set(3, "/card/Keys/Piano.sfz");           // an instrument stays where it is
+    set(4, (top / "Packs" / "A" / "Snare.wav").string()); // still being written: stays
+    set(5, (top / "Song Samples" / "Hat.wav").string());  // the project's own copy keeps its name
+    set(6, (top / "Packs" / "B" / "Hat.wav").string());   // so a file of that name from elsewhere is numbered
+    const auto plan = plan_collect(project, project_path, [](unsigned slot) { return slot == 4; });
+    auto to = [&](unsigned slot) { for (const auto& c : plan) if (c.slot == slot) return c.to; return std::string("-"); };
+    const fs::path folder = top / "Song Samples";
+    CHECK(plan.size() == 5);
+    CHECK(to(0) == (folder / "Kick.wav").string() && to(1) == (folder / "kick 2.wav").string() && to(2) == to(0));
+    CHECK(to(3) == "-" && to(4) == "-");
+    CHECK(to(5) == (folder / "Hat.wav").string() && to(6) == (folder / "Hat 2.wav").string());
+    // The file is written naming the copies; the open project plays on from the files it has.
+    name_copies(project, plan);
+    CHECK(std::string(project.samples[1].path) == to(1));
+    name_copies(project, plan, true);
+    CHECK(std::string(project.samples[1].path) == kick_b && std::string(project.samples[5].path) == to(5));
+    // Opened after it moved with its folder: a sample not where the file names it is played from its own folder.
+    fs::create_directories(top / "Moved" / "Song Samples");
+    std::ofstream(top / "Moved" / "Song Samples" / "Kick.wav") << "RIFF";
+    Project opened;
+    std::snprintf(opened.samples.edit(0).path, sizeof(SampleRef::path), "%s", to(0).c_str());
+    std::snprintf(opened.samples.edit(1).path, sizeof(SampleRef::path), "%s", to(1).c_str()); // no copy anywhere: stays
+    CHECK(samples_in_project_now(opened, (top / "Moved" / "Song.mldp").string()));
+    CHECK(std::string(opened.samples[0].path) == (top / "Moved" / "Song Samples" / "Kick.wav").string());
+    CHECK(std::string(opened.samples[1].path) == to(1));
+    // Renamed while open: its copies named in the folder's new place, a file elsewhere left as it is.
+    set(7, to(0));
+    samples_follow_project(project, project_path, (top / "Tune.mldp").string());
+    CHECK(std::string(project.samples[7].path) == (top / "Tune Samples" / "Kick.wav").string() && std::string(project.samples[0].path) == kick_a);
+    // Only a folder Melodee made counts as its own.
+    CHECK(!samples_folder_made((top / "Moved" / "Song Samples").string()));
+    std::ofstream(top / "Moved" / "Song Samples" / samples_folder_mark);
+    CHECK(samples_folder_made((top / "Moved" / "Song Samples").string()));
+    fs::remove_all(top);
+    std::puts("project sample copies ok");
+}
+
 // The stock app's sequencer cards (app_profile stock_sequencer, shell/stock_seq.h): Sequence mode's K1-K3 and their Shift
 // row, Step Edit's velocity, Time Correct's Q, Shift and Swing, each at the stock app's CC mapping; Step Edit's fader.
 void stock_sequencer_cards() {
@@ -14507,6 +14561,7 @@ void stock_sequencer_cards() {
 int main() {
     pad_tuner_maths();
     expansion_covers();
+    project_sample_copies();
     stock_sequencer_cards();
     step_sound_cards();
     browse_trim_sheet();

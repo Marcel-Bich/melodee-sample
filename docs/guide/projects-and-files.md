@@ -109,7 +109,8 @@ factory demos and kits.
 
 Their sheet has Load and Load kit. Load opens a copy. The stock project is
 not changed. **SAVE AS** on the Project page makes a Melodee project
-(`.mldp`) that plays the samples from where they are.
+(`.mldp`) with its own copies of the samples (see [A project's
+samples](#a-projects-samples)).
 
 - Each Drum track becomes a kit track. Each sequence becomes that numbered
   pattern, with its tempo. A sequence's name becomes its name on
@@ -134,12 +135,35 @@ not changed. **SAVE AS** on the Project page makes a Melodee project
   group, envelope, loop, Warp, filter, and pads with several layers.
 - Not carried over: Pad FX, insert effects and sends.
 
+## A project's samples
+
+Each save copies the samples the project plays into a folder beside it,
+`<name> Samples`, as the stock app does. The project then plays those
+copies. Moving, renaming or deleting the sample packs on the card does not
+change the project.
+
+- A sample with the name of another one already in the folder is copied as
+  `<name> 2`.
+- A file already copied is copied again only when the file it came from has
+  changed since.
+- A sample no pad uses any more is taken out of the folder at the next save.
+- Instruments (`.sfz`, `.xpm`, `.sf2` and the rest) are not copied. They
+  name other files of their own, so the project plays them from where they
+  are.
+- A sample still being written (a recording or a resample) is copied at the
+  next save.
+- When a sample cannot be copied (the card is full), the message says how
+  many. The project is then saved naming the samples where they are.
+
+The folder goes with the project: **Rename**, **Move** and **Duplicate**
+take it along, and deleting the project deletes it. A folder of that name
+made on a computer is never emptied or deleted.
+
 ## A new card
 
-A project plays its samples from where they are on the card. It keeps no
-copies. To move to a new card, copy the folders from the old card to the new
-one with the same names, for example `Melodee/Projects`, `Melodee/Samples`
-and `Melodee/Plugins`. Projects and bank files then find their samples and
+To move to a new card, copy the folders from the old card to the new one
+with the same names, for example `Melodee/Projects`, `Melodee/Samples` and
+`Melodee/Plugins`. Projects and bank files then find their samples and
 plug-ins at the same place on the new card.
 
 ## SD card access

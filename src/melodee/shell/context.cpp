@@ -10,6 +10,7 @@
 #include "melodee/shell/mod_jobs.h"
 #include "melodee/shell/midi_track_jobs.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/project_samples.h"
 #include "melodee/shell/motion_cursor.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/free_length.h"
@@ -105,7 +106,22 @@ void Context::save_project_to(const std::string& path) {
     const std::string from = project_path.empty() ? audio_staging_from : project_path;
     auto bytes = melodee::save_project(project, patterns, &states, &prints);
     write_jams(bytes, jams); // jam capture: the jams kept (a JAMS section)
-    store->save(path, bytes, from);
+    if (app_profile().stock_projects) store->save(path, bytes, from);
+    else { // issue 90: the file names the project's own copies of its samples (shell/project_samples.h), made first
+        auto plan = plan_collect(project, path, [this](unsigned slot) {
+            for (const auto& f : pending_files) if (f.slot == int(slot)) return true; // still being written: the next save
+            return false;
+        });
+        std::vector<std::pair<std::string, SampleChop>> chops;
+        for (const auto& [slot, chop] : chops_due)
+            for (const auto& c : plan) if (c.slot == slot && c.from != c.to) chops.emplace_back(c.to, chop);
+        chops_due.clear();
+        name_copies(project, plan);
+        auto collected = melodee::save_project(project, patterns, &states, &prints);
+        name_copies(project, plan, true); // the open project plays on from the files it has
+        write_jams(collected, jams);
+        store->save_collected(path, std::move(collected), std::move(bytes), std::move(plan), std::move(chops), from);
+    }
     if (project_path.empty() && !audio_staging_from.empty()) audio_sent_path = path; // its takes play on from where they are
     project_path = path;
     dirty = false;
@@ -1536,6 +1552,7 @@ void Context::finish_name() {
             if (name_path == project_path) {
                 auto p = std::filesystem::path(name_path);
                 project_path = (p.parent_path() / (text + p.extension().string())).string();
+                samples_follow_project(project, name_path, project_path); // issue 90: its samples folder went with it
             }
             store->list(project_folder);
         }

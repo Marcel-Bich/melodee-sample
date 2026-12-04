@@ -19,6 +19,7 @@
 #include "melodee/model/slice_hits.h"
 #include "melodee/shell/autosave.h"
 #include "melodee/shell/card_paths.h"
+#include "melodee/shell/project_samples.h"
 #include "melodee/shell/sampler_map.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
@@ -271,6 +272,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             } else if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints).empty()) {
                 for (auto& t : project->tracks) upgrade_params(t.engine, version, t.params); // older files: pad expression at its defaults
                 samples_on_card_now(*project, loaded->card); // saved on another card: its files at the same place on this one
+                if (!loaded->imported) samples_in_project_now(*project, loaded->path); // issue 90: from its own folder, moved with it
                 if (!context_.kit_from.empty() && context_.kit_from == loaded->path) // Load Kit: only its kit, onto the selected track
                     context_.load_kit(*project, std::filesystem::path(loaded->path).stem().string());
                 else if (loaded->imported) { // not saved yet: the .xpj stays as it is (its takes wait beside the projects)
@@ -322,7 +324,10 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         ProjectStore::View v;
         store_->view(v);
         context_.user_sounds = std::move(v.sounds);
-        if (!v.moved_from.empty() && v.moved_from == context_.project_path) context_.project_path = v.moved_to; // the open project followed its file
+        if (!v.moved_from.empty() && v.moved_from == context_.project_path) { // the open project followed its file
+            context_.project_path = v.moved_to;
+            samples_follow_project(context_.project, v.moved_from, v.moved_to); // issue 90: and its samples folder
+        }
     }
     ui_.user_sound_count = uint16_t(context_.user_sound_count(project_->tracks[ui_.track].engine));
     // Melodee's settings, once the card's file has been read.
