@@ -22,6 +22,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 // Melodee on sample-base (docs/MELODEE.md). This class only hands each
@@ -63,6 +64,12 @@ private:
     melodee::SampleLibrary library; // service thread: files on the card
     melodee::ProjectStore store;    // service thread: projects on the card
     melodee::InputRoute input_route; // service thread: Input Config's source on the hardware, USB-C in, the speaker
+    // While the USB-C port is a USB host, what the computer would record goes to the audio device on it instead
+    // (base's UsbAudioOutput on "host"): started and stopped on the service thread, fed by the audio thread.
+    UsbAudioOutput host_out;
+    std::atomic<bool> host_out_live {false};
+    bool host_out_on = false; // service thread
+    void follow_usb_host(Hardware& hardware); // service thread
     melodee::PluginRack plugins;     // its own thread: the plug-ins the project uses (freed before the engine host)
     melodee::PrintEngine printer;    // its own thread: prints (freeze plan F2a), stopped before the rack and library go
     // System (round 2): how the machine is doing, read on the service thread (each core every half second, the
@@ -74,6 +81,7 @@ private:
         std::atomic<bool> card {false};
         std::atomic<uint64_t> card_free {0}, card_total {0};
         std::atomic<unsigned> usb_devices {0};
+        std::mutex usb_lock; std::string usb_device; // the first device's name; the lock is never the audio thread's
     } machine;
     std::vector<CpuTimes> cpu_before; // service thread: the last reading of each core
     uint32_t machine_at = 0, card_at = 0, usb_at = 0; // service thread: when they were read

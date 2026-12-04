@@ -13,7 +13,7 @@ struct Hardware;
 // The hardware behind Input Config's source (parity phase 6), and the
 // Looper's loops that take a hardware input of their own, on the service
 // thread: the ADC route (the mic or the rear line inputs, never both; a loop's
-// pick wins over Input Config's), USB-C audio from a computer (opened only
+// pick wins over Input Config's), USB-C audio from a computer or, while the port is a USB host, from the audio device on it (opened only
 // while a USB source is chosen, by Input Config or a loop; nothing streams
 // until the computer plays) and the built-in
 // speaker, which plays while neither headphones nor line out is plugged in
@@ -47,8 +47,9 @@ public:
     void want(InputSource source, bool mute_speaker, unsigned loops = 0) {
         wanted.store(uint16_t(unsigned(source) | (mute_speaker ? 0x80u : 0u) | (loops & 7u) << 8), std::memory_order_relaxed);
     }
-    // Service thread, every pass (and on a jack change): routes, USB-C, the speaker.
-    void service(Hardware& hardware, bool plugged);
+    // Service thread, every pass (and on a jack change): routes, USB-C, the speaker. `usb_host`: the USB-C port is a
+    // USB host, so a USB source reads the audio device on it instead of a computer.
+    void service(Hardware& hardware, bool plugged, bool usb_host = false);
     // Audio thread: this block from USB-C (interleaved stereo, `frames` <= 128),
     // or nullptr while no USB source is chosen.
     const float* usb_block(unsigned frames);
@@ -73,7 +74,8 @@ private:
     std::atomic<uint16_t> wanted {uint16_t(InputSource::Rear)};
     std::atomic<bool> usb_live {false}, quieted {false}, plugged_now {false};
     std::atomic<int> speaker {-1}; // as last set: 1 on, 0 off, -1 not touched
-    int routed = -1;               // the InputSource and loop needs routed, -1 none yet
+    int routed = -1;               // the InputSource, loop needs and port role routed, -1 none yet
+    const char* usb_target = "";   // what `usb` was started on: "auto" (a computer) or "host" (a device on the port)
     float block[2 * 128] {};
     std::atomic<int64_t> sent_ns {0};
     std::atomic<unsigned> rate_now {48000};

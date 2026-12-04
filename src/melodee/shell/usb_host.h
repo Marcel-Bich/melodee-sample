@@ -28,6 +28,8 @@ public:
     void want(bool host) { wanted.store(host ? 1 : 0); }
     // Service thread: switches the port when a role was asked for; None when nothing was.
     Answer service();
+    // Any thread: the port is a USB host now (the last switch made it one).
+    bool host() const { return is_host.load(std::memory_order_relaxed); }
 
     // "OK on" (USB host), "OK off" (device) or "OK otg"; "ERR ..." when the role cannot be read.
     std::string usb_host_status();
@@ -41,6 +43,7 @@ public:
 
 private:
     std::atomic<int8_t> wanted {-1}; // -1 nothing asked, 0 off, 1 on
+    std::atomic<bool> is_host {false};
     std::mutex transition;           // one switch at a time
     std::string gadget;              // the configfs gadget bound to the port when it last became a host
 

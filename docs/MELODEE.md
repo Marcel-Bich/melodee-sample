@@ -3048,6 +3048,11 @@ and Melodee's:
   SYSTEM page USB HOST row (shell/usb_host.h). `on` and `off` only ask:
   the service thread switches the port and the row follows its answer.
   While the port is a host, SSH over USB-C is gone; `off` brings it back.
+  A USB audio device on the port (snd-usb-audio, base's
+  `find_usb_host_pcm()`) is Input Config's USB source while the port is a
+  host (InputRoute starts USB-C in on "host" instead of "auto"), and plays
+  the USB mix (MelodeeApp's `host_out`, base's UsbAudioOutput on "host").
+  Its MIDI ports come in as any USB MIDI device's.
 - `melodee-midi [usb] HEX...`: one message into the input path, as if from
   the External (or USB) port. `melodee-midi panic`: MIDI Config's MIDI
   Panic.

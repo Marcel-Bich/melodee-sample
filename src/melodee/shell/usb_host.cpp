@@ -108,8 +108,10 @@ UsbHost::Answer UsbHost::service() {
     int8_t w = wanted.exchange(-1);
     if (w < 0) return None;
     std::string ret = usb_host_set(w ? "on" : "off");
+    bool now_host = read_usb_mode() == "on";
+    is_host.store(now_host, std::memory_order_relaxed);
     if (ret.rfind("OK ", 0) == 0) return w ? HostOn : HostOff;
-    return read_usb_mode() == "on" ? FailedOn : FailedOff;
+    return now_host ? FailedOn : FailedOff;
 }
 
 std::string UsbHost::read_usb_mode() {

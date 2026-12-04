@@ -376,8 +376,12 @@ void machine_draw(Paint& p, const Snapshot& s) {
     p.text(cursor ? "<  >" : "", vx + 80, y + 2, 60, 18, plain(colour::dim, type::small));
     // DEVICES: how many devices are on the port, hubs not counted
     y += row_h;
-    p.text(m.usb_devices == 0 ? juce::String("None") : juce::String(m.usb_devices),
-        vx, y + 2, 120, 18, plain(colour::sec, type::body));
+    // the first one's name, and how many more
+    juce::String devices = m.usb_devices == 0 ? juce::String("None") : juce::String(m.usb_device);
+    if (m.usb_devices > 1) devices += " +" + juce::String(m.usb_devices - 1);
+    auto device_style = plain(m.usb_devices ? colour::text : colour::sec, type::body);
+    float device_w = right - vx;
+    p.text(devices, vx, y + 2, device_w, 18, p.fit(devices, device_style, device_w, type::floor));
 }
 
 void credits_draw(Paint& p) {

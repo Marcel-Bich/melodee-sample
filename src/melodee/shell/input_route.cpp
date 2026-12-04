@@ -9,12 +9,12 @@
 
 namespace melodee {
 
-void InputRoute::service(Hardware& hardware, bool plugged) {
+void InputRoute::service(Hardware& hardware, bool plugged, bool usb_host) {
     uint16_t want_now = wanted.load(std::memory_order_relaxed);
     auto source = InputSource((want_now & 0x7f) % unsigned(InputSource::Count));
     bool mute = want_now & 0x80;
     unsigned loops = want_now >> 8 & 7u;
-    int key = int(source) | int(loops) << 8;
+    int key = int(source) | int(loops) << 8 | (usb_host ? 1 << 12 : 0);
     if (key != routed) {
         bool usb_wanted = from_usb(source) || (loops & need_usb);
         // A loop or MIDI track on the rear inputs or the mic routes the ADC to it (the rear inputs first).
@@ -23,7 +23,10 @@ void InputRoute::service(Hardware& hardware, bool plugged) {
         if (!usb_wanted) { usb_live.store(false, std::memory_order_release); usb.stop(); }
         if (hardware.mixer.available() && !hardware.mixer.input(adc)) hardware.mixer.input("off");
         if (usb_wanted) {
-            if (usb.state() == UsbStreamState::Stopped) usb.start("auto");
+            // A computer over USB-C, or while the port is a USB host the audio device on it (shell/usb_host.h).
+            const char* target = usb_host ? "host" : "auto";
+            if (usb.state() == UsbStreamState::Stopped || usb_target != target) { usb_live.store(false, std::memory_order_release); usb.start(target); }
+            usb_target = target;
             usb_live.store(true, std::memory_order_release);
         }
         routed = key;

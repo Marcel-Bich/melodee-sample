@@ -153,6 +153,7 @@ struct Snapshot {
         std::array<float, track_count> track_load {}; // each track's share of a block (roadmap P2), as render_load
         unsigned pdc_frames = 0;             // roadmap P4: what plug-in delay compensation holds everything back by
         unsigned usb_devices = 0;            // number of connected USB devices
+        std::string usb_device;              // the first one's name (its product string, or vendor:product)
     } machine;
     std::array<float, modulator_count> mod_values {}; // roadmap P4: each modulator's value now (EngineHost::modulator_value)
     // Freeze plan F2c: each track's freeze (FRZN) and prints kept (PRNT records), the print engine's job as far as it

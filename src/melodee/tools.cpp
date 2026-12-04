@@ -2674,7 +2674,7 @@ const Preview previews[] {
          m.cores = 4; m.core_load = {{38, 52, 30, 44}}; m.render_load = 0.31f;
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 21'400'000'000ull;
          m.plugins = 3; m.plugins_load = 0.22f;
-         m.usb_devices = 2;
+         m.usb_devices = 2; m.usb_device = "FM-1";
      }},
     {"abouttrouble", [](Shell&, Snapshot& s) { // a core near full, a dropout, the card late twice, no plug-ins
          s.ui.page = PageId::System; s.playing = true;
