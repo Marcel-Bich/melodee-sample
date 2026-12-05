@@ -14578,7 +14578,47 @@ void stock_sequencer_cards() {
     std::puts("stock sequencer cards ok");
 }
 
+// A chain of sequences (shell/chain_jobs.cpp sequence_chain_tick): the next sequence is launched for the bar line in
+// the last bar of the one playing, read from EngineHost::ticks() between audio blocks, as the UI thread reads it. A
+// read on the bar line before the audio thread has played it is not in the last bar yet: the launch must not take
+// that bar line (4-bar drums cut to 3 bars, then 1).
+void sequence_chain_bar_line() {
+    auto project = std::make_unique<Project>();
+    auto bank = std::make_unique<PatternBank>();
+    project->tempo = 1000;
+    project->tracks[0].engine = EngineKind::Sampler;
+    const uint32_t bar = 4 * ticks_per_quarter, length = 4 * bar;
+    bank->at[0][0].length = length;
+    bank->at[0][0].events.push_back(Event {});
+    auto host = std::make_unique<EngineHost>();
+    host->load(*project, *bank);
+    host->send({Command::Type::Play});
+    std::vector<int32_t> buffer(256);
+    uint32_t chain_from = 0, last_start = 0;
+    unsigned launches = 0, restarts = 0, off_pass = 0, read_on_line = 0;
+    for (unsigned b = 0; b < 120000; ++b) { // 144 bars: 36 sequences of 4 bars
+        host->render(buffer.data(), 128, 1);
+        const uint32_t ticks = host->ticks();
+        read_on_line += ticks % bar == 0;
+        const uint32_t end = chain_from + length;
+        if (sequence_chain_due(ticks, end, bar)) {
+            host->send({Command::Type::Pattern, 0, uint8_t(LaunchAt::NextBar), 0, 0});
+            chain_from = end;
+            ++launches;
+        }
+        if (const uint32_t start = host->start_of(0); start != last_start) {
+            ++restarts;
+            off_pass += (start - last_start) % length != 0 || start % bar != 0;
+            last_start = start;
+        }
+    }
+    CHECK(read_on_line > 0); // the reads met bar lines still to be played
+    CHECK(launches >= 32 && restarts + 1 >= launches && off_pass == 0);
+    CHECK(!sequence_chain_due(3 * bar, 4 * bar, bar) && sequence_chain_due(3 * bar + 1, 4 * bar, bar));
+}
+
 int main() {
+    sequence_chain_bar_line();
     pad_tuner_maths();
     expansion_covers();
     project_sample_copies();

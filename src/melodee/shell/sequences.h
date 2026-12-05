@@ -57,6 +57,11 @@ inline unsigned own_patterns(const Project& project, const UiState& ui, int& fir
     return count;
 }
 
+// A chain of sequences: whether the sequence ending on tick `end` is in its last bar, so the next is launched for the
+// bar line. `ticks` is EngineHost::ticks(), the ticks played: the tick it names is still to come. At `end - bar` the
+// bar line has not been played, and a launch for the next bar would take that one, a bar early.
+inline bool sequence_chain_due(uint32_t ticks, uint32_t end, uint32_t bar) { return ticks + bar > end; }
+
 // Sequence n launched: which tracks it can move (a used track it keeps a pattern or off for).
 inline bool sequence_takes(const Track& track) { return track.used(); }
 // The length an empty kept pattern of sequence n takes when the sequence is launched: the selected track's kept

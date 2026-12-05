@@ -66,7 +66,7 @@ void Context::sequence_chain_tick(unsigned t, uint32_t bar) {
     uint32_t length = sequence_length(project, patterns, t, scene, bar);
     length = std::max(bar, (length + bar - 1) / bar * bar);
     const uint32_t end = chain_from[t] + length;
-    if (ticks + bar < end) return; // not in its last bar yet
+    if (!sequence_chain_due(ticks, end, bar)) return; // not in its last bar yet
     chaining = true;
     launch_scene(tr.chain_ahead(1), true); // every track, its tempo with it
     chaining = false;
