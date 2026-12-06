@@ -28,6 +28,8 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Playhead behind the sound** (#128). The playhead on a sample's waveform trailed what was heard. It now allows for the time the screen takes to draw and send a frame.
 - **MPC One Clip Matrix projects** (#96). A project saved in Clip Matrix mode opened with its kits only. Each Clip Matrix row now opens as a sequence with its name, and its clips in it: audio clips as takes on an audio track, drum and keygroup clips as patterns, each at its own length. Tracks on AIR plug-ins are still left out.
 - **Follow stretched drum hits** (#43). With **FOLLOW** on, a kit's drum hits that ring on (a tom, a cymbal) were stretched to the tempo as if they were loops. Now only samples with a steady beat follow; to fit another pad, set its Warp.
+- **Knob FX took a plug-in's knobs** (#130). With Knob FX on, **K1**-**K3** on a plug-in's own full page turned the Knob FX effect. They now turn the plug-in's parameters there, and are Knob FX's again when you leave the page.
+- **Soft key labels** (#120). With Sequences Off, **B1** on Roll, Motion and MOD reads **PATTERNS**, as it does on Patterns. On Song, **SHIFT** shows **JAMS** before any jam is kept. Labels no longer move up when you go to a page with page dots. On Patterns, **SHIFT** + **K1** reads **STEPS** and shows the length in sixteenths, so it no longer looks the same as **K1**.
 - **Shift + encoder changed a knob's value** (#119). After a knob was turned, **SHIFT** + encoder fine-edited that knob's value, also on another page and on Sequences, where it should set the sequence's colour. It now fine-edits only a knob turned on the page you are on, and on Sequences always sets the colour.
 
 ## 0.12.0 (2026-12-03)
