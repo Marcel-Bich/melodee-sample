@@ -444,6 +444,12 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         }
         uint32_t length = free_shown(s.pattern, s.ui.column_ticks); // a Free pattern: the take's length (0 Free)
         if (!length) { c.value = "Free"; break; }
+        if (b.kind == Kind::PatternSteps) { // Shift + K1: the length in sixteenths, its own name so it reads apart from K1 (issue 120)
+            c.label = which + "STEPS"; c.label_mixed = which + "Steps";
+            unsigned steps = (length + sixteenth_ticks - 1) / sixteenth_ticks;
+            c.value = juce::String(steps); c.unit = "/16";
+            break;
+        }
         if (length % bar && length % sixteenth_ticks == 0) { c.value = juce::String(length / sixteenth_ticks) + "/16"; break; }
         if (length % bar) { c.value = juce::String((length + s.pattern.q() - 1) / s.pattern.q()); c.unit = "steps"; break; }
         unsigned bars = length / bar;
@@ -1174,6 +1180,7 @@ void mix_soft(Context& c, int key) {
     if (next != c.ui.page) c.open(next);
 }
 
+const char* seq_b1_key(const Snapshot& s) { return sequences_on(s.ui) ? "SEQUENCES" : "PATTERNS"; }
 const char* motion_key(const Snapshot& s) { return motion_shown(s.ui, s.pattern) ? "MOTION" : ""; }
 
 void seq_hub_soft(Context& c, int key) {

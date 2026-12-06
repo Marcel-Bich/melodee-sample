@@ -120,7 +120,7 @@ void draw_clip(Paint& p, const Snapshot& s, const Clip& clip, float y, unsigned 
 
 // B1-B3 follow what is under the cursor; with Shift, the clip's second jobs.
 SoftKeys keys_of(const Snapshot& s, const Clip* clip, juce::Colour c) {
-    if (s.ui.shift) return {{s.ui.jam_count || s.ui.jam_logging ? "JAMS" : "", clip ? "MOTION" : "", clip ? "OWN PATTERN" : ""}, -1, c};
+    if (s.ui.shift) return {{"JAMS", clip ? "MOTION" : "", clip ? "OWN PATTERN" : ""}, -1, c};
     if (clip) return {{"EXPORT", clip->muted ? "UNMUTE" : "MUTE", "DUPLICATE"}, -1, c};
     return {{"EXPORT", "", s.project.tracks[s.ui.track].used() ? "PLACE" : ""}, -1, c};
 }

@@ -62,9 +62,9 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(pill(Icon::Motion, juce::String(unsigned(lanes.size())) + (lanes.size() == 1 ? " LANE" : " LANES")));
     }
     h.right.push_back(tag_of(s, s.ui.track));
-    SoftKeys keys {{"SEQUENCES", "ROLL", "MOTION"}, 2, c};
+    SoftKeys keys {{seq_b1_key(s), "ROLL", "MOTION"}, 2, c};
     if (mod_shown(s.ui)) { keys.dots[2] = 3; keys.dot_at[2] = 0; } // B3's cycle: MOTION, MOD, MACRO (pages/mod_page.cpp)
-    if (s.ui.shift) keys = SoftKeys {{"SEQUENCES", "ROLL", "DRAW"}, drawing ? 2 : -1, c}; // Shift + B3: draw mode, lit while on
+    if (s.ui.shift) keys = SoftKeys {{seq_b1_key(s), "ROLL", "DRAW"}, drawing ? 2 : -1, c}; // Shift + B3: draw mode, lit while on
     frame(p, s, keys, h);
 
     if (lanes.empty()) { // nothing recorded: a glyph and two words, no cards

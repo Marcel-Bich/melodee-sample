@@ -131,6 +131,7 @@ unsigned key_pages(const Snapshot& s, unsigned key, std::array<juce::String, 6>&
 ui::SoftKeys mix_keys(const Snapshot& s); // the MIX hub's row (shell/mix_hub.h): TRACKS SENDS FX, the page's lit
 void mix_soft(Context& c, int key);       // and where its keys go
 void seq_hub_soft(Context& c, int key); // the SEQUENCE hub's row: B1-B3 open SEQUENCES, ROLL, MOTION
+const char* seq_b1_key(const Snapshot& s); // the SEQ hub's B1 label: SEQUENCES, or PATTERNS with Sequences Off (issue 120)
 const char* motion_key(const Snapshot& s); // B3's label there: MOTION, or none when Basic leaves it out (shell/features.h)
 
 } // namespace melodee

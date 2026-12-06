@@ -429,8 +429,8 @@ In both modes:
   Press it again to untie.
 - **SHIFT** + **B3** (**INSERT**) puts an empty step at the caret and moves
   the rest later. The last step's notes fall off the end.
-- Otherwise **SHIFT** + **K1**–**K3** set the pattern length, Q and time
-  signature.
+- Otherwise **SHIFT** + **K1**–**K3** set the pattern length in sixteenths
+  (the **STEPS** card, up to 64), Q and time signature.
 - **−** / **+** change the octave (on a kit, the bank).
 - Encoder push, **SEQ** or **SHIFT** + **SEQ** go back to Sequences,
   Patterns, Roll or Motion, whichever was open last on the track.
