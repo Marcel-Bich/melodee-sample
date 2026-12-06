@@ -124,7 +124,7 @@ Push the encoder to put every track back. The pads light as the cells.
 | **PAD BANK** | Pattern bank A–H. The bank LEDs show it. |
 | **−** / **+** | Select the previous / next track. |
 | **K1** | Pattern length: Free, 1 to 16 bars one bar at a time, then 24, 32, 48, 64, 96 and 128 bars. **Free** is there for an empty pattern: the first take sets the length (see [Free length](#free-length)). **SHIFT**: the length in 16th notes, 1 to 64 (up to four bars of 4/4). The card shows a length that is not whole bars as 16ths: **7/16**. Notes past a shorter length are kept and play again when the pattern is longer. |
-| **K2** | Grid (Q): 1/4 to 1/64, with triplets. **SHIFT**: time signature. |
+| **K2** | Grid (Q): 1/4 to 1/64, with triplets. **SHIFT**: time signature: the project's, or with a tempo for each pattern the selected pattern's own (see [Tempo](#tempo)). |
 | **K3** | Swing (50–75 %). **SHIFT**: the track's speed, ×1/64 to ×4 (see [Track speed](tracks.md#track-speed)). The metronome level is on [Tempo](#tempo). |
 | **SHIFT** + **LOOP** | The track's direction: **FWD**, **REV** or **RND** in turn (see [Track direction](tracks.md#track-direction)). |
 | **SHIFT** + **B1** | **SEQUENCE**: the tempo and name of the sequence in hand. |
@@ -764,6 +764,12 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
 - The encoder changes the tempo by 0.1 BPM, **−** / **+** by 1 BPM.
 - Push the encoder to switch between one tempo for the project and a tempo
   for each pattern.
+- With a tempo for each pattern, each pattern can also have its own time
+  signature: **SHIFT** + **K2** on Patterns sets it for the selected pattern
+  number on every track (the card reads **P3 TIME SIG**). The pattern
+  launched last sets the metronome's beats and bars. A pattern you never set
+  plays in the project's time signature, and the Song counts its bars in the
+  project's.
 
 Each tempo change is one undo step: a turn of **K1** or the encoder, or a
 press of **B1**, **B3**, **−** / **+** or **TAP TEMPO**.

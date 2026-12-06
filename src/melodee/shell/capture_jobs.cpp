@@ -39,7 +39,7 @@ void Context::keep_played(unsigned t, int k, int velocity, bool down) {
 void Context::capture() {
     const auto& set = ui.settings;
     CaptureAsk ask;
-    ask.bar = std::max(1u, project.bar_ticks());
+    ask.bar = std::max(1u, project.bar_ticks(ui.lead_pattern)); // the bars played (issue 93)
     ask.bars = set.capture_bars;
     ask.grid = set.capture_quantise == 0 ? 1 : set.capture_quantise == 1 ? sixteenth_ticks : 2 * sixteenth_ticks;
     ask.tick_ms = 60000.0 / (std::max(tempo_now(), 300u) / 10.0) / ticks_per_quarter;

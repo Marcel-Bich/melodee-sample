@@ -603,7 +603,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         double beat_frames = dsp::model_rate * 600.0 / std::max(1u, s.tempo);
         unsigned beats = pad.beats ? pad.beats : unsigned(std::max(1L, std::lround((end - start) / beat_frames)));
         beats = std::min(beats, max_pad_beats);
-        unsigned per_bar = std::max(1u, s.project.bar_ticks() / std::max(1u, s.project.beat_ticks()));
+        unsigned per_bar = std::max(1u, s.project.bar_ticks(s.track().pattern) / std::max(1u, s.project.beat_ticks(s.track().pattern)));
         auto x_of = [&](double frame) { return wx + ww * float((frame / frames - from) / (to - from)); };
         float xs = x_of(start), xe = x_of(end);
         for (unsigned b = 0; b <= beats; ++b) {
@@ -817,7 +817,7 @@ void cc_picture(Paint& p, const Snapshot& s) {
 // one), then the input's level, left over right.
 constexpr float take_x = px + 6, take_w = pw - 12, take_y = top + 22;
 void take_frame(Paint& p, const Snapshot& s, float h) {
-    const unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
+    const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
     p.fill(take_x, take_y, take_w, h, colour::panel, 3);
     const unsigned every = bars <= 8 ? 1 : bars <= 16 ? 2 : 4;
     for (unsigned b = 0; b < bars; ++b) {
@@ -860,10 +860,10 @@ void region_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         float at = take_x + take_w * float(s.position % std::max<uint32_t>(s.pattern.length, 1)) / std::max<uint32_t>(s.pattern.length, 1);
         p.fill(at, take_y - 2, 1, h + 4, colour::text);
     }
-    const unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
+    const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
     juce::String what = juce::String(bars) + (bars == 1 ? " BAR" : " BARS") + juce::String::fromUTF8(" \xc2\xb7 ") + "TAKE " + juce::String(r.take);
     if (page.kind == StageKind::Warp) { // its beats at its BPM, and whether it keeps to the tempo
-        const unsigned beat = std::max(1u, s.project.beat_ticks()), ticks = unsigned(frames_to_ticks(r.frames, r.warp ? r.tempo : s.tempo));
+        const unsigned beat = std::max(1u, s.project.beat_ticks(s.track().pattern)), ticks = unsigned(frames_to_ticks(r.frames, r.warp ? r.tempo : s.tempo));
         const float w = take_span(s, r);
         if (ticks / beat <= 128)
             for (unsigned b = 0; b * beat <= ticks; ++b) {
@@ -920,7 +920,7 @@ void input_picture(Paint& p, const Snapshot& s) {
         if (level > 0) p.fill(px, sy, pw * level, 3, c, 1.5f);
     }
     if (running) {
-        const unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, (length + bar - 1) / bar);
+        const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (length + bar - 1) / bar);
         juce::String where = "BAR " + juce::String(std::min(bars, s.position % length / bar + 1)) + " OF " + juce::String(bars);
         auto style = plain(colour::rec, type::small, Weight::Bold);
         float ww = p.width(where, style);
@@ -996,7 +996,7 @@ void frozen_picture(Paint& p, const Snapshot& s) {
     const auto& sketch = s.sketches[t][live];
     const bool printed = f.plays(live) && s.print_peaks_known && (!s.playing || ((s.printing_tracks >> t) & 1)); // stopped: what will play
     const float x = 12, w = zone::width - 24, y = top + 16, h = 74;
-    unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, unsigned((sketch.length + bar - 1) / bar));
+    unsigned bar = std::max(1u, s.project.bar_ticks(live)), bars = std::max(1u, unsigned((sketch.length + bar - 1) / bar));
     unsigned every = bars <= 8 ? 1 : bars <= 16 ? 2 : bars <= 32 ? 4 : 8; // bar numbers a label's room apart
     p.fill(x, y, w, h, colour::quiet, 4);
     for (unsigned k = 0; k < bars; ++k) {
@@ -1168,7 +1168,7 @@ void draw(Paint& p, const Snapshot& s) {
         const auto& panel = s.ui.plugin_panel;
         h.left.push_back(pill(Icon::Chip, juce::String(panel.load / 10) + " %", panel.load > 700 ? colour::amber : colour::mid));
     } else if (t.is_audio() && t.used()) { // freeze plan F3: the pattern in hand and its bars; red armed, filled recording
-        const unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
+        const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
         juce::String name = "P" + juce::String(t.pattern + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars)
                           + (bars == 1 ? " BAR" : " BARS");
         const bool mine = s.ui.audio_rec_track == int(s.ui.track % track_count);

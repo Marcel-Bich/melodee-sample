@@ -21,7 +21,7 @@ using namespace ui;
 
 namespace {
 juce::String bars_text(const Snapshot& s, uint32_t length) {
-    unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, unsigned((length + bar - 1) / bar));
+    unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, unsigned((length + bar - 1) / bar));
     return juce::String(bars) + (bars == 1 ? " bar" : " bars");
 }
 

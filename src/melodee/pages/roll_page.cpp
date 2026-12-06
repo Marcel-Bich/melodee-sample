@@ -55,7 +55,7 @@ enum SheetRow : uint8_t { RowAccent, RowSlide, RowTie, RowDelete, sheet_rows };
 bool black(int key) { return (0x54A >> (key % 12)) & 1; } // C#, D#, F#, G#, A#
 
 juce::String where(const Snapshot& s, uint32_t tick) {
-    return juce::String(roll_position(tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q()));
+    return juce::String(roll_position(tick, s.project.bar_ticks(s.track().pattern), s.project.beat_ticks(s.track().pattern), s.pattern.q()));
 }
 
 void draw(Paint& p, const Snapshot& s) {
@@ -66,7 +66,7 @@ void draw(Paint& p, const Snapshot& s) {
     roll_follow(pattern, ui, lane); // the view onto the cursor, even when it came from another page
     auto c = colour_of(s);
     unsigned q = pattern.q(), cursor = roll_cursor(pattern, ui), first = roll_first(pattern, ui);
-    unsigned bar = s.project.bar_ticks(), beat = s.project.beat_ticks();
+    unsigned bar = s.project.bar_ticks(s.track().pattern), beat = s.project.beat_ticks(s.track().pattern);
     const unsigned columns = roll_view_steps(pattern, ui); // Shift + K3's zoom: 16 until one is set
     const float column = view_width / float(columns);
     uint32_t from = first * q, to = (first + columns) * q, at_tick = roll_tick(pattern, ui, lane);

@@ -159,8 +159,8 @@ bool Shell::light_show_pass(SurfaceLights& lights, uint32_t now) {
     ShowClock clock;
     clock.now = now;
     clock.playing = host.playing();
-    clock.bar_beats = std::max(1u, unsigned(project_->time_signature().beats));
-    if (clock.playing) clock.beats = double(host.ticks()) / std::max(1u, project_->beat_ticks());
+    clock.bar_beats = std::max(1u, unsigned(project_->time_signature(ui_.lead_pattern).beats));
+    if (clock.playing) clock.beats = double(host.ticks()) / std::max(1u, project_->beat_ticks(ui_.lead_pattern));
     else clock.beats = double(now) * tempo_now.load(std::memory_order_relaxed) / 600000.0; // tenths of a BPM
     clock.meters = meter_reads.at(now, false, [&](unsigned side) { return host.out_level(side); });
     clock.level = {host.out_level(0), host.out_level(1)};
@@ -473,7 +473,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             }
             sheet_now.store(ui_.sheet_open ? 1 : 0, std::memory_order_relaxed);
         }
-        auto sig = project_->time_signature();
+        auto sig = project_->time_signature(t.pattern);
         signature_now.store(sig.beats * 100u + sig.unit, std::memory_order_relaxed);
         pad_sample.store(pad.sample, std::memory_order_relaxed);
         { // phase 4: the last pad's Sample Mode switches, gain, link and filter; 16 Levels' type
@@ -722,7 +722,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     if (ui.rec_armed || (ui.recording && host.count_in())) set(B::SeqRecord, (now / 250) % 2 ? L::Bright : L::Dim);
     else on(B::SeqRecord, ui.recording);
     // Tap Tempo flashes on the beat while playing.
-    unsigned beat = project.beat_ticks();
+    unsigned beat = project.beat_ticks(ui.lead_pattern); // the beats in play (issue 93)
     on(B::TapTempo, ui.settings.tap_light && playing && ticks % beat < beat / 3); // Settings > LIGHTS > Tap Tempo light
     on(B::Mute, ui.mute_mode());           // bright while mute mode is on, latched or held
     on(B::PadBank, tracks_on_pads(ui) || ui.page == PageId::Mixer); // held, a track copy under way, or the mixer: the pads pick tracks

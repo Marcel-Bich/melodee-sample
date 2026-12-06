@@ -56,7 +56,7 @@ void punch_draw(Paint& p, const Snapshot& s) {
     // pattern's ticks at the track's speed. Until KEEP only the live punches sound, and the bar draws the take only in
     // the pass it is played; the key's LED says one waits.
     const auto& pattern = s.pattern;
-    uint32_t length = std::max<uint32_t>(pattern.length, 1), bar = std::max(1u, s.project.bar_ticks());
+    uint32_t length = std::max<uint32_t>(pattern.length, 1), bar = std::max(1u, s.project.bar_ticks(s.track().pattern));
     int pos = s.playing ? s.positions[s.ui.track % track_count] : -1;
     uint32_t b0 = pos >= 0 ? uint32_t(pos) / bar * bar : 0;
     Speed sp = speed_of(s.track().speed);
@@ -112,7 +112,7 @@ void punch_draw(Paint& p, const Snapshot& s) {
     constexpr float sx = zone::pad, sy = zone::picture_y + 3, sw = zone::width - 2 * zone::pad, sh = 50, lw = 68;
     constexpr float bx = sx + lw, bw = sw - lw;
     p.fill(bx, sy, bw, sh, colour::quiet, 3);
-    unsigned beats = std::max(1u, bar / std::max(1u, s.project.beat_ticks()));
+    unsigned beats = std::max(1u, bar / std::max(1u, s.project.beat_ticks(s.track().pattern)));
     for (unsigned k = 1; k < beats; ++k) p.fill(bx + bw * k / beats - 0.75f, sy, 1.5f, sh, colour::bg);
     if (b0 + bar > length) { float end = bx + bw * float(length - b0) / bar; p.fill(end, sy, bx + bw - end, sh, colour::bg.withAlpha(0.5f), 3); } // past the end
     float rh = sh / float(std::max<size_t>(3, rows.size())), span_h = std::max(6.0f, rh - 7);

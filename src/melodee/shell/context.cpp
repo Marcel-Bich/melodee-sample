@@ -902,7 +902,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::PatternSteps: set_length(uint32_t(value) * sixteenth_ticks); break; // issue 27: 5/16, 7/16 ..
     case Kind::PatternLength: // below 1 bar: Free (shell/free_length.h)
         if (value < 0) set_free();
-        else set_length(pattern_lengths[unsigned(value) % pattern_length_count] * project.bar_ticks());
+        else set_length(pattern_lengths[unsigned(value) % pattern_length_count] * project.bar_ticks(track().pattern));
         break;
     case Kind::TimeSignature: set_signature(unsigned(value)); break;
     case Kind::TcShift:
@@ -928,7 +928,7 @@ void Context::apply(const Binding& b, int value) {
         break;
     case Kind::SongZoom: ui.song_zoom = uint8_t(value); break;
     case Kind::RollZoom: { // Roll's Shift + K3: the view's width, then the view onto the cursor again
-        const auto stops = roll_zoom_stops(pattern(), project.bar_ticks(), project.beat_ticks());
+        const auto stops = roll_zoom_stops(pattern(), project.bar_ticks(track().pattern), project.beat_ticks(track().pattern));
         ui.roll_span[ui.track % track_count] = stops[size_t(std::clamp(value, 0, int(stops.size()) - 1))];
         roll_follow(pattern(), ui, roll_lane(t));
         break;
@@ -2222,7 +2222,7 @@ void Context::redo() {
 
 void Context::set_length(uint32_t ticks) {
     auto& p = pattern();
-    ticks = std::clamp<uint32_t>(ticks, 1, project.max_length());
+    ticks = std::clamp<uint32_t>(ticks, 1, project.max_length(track().pattern));
     stop_growing(ui.track, track().pattern);
     if (p.length == ticks && !p.free) return;
     p.length = ticks;
@@ -2234,7 +2234,7 @@ void Context::set_length(uint32_t ticks) {
 // until a take sets its length (shell/free_length.h).
 void Context::set_free() {
     auto& p = pattern();
-    unsigned bar = std::max(project.bar_ticks(), 1u);
+    unsigned bar = std::max(project.bar_ticks(track().pattern), 1u);
     if (!free_offered(p, column_fit(project, patterns, ui.track).length)) return;
     if (p.free && p.length == bar) return;
     p.free = true;
@@ -2263,7 +2263,7 @@ void Context::start_free(unsigned t, unsigned p, bool song) {
         if (host.playing()) send({Type::Rebase, uint8_t(t), uint8_t(p), uint16_t(fit.track)});
         return;
     }
-    pat.length = std::max(project.bar_ticks(), 1u);
+    pat.length = std::max(project.bar_ticks(p), 1u);
     pat.fit_lanes();
     sync_pattern(t, p);
     free_take.track = int(t); free_take.pattern = int(p);
@@ -2279,7 +2279,7 @@ void Context::end_free() {
     free_take = {};
     unsigned t = unsigned(take.track) % track_count, p = unsigned(take.pattern) % pattern_count;
     auto& pat = patterns.at[t][p];
-    unsigned bar = std::max(project.bar_ticks(), 1u);
+    unsigned bar = std::max(project.bar_ticks(p), 1u);
     if (pat.empty() && pat.motion.empty()) {
         pat.free = true;
         pat.length = bar;
@@ -2292,10 +2292,10 @@ void Context::end_free() {
             int at = host.position_of(t);
             if (at >= 0) position = uint32_t(at);
         }
-        free_close(pat, free_end(position, bar, ticks_per_quarter / 2, project.max_length()));
+        free_close(pat, free_end(position, bar, ticks_per_quarter / 2, project.max_length(p)));
         sync_pattern(t, p);
     }
-    unsigned bars = pattern_bars(project, pat);
+    unsigned bars = pattern_bars(project, pat, p);
     notice("P" + std::to_string(p + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
 }
 
@@ -2311,7 +2311,7 @@ void Context::free_tick() {
     int at = host.position_of(t);
     if (at < 0) return;
     auto& pat = patterns.at[t][p];
-    uint32_t bar = std::max(project.bar_ticks(), 1u), most = project.max_length(), position = uint32_t(at);
+    uint32_t bar = std::max(project.bar_ticks(p), 1u), most = project.max_length(p), position = uint32_t(at);
     if (!free_take.rebased) { // from the top of the bar playing, then its pattern grows ahead of it
         send({Type::Rebase, uint8_t(t), uint8_t(p), uint16_t(0xffff)});
         free_take.rebased = true;
@@ -2332,23 +2332,33 @@ void Context::set_division(Division division) {
     sync_pattern(ui.track, track().pattern);
 }
 
-// Every pattern shares the time signature; one of whole bars keeps its bar count.
+// The project's time signature, or under BPM per pattern (issue 93) the pattern in hand's own (its number on every
+// track). A pattern of whole bars that changes signature keeps its bar count.
 void Context::set_signature(unsigned index) {
     index %= time_signature_count;
-    if (index == project.signature) return;
-    unsigned before = project.bar_ticks();
-    project.signature = uint8_t(index);
-    unsigned after = project.bar_ticks();
-    for (unsigned t = 0; t < track_count; ++t)
-        for (unsigned p = 0; p < pattern_count; ++p) {
+    const unsigned n = track().pattern % pattern_count;
+    if (index == project.signature_index(n)) return;
+    std::array<unsigned, pattern_count> before {};
+    for (unsigned p = 0; p < pattern_count; ++p) before[p] = project.bar_ticks(p);
+    if (project.seq_tempo) {
+        project.pattern_signature[n] = uint8_t(index + 1);
+        send({Type::PatternSignature, 0, 0, uint16_t(n), int16_t(index + 1)});
+    } else {
+        project.signature = uint8_t(index);
+        send({Type::Signature, 0, 0, uint16_t(project.beat_ticks()), int16_t(project.bar_ticks())});
+    }
+    for (unsigned p = 0; p < pattern_count; ++p) {
+        const unsigned after = project.bar_ticks(p);
+        if (after == before[p]) continue;
+        for (unsigned t = 0; t < track_count; ++t) {
             auto& pattern = patterns.at[t][p];
-            if (pattern.length % before) continue;
-            pattern.length = std::min<uint32_t>(pattern.length / before * after, project.max_length());
+            if (pattern.length % before[p]) continue;
+            pattern.length = std::min<uint32_t>(pattern.length / before[p] * after, project.max_length(p));
             sync_pattern(t, p);
         }
-    send({Type::Signature, 0, 0, uint16_t(project.beat_ticks()), int16_t(after)});
-    auto sig = project.time_signature();
-    notice("Time signature " + std::to_string(sig.beats) + "/" + std::to_string(sig.unit));
+    }
+    auto sig = project.time_signature(n);
+    notice((project.seq_tempo ? "P" + std::to_string(n + 1) + " time signature " : std::string("Time signature ")) + std::to_string(sig.beats) + "/" + std::to_string(sig.unit));
 }
 
 // A tempo change is one undo step: the wheel's and K1's turns join it until a press or two seconds still.
@@ -2371,7 +2381,7 @@ void Context::set_seq_tempo(bool on) {
 // the track plays it, at its speed.
 void Context::locate(int way) {
     const auto& p = pattern();
-    unsigned step = ui.shift ? (stock_sequencer() ? 10u : p.q()) : project.beat_ticks(); // the stock app's Shift: 10 ticks
+    unsigned step = ui.shift ? (stock_sequencer() ? 10u : p.q()) : project.beat_ticks(track().pattern); // the stock app's Shift: 10 ticks
     uint32_t from = host.playing() ? uint32_t(written_ticks(host.ticks(), track().speed)) : ui.locate;
     int64_t at = int64_t(from / step * step) + int64_t(way) * step;
     ui.locate = uint32_t(std::max<int64_t>(at, 0)) % std::max<uint32_t>(p.length, 1);
@@ -2559,7 +2569,7 @@ unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank)
         if (target < pattern_count) {
             const uint32_t region = ui.slices.end(ui.slices.count - 1, frames) - ui.slices.start[0];
             const double per_frame = slice_ticks_per_frame(parent, t.params[sampler::Follow] != 0, region, project.tempo_of(target));
-            const Pattern made = slice_pattern(ui.slices, frames, keys, per_frame, project.bar_ticks(), project.max_length());
+            const Pattern made = slice_pattern(ui.slices, frames, keys, per_frame, project.bar_ticks(target), project.max_length(target));
             edit.pattern = int16_t(target);
             edit.pattern_before = std::make_unique<Pattern>(slots[target]);
             slots[target].length = made.length;
@@ -2568,7 +2578,7 @@ unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank)
             edit.pattern_after = std::make_unique<Pattern>(slots[target]);
             sync_pattern(ui.track, target);
             if (target != t.pattern % pattern_count) { edit.pattern_was = int16_t(t.pattern % pattern_count); pick(ui.track, target, LaunchAt::NextBar); }
-            const unsigned bars = made.length / std::max(1u, project.bar_ticks());
+            const unsigned bars = made.length / std::max(1u, project.bar_ticks(target));
             said += (said.empty() ? "" : "; ") + std::string("P") + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
                     (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
         } else said += (said.empty() ? "" : "; ") + std::string("No empty pattern for the slices");
@@ -2810,7 +2820,7 @@ void Context::toggle_reverse() {
 }
 
 void Context::double_length() {
-    if (pattern().length * 2 > project.max_length()) { notice("Double Seq: " + std::to_string(max_bars) + " bars at most"); return; }
+    if (pattern().length * 2 > project.max_length(track().pattern)) { notice("Double Seq: " + std::to_string(max_bars) + " bars at most"); return; }
     edit_pattern(ui.track, track().pattern, "Double Seq", [&] { double_notes(); });
     notice("Double Seq");
 }
@@ -2818,7 +2828,7 @@ void Context::double_length() {
 void Context::double_notes() {
     auto& p = pattern();
     bool copy = ui.settings.double_copies;
-    if (!double_pattern(p, project.max_length(), copy)) return; // its motion too (Settings' Empty: the new half bare)
+    if (!double_pattern(p, project.max_length(track().pattern), copy)) return; // its motion too (Settings' Empty: the new half bare)
     stop_growing(ui.track, track().pattern);
     p.free = false; // a length set by hand
     sync_pattern(ui.track, track().pattern);

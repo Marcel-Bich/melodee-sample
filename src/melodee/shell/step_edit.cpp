@@ -199,7 +199,7 @@ void erase_event(Context& c) {
 bool grow_to_step(Context& c, unsigned step) {
     auto& ui = c.ui;
     auto& p = c.pattern();
-    uint32_t length = spare_length(c.project, p, step);
+    uint32_t length = spare_length(c.project, p, step, c.track().pattern);
     if (!length) return false;
     c.stop_growing(ui.track, c.track().pattern); // a Free take's growing ends with a length set by hand
     p.length = length;
@@ -209,7 +209,7 @@ bool grow_to_step(Context& c, unsigned step) {
     ui.spare_step = -1;
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
     ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));
-    unsigned bars = pattern_bars(c.project, p);
+    unsigned bars = pattern_bars(c.project, p, c.track().pattern);
     c.notice("P" + std::to_string(c.track().pattern % pattern_count + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
     return true;
 }
@@ -220,7 +220,7 @@ unsigned caret_of(const Pattern& p, const UiState& ui) { return edit_caret(ui, p
 // else round the pattern either way.
 void caret_to(Context& c, int step) {
     const auto& p = c.pattern();
-    int steps = int(p.steps()), end = int(spare_end(c.project, p));
+    int steps = int(p.steps()), end = int(spare_end(c.project, p, c.track().pattern));
     auto& ui = c.ui;
     ui.spare_step = -1;
     ui.step_event = 0;

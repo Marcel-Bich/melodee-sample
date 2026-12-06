@@ -261,9 +261,10 @@ unsigned page_chain(const Project& project, const UiState& ui);
 constexpr unsigned pattern_lengths[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 24, 32, 48, 64, 96, 128};
 constexpr unsigned pattern_step_max = 64;
 constexpr unsigned pattern_length_count = sizeof(pattern_lengths) / sizeof(pattern_lengths[0]);
-// A pattern's length in whole bars of the project's signature, rounded up.
-inline unsigned pattern_bars(const Project& project, const Pattern& pattern) {
-    return std::max(1u, unsigned((pattern.length + project.bar_ticks() - 1) / project.bar_ticks()));
+// A pattern's length in whole bars of its signature (pattern number n's, issue 93), rounded up.
+inline unsigned pattern_bars(const Project& project, const Pattern& pattern, unsigned n) {
+    const unsigned bar = std::max(1u, project.bar_ticks(n));
+    return std::max(1u, unsigned((pattern.length + bar - 1) / bar));
 }
 // K1's pattern length card: 1, 2, 3 .. 16, 24 .. 128 bars by index, and -1 Free below them on an empty pattern whose sequence
 // has no notes on another track (shell/free_length.h). A Free pattern shows the length a take on it would get.

@@ -433,7 +433,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value));
         break;
     case Kind::PatternSteps: case Kind::PatternLength: { // by the bar; a length not whole bars in sixteenths (issue 27), else steps of Q
-        unsigned bar = std::max(s.project.bar_ticks(), 1u);
+        unsigned bar = std::max(s.project.bar_ticks(s.track().pattern), 1u);
         juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " "; // the pattern it belongs to
         c.label = which + "LENGTH"; c.label_mixed = which + "Length"; // mixed case where capitals don't fit (P128)
         if (s.ui.free_growing) { // Free length: the bars the take has reached, growing (shell/free_length.h)
@@ -453,7 +453,12 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::Division: c.label = "P" + juce::String(s.track().pattern % pattern_count + 1) + " Q"; c.value = division_name(Division(b.value)); break;
     case Kind::TimeSignature: {
         auto sig = time_signatures[unsigned(b.value) % time_signature_count];
-        c.label = "TIME SIG"; c.value = juce::String(sig.beats) + "/" + juce::String(sig.unit);
+        c.label = "TIME SIG";
+        if (s.project.seq_tempo) { // issue 93: the pattern in hand's own
+            juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " ";
+            c.label = which + "TIME SIG"; c.label_mixed = which + "Time sig";
+        }
+        c.value = juce::String(sig.beats) + "/" + juce::String(sig.unit);
         break;
     }
     case Kind::TcShift:
@@ -538,8 +543,9 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     }
     case Kind::SongZoom: c.label = "ZOOM"; c.value = juce::String(song_zooms[b.value]); c.unit = "bars"; break;
     case Kind::RollZoom: { // Roll's Shift + K3: the view's width
-        const auto stops = roll_zoom_stops(s.pattern, s.project.bar_ticks(), s.project.beat_ticks());
-        const auto name = roll_zoom_name(s.pattern, stops[size_t(std::clamp(b.value, 0, int(stops.size()) - 1))], s.project.bar_ticks(), s.project.beat_ticks());
+        const unsigned bar = s.project.bar_ticks(s.track().pattern), beat = s.project.beat_ticks(s.track().pattern);
+        const auto stops = roll_zoom_stops(s.pattern, bar, beat);
+        const auto name = roll_zoom_name(s.pattern, stops[size_t(std::clamp(b.value, 0, int(stops.size()) - 1))], bar, beat);
         c.label = "ZOOM"; c.value = juce::String(name.value); c.unit = juce::String(name.unit);
         break;
     }

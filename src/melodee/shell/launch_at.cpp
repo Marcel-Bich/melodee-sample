@@ -29,9 +29,10 @@ LaunchAt Context::hand_launch(bool sequence) const {
 }
 
 uint32_t Context::launch_tick(LaunchAt at, unsigned t) const {
-    const uint32_t bar = std::max(1u, project.bar_ticks()), now = host.ticks();
+    const uint32_t now = host.ticks();
     if (!host.playing()) return now;
-    if (host.song_playing()) return song_launch_bar(at, t) * bar;
+    if (host.song_playing()) return song_launch_bar(at, t) * std::max(1u, project.bar_ticks());
+    const uint32_t bar = std::max(1u, project.bar_ticks(ui.lead_pattern)); // the bars in play (issue 93)
     uint32_t longest = 0, end = 0;
     for (unsigned k = 0; k < track_count && at != LaunchAt::NextBar; ++k) {
         if (at == LaunchAt::PatternEnd && k != t % track_count) continue;
@@ -65,7 +66,7 @@ unsigned Context::song_launch_bar(LaunchAt at, unsigned t) const {
 
 std::string Context::launch_wait(LaunchAt at, unsigned t) const {
     if (!host.playing()) return "";
-    const uint32_t bar = std::max(1u, project.bar_ticks());
+    const uint32_t bar = std::max(1u, host.song_playing() ? project.bar_ticks() : project.bar_ticks(ui.lead_pattern));
     const uint32_t bars = launch_tick(at, t) / bar - host.ticks() / bar; // bar lines from here to it
     return bars > 1 ? ", in " + std::to_string(bars) + " bars" : ", next bar";
 }

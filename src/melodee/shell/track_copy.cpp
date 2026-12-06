@@ -143,7 +143,7 @@ void clear_track(Context& c, unsigned t) {
     auto next = std::make_unique<TrackState>();
     next->track.mix = c.project.tracks[t].mix; // the strip stays, and its colour (issue 69)
     next->track.colour = c.project.tracks[t].colour;
-    for (auto& p : next->patterns) p.length = c.project.bar_ticks();
+    for (unsigned n = 0; n < pattern_count; ++n) next->patterns[n].length = c.project.bar_ticks(n);
     restore_track(c, t, *next);
     edit.track_after = std::move(next);
     c.notice(name + " cleared");

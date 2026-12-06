@@ -349,8 +349,9 @@ Binding nudge_card(const Pattern& pattern, const Event& e) {
 
 // Roll's Shift + K3 ZOOM: a stop of roll_zoom_stops(), the one nearest the view now.
 Binding roll_zoom_card(const Project& project, const UiState& ui, const Pattern& pattern) {
-    const unsigned stops = unsigned(roll_zoom_stops(pattern, project.bar_ticks(), project.beat_ticks()).size());
-    return {Kind::RollZoom, 0, 0, int(stops) - 1, int(roll_zoom_stop(pattern, ui, project.bar_ticks(), project.beat_ticks()))};
+    const unsigned n = project.tracks[ui.track % track_count].pattern, bar = project.bar_ticks(n), beat = project.beat_ticks(n);
+    const unsigned stops = unsigned(roll_zoom_stops(pattern, bar, beat).size());
+    return {Kind::RollZoom, 0, 0, int(stops) - 1, int(roll_zoom_stop(pattern, ui, bar, beat))};
 }
 
 // The kit pad value a card turns (model/pad_params.h), -1 for any other card.
@@ -884,7 +885,7 @@ std::array<Binding, 3> project_key(const Project& project, Binding third = {}) {
 } // namespace
 
 Binding length_card(const Project& project, const UiState& ui, const Pattern& pattern) {
-    uint32_t shown = free_shown(pattern, ui.column_ticks), bar = std::max(project.bar_ticks(), 1u);
+    uint32_t shown = free_shown(pattern, ui.column_ticks), bar = std::max(project.bar_ticks(project.tracks[ui.track % track_count].pattern), 1u);
     int low = free_offered(pattern, ui.column_ticks) ? -1 : 0, top = int(pattern_length_count) - 1;
     if (!shown) return Binding {Kind::PatternLength, 0, low, top, -1};
     unsigned bars = std::max(1u, unsigned((shown + bar - 1) / bar)), index = 0;
@@ -950,7 +951,7 @@ std::array<Binding, 3> pattern_shift_cards(const Project& project, const UiState
     const auto& track = project.tracks[ui.track % track_count];
     const Binding speed = track.used() ? Binding {Kind::TrackSpeed, int(ui.track % track_count), 0, int(speed_count) - 1, track.speed % int(speed_count)} : Binding {};
     return {Binding {Kind::PatternSteps, 0, 1, int(pattern_step_max), int(steps)},
-            Binding {Kind::TimeSignature, 0, 0, int(melodee_signature_count) - 1, project.signature},
+            Binding {Kind::TimeSignature, 0, 0, int(melodee_signature_count) - 1, int(project.signature_index(track.pattern))},
             speed}; // the track's playback speed (roadmap P1; since the mixer, here: the click level is on Tempo)
 }
 } // namespace
@@ -1025,7 +1026,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         }
         return {length_card(project, ui, pattern),
                 Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)},
-                Binding {Kind::TimeSignature, 0, 0, int(melodee_signature_count) - 1, project.signature}};
+                Binding {Kind::TimeSignature, 0, 0, int(melodee_signature_count) - 1, int(project.signature_index(track.pattern))}};
     }
     case PageId::Roll: { // Shift + K1 NUDGE (round 2): the note in focus off its grid line; the TRIG row: Shift + K2 a kit pad's pitch ramp
         int at = roll_focus(pattern, ui, roll_lane(track));

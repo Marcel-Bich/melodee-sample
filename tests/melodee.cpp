@@ -2979,6 +2979,12 @@ void timing() {
         Pattern seven; seven.length = 7 * sixteenth_ticks; seven.free = false; // 7/16 against a bar on another track
         CHECK(page_bindings(project, ui, seven, true)[0].value == 7 && pattern_lengths[page_bindings(project, ui, seven, false)[0].value] == 1);
         CHECK(shifted[1].kind == Binding::Kind::TimeSignature && shifted[1].value == int(common_time));
+        project.seq_tempo = true; project.pattern_signature[0] = 13; // issue 93: P1 in 7/8 under BPM per pattern
+        CHECK(page_bindings(project, ui, five, true)[1].value == 12 && project.bar_ticks(0) == 7 * ticks_per_quarter / 2
+              && project.bar_ticks(1) == 4 * ticks_per_quarter && project.beat_ticks(0) == ticks_per_quarter / 2);
+        project.seq_tempo = false; // off: every pattern in the project's
+        CHECK(project.bar_ticks(0) == 4 * ticks_per_quarter && page_bindings(project, ui, five, true)[1].value == int(common_time));
+        project.pattern_signature[0] = 0;
         project.tracks[0].engine = EngineKind::Sampler; // a used track: its speed on Shift + K3 since the mixer (the click level is on Tempo)
         CHECK(page_bindings(project, ui, five, true)[2].kind == Binding::Kind::TrackSpeed);
         project.tracks[0].engine = EngineKind::None;
@@ -13038,17 +13044,17 @@ void spare_steps() {
     Project project; // 4/4: a bar is 3840 ticks
     Pattern p;
     p.free = false; // a bar of sixteenths: 16 steps, a full page
-    CHECK(p.steps() == 16 && spare_page_end(p) == 32 && spare_end(project, p) == 32);
-    CHECK(spare_length(project, p, 15) == 0 && spare_length(project, p, 16) == 7680 && spare_length(project, p, 31) == 7680);
+    CHECK(p.steps() == 16 && spare_page_end(p) == 32 && spare_end(project, p, 0) == 32);
+    CHECK(spare_length(project, p, 15, 0) == 0 && spare_length(project, p, 16, 0) == 7680 && spare_length(project, p, 31, 0) == 7680);
     Pattern eighths = p;
     eighths.division = Division::Eighth; // 8 steps: the rest of the page is spare, a step there makes two bars
-    CHECK(eighths.steps() == 8 && spare_end(project, eighths) == 16 && spare_length(project, eighths, 8) == 7680);
+    CHECK(eighths.steps() == 8 && spare_end(project, eighths, 0) == 16 && spare_length(project, eighths, 8, 0) == 7680);
     Pattern full = p;
     full.length = project.max_length(); // 128 bars: nothing to grow into
-    CHECK(spare_length(project, full, full.steps()) == 0 && spare_end(project, full) == full.steps());
+    CHECK(spare_length(project, full, full.steps(), 0) == 0 && spare_end(project, full, 0) == full.steps());
     Pattern almost = p;
     almost.length = project.max_length() - 3840;
-    CHECK(spare_length(project, almost, almost.steps()) == project.max_length());
+    CHECK(spare_length(project, almost, almost.steps(), 0) == project.max_length());
     // The caret: a spare step while step_cursor marks the last step on Step Edit.
     UiState ui;
     ui.page = PageId::StepEdit; ui.step_cursor = 15; ui.spare_step = 16;
