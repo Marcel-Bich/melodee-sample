@@ -23,6 +23,9 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Pad FX: LATCH let the punch go** (#122). With pad pressure on, lifting the finger took a latched punch's depth down to nothing, so it stopped with **LATCH** lit. A latched punch now keeps its depth.
 - **Tuner on a keygroup** (#127). A keygroup track of one sample shows the tuner on **TUNE**, and **SHIFT** + **B1** tunes it, as on a kit pad.
 - **Playhead behind the sound** (#128). The playhead on a sample's waveform trailed what was heard. It now allows for the time the screen takes to draw and send a frame.
+- **MPC One Clip Matrix projects** (#96). A project saved in Clip Matrix mode opened with its kits only. Each Clip Matrix row now opens as a sequence with its name, and its clips in it: audio clips as takes on an audio track, drum and keygroup clips as patterns, each at its own length. Tracks on AIR plug-ins are still left out.
+- **Follow stretched drum hits** (#43). With **FOLLOW** on, a kit's drum hits that ring on (a tom, a cymbal) were stretched to the tempo as if they were loops. Now only samples with a steady beat follow; to fit another pad, set its Warp.
+- **Shift + encoder changed a knob's value** (#119). After a knob was turned, **SHIFT** + encoder fine-edited that knob's value, also on another page and on Sequences, where it should set the sequence's colour. It now fine-edits only a knob turned on the page you are on, and on Sequences always sets the colour.
 
 ## 0.12.0 (2026-12-03)
 
