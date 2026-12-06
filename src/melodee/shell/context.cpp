@@ -241,6 +241,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
         stock_seq_send(*this);
     }
     send_mute_kind();
+    send_slice_fade();
     project_path = path;
     if (store) store->opened(path); // a file of its own: the one the next start resumes
     dirty = false;
@@ -1351,6 +1352,7 @@ void Context::change_setting(unsigned row, int way) {
     ui.settings.step(row, way);
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
+    if (row == Settings::SliceFade) send_slice_fade();
     if (row == Settings::UsbPort) apply_usb_port();
     if (row == Settings::UsbDevOut || row == Settings::UsbDevLevel || row == Settings::UsbDevGain) ui.settings.keep_usb_device();
     if (store) store->save_settings(ui.settings.text());
@@ -1400,6 +1402,7 @@ void Context::set_setting(unsigned row, unsigned value) {
     ui.settings.set_choice(row, value);
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
+    if (row == Settings::SliceFade) send_slice_fade();
     if (row == Settings::UsbPort) apply_usb_port();
     if (row == Settings::UsbDevOut || row == Settings::UsbDevLevel || row == Settings::UsbDevGain) ui.settings.keep_usb_device();
     settings_save_at = std::max<uint32_t>(now, 1) + 1000; // pots move in many steps: the card gets the last
@@ -2737,6 +2740,7 @@ void Context::send_repeat_velocity() {
 }
 
 void Context::send_mute_kind() { send({Type::MuteMode, 0, 0, 0, int16_t(ui.settings.note_mutes)}); }
+void Context::send_slice_fade() { send({Type::SliceFade, 0, 0, 0, int16_t(ui.settings.slice_fade_ms())}); }
 
 void Context::send_click() {
     const auto& set = ui.settings;

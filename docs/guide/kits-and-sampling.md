@@ -443,7 +443,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **ERASE** + pad | Take a slice out: it joins the one before (pad 1's joins the one after), and the pads after it move down one. **ERASE** on its own takes out the selected slice. |
 | **ERASE** + **CHOP** | Take every cut out. |
 
-Every cut lands on a zero crossing, so slices do not click.
+Every cut lands on a zero crossing, and each slice fades in and out over 2 ms, so slices do not click. If a cut in bass or noise still clicks, set a longer fade in Settings > PADS > **Slice fade**.
 
 A slice's pad plays it with the chopped pad's tuning and Warp, as it plays
 once it is on a pad. A Manual take plays the sample at its own speed.

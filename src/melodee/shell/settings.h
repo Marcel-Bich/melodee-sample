@@ -39,7 +39,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, UsbPort, UsbDevOut, UsbDevLevel, UsbDevGain, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, UsbPort, UsbDevOut, UsbDevLevel, UsbDevGain, SliceFade, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -85,6 +85,12 @@ struct Settings {
     static constexpr std::array<uint16_t, 4> fades {{60, 100, 150, 250}};
     uint8_t pad_fade = 1;
     uint32_t fade_ms() const { return fades[pad_fade % fades.size()]; }
+    // Issue 82: how long a one shot's slice or trimmed region fades in and out where it is cut inside its file
+    // (core engine/sampler.h edge_frames), ms, one of slice_fades. 2 ms as before the row; longer for cuts that still
+    // click (bass, DC, noise).
+    static constexpr std::array<uint8_t, 4> slice_fades {{2, 5, 10, 20}};
+    uint8_t slice_fade = 0;
+    unsigned slice_fade_ms() const { return slice_fades[slice_fade % slice_fades.size()]; }
     bool tap_light = true;    // Tap Tempo flashes on the beat while playing
     // Background save (shell/autosave.h, issue 18): On, the project saves itself a moment after the controls rest; Off,
     // only SAVE writes it, and what was not saved can be put back with REVERT or left behind (New, Load, Exit).
@@ -245,7 +251,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host", "Out to", "Out level", "In gain"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host", "Out to", "Out level", "In gain", "Slice fade"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -285,6 +291,7 @@ struct Settings {
         case MirrorSize: { auto m = mirror_mode(); return std::to_string(m.width) + " x " + std::to_string(m.height); }
         case MirrorRate: return std::to_string(mirror_mode().fps) + " fps";
         case PadFade: return std::to_string(fade_ms()) + " ms";
+        case SliceFade: return std::to_string(slice_fade_ms()) + " ms";
         case TapLight: return tap_light ? "On" : "Off";
         case Autosave: return autosave ? "On" : "Off";
         case NotePreview: return note_preview ? "On" : "Off";
@@ -345,6 +352,7 @@ struct Settings {
         case MirrorSize: mirror_size = uint8_t(step_in(mirror_size % ScreenMirror::size_count, ScreenMirror::size_count, way)); break;
         case MirrorRate: mirror_fps = way < 0 ? 30 : 60; break;
         case PadFade: pad_fade = uint8_t(step_in(pad_fade % fades.size(), unsigned(fades.size()), way)); break;
+        case SliceFade: slice_fade = uint8_t(step_in(slice_fade % slice_fades.size(), unsigned(slice_fades.size()), way)); break;
         case TapLight: tap_light = !tap_light; break;
         case Autosave: autosave = !autosave; break;
         case NotePreview: note_preview = !note_preview; break;
@@ -400,6 +408,7 @@ struct Settings {
         case SilenceBelow: return SamplingPrefs::silence_count;
         case MirrorSize: return ScreenMirror::size_count;
         case PadFade: return unsigned(fades.size());
+        case SliceFade: return unsigned(slice_fades.size());
         case DirectLevel: return unsigned(direct_levels.size());
         case UsbPort: return 2;
         case UsbDevOut: return 3;
@@ -436,6 +445,7 @@ struct Settings {
         case MirrorSize: return mirror_size % ScreenMirror::size_count;
         case MirrorRate: return mirror_fps == 60;
         case PadFade: return pad_fade % fades.size();
+        case SliceFade: return slice_fade % slice_fades.size();
         case TapLight: return tap_light;
         case Autosave: return autosave;
         case NotePreview: return note_preview;
@@ -493,6 +503,7 @@ struct Settings {
         case MirrorSize: mirror_size = uint8_t(n); break;
         case MirrorRate: mirror_fps = n ? 60 : 30; break;
         case PadFade: pad_fade = uint8_t(n); break;
+        case SliceFade: slice_fade = uint8_t(n % slice_fades.size()); break;
         case TapLight: tap_light = n; break;
         case Autosave: autosave = n; break;
         case NotePreview: note_preview = n; break;
@@ -554,7 +565,7 @@ struct Settings {
     std::string text() const {
         std::ostringstream out;
         // pickup= stays for the builds before parity phase 8, which know only that.
-        out << "features=" << int(full_features) << "\nlessons=" << int(lessons_done) << "\nusage_log=" << int(usage_log) << "\npad_response=" << int(pad_response) << "\npad_lights=" << int(pad_lights) << "\npad_fade=" << int(pad_fade) << "\ntap_light=" << int(tap_light) << "\nautosave=" << int(autosave)
+        out << "features=" << int(full_features) << "\nlessons=" << int(lessons_done) << "\nusage_log=" << int(usage_log) << "\npad_response=" << int(pad_response) << "\npad_lights=" << int(pad_lights) << "\npad_fade=" << int(pad_fade) << "\nslice_fade=" << int(slice_fade) << "\ntap_light=" << int(tap_light) << "\nautosave=" << int(autosave)
             << "\npickup=" << int(knob_takeover != Takeover::Instant) << "\nknob_takeover=" << int(knob_takeover)
             << "\nknob_fx_takeover=" << int(knob_fx_takeover) << "\nfader_takeover=" << int(fader_takeover) << "\nfader_lock=" << int(fader_lock)
             << "\nscreen=" << int(screen) << "\npalette=" << int(palette) << "\nfont=" << int(font) << "\nplace_bar=" << int(place_bottom) << "\ncount_in=" << int(count_in) << "\nrec_quantize=" << int(rec_quantize)
@@ -606,6 +617,7 @@ struct Settings {
             else if (key == "usage_log") usage_log = value != 0;
             else if (key == "pad_response") pad_response = uint8_t(std::clamp(value, 0, 3));
             else if (key == "pad_lights") pad_lights = uint8_t(std::clamp(value, 0, 2));
+            else if (key == "slice_fade") slice_fade = uint8_t(std::clamp(value, 0, int(slice_fades.size()) - 1));
             else if (key == "pad_fade") pad_fade = uint8_t(std::clamp(value, 0, int(fades.size()) - 1));
             else if (key == "tap_light") tap_light = value != 0;
             else if (key == "autosave") autosave = value != 0;
