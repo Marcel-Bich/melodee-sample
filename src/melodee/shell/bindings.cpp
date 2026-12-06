@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/bindings.h"
+#include "melodee/shell/screen_view.h"
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/song_range.h"
 #include "melodee/shell/motion_points.h"
@@ -636,6 +637,10 @@ std::array<Binding, 3> knob_bindings(const Project& project, bool shift) {
     return out;
 }
 bool knob_owns(const Project& project, const UiState& ui) {
+    // A plug-in's own screen in full page has K1-K3 for itself: Knob FX steps aside there and is back on leaving
+    // it (issue 130). A screen in an effect's strip leaves the knobs as they are.
+    const auto place = plugin_screen_place(project, ui);
+    if (place.entry >= 0 && place.area == 0 && ui.plugin_panel.screen) return false;
     // The stock app's: its list page's always (sample-purist's Purist), elsewhere while the mode is on.
     if (stock_knob_fx()) return (project.knob_fx.on || ui.page == PageId::KnobFx) && !ui.name.open();
     return project.knob_fx.on && project.knob_fx.kind && !ui.name.open();

@@ -6614,6 +6614,14 @@ void stage() {
         CHECK(plugin_screen_place(*project, ui).entry < 0); // EDIT: Melodee's pages
         stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PANEL");
         CHECK(plugin_screen_place(*project, ui).entry == int(own) && plugin_screen_place(*project, ui).area == 0);
+        { // Knob FX on: its screen in full page keeps K1-K3 for itself, Knob FX has them back off it (issue 130)
+            project->knob_fx.on = true; project->knob_fx.kind = 1;
+            CHECK(cards(false)[0].kind == K::KnobParam);             // the panel not yet its own screen
+            ui.plugin_panel.screen = true; CHECK(cards(false)[0].kind != K::KnobParam);
+            ui.settings.plugin_skins = false; CHECK(cards(false)[0].kind == K::KnobParam); // Plug-in screens off: Melodee's page
+            ui.settings.plugin_skins = true; ui.plugin_panel.screen = false;
+            project->knob_fx.on = false; project->knob_fx.kind = 0;
+        }
         stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
         stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "ARP");
         stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PANEL"); // B1 from elsewhere: its first page

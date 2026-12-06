@@ -214,6 +214,8 @@ A plug-in effect that draws its own screen draws under the slots instead (see
 Some plug-ins draw their own page on the MPC Sample. Melodee keeps **B1**–**B3**
 and draws nothing over the plug-in's knobs: the plug-in shows where a pot sits
 until it reaches its value. **K1**–**K3** turn the three parameters it names.
+With Knob FX on, **K1**–**K3** stay the plug-in's on its full page and are
+Knob FX's again once you leave it.
 
 - **On a plug-in track**: on Stage, **B1** goes **PANEL** (its page),
   **PRESETS**, **EDIT** (Melodee's pages of its parameters). **PANEL** comes
