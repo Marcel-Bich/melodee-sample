@@ -135,8 +135,11 @@ bool Context::punch_pressure(unsigned pad, uint8_t value) {
     for (unsigned n = 0; n < ui.engaged_count; ++n) {
         auto& e = ui.engaged[n];
         if (e.pad != int(pad)) continue;
-        e.depth = stock_pad_fx() ? std::min<uint8_t>(value, 127) // the stock app's: the pressure itself
-                                 : uint8_t(value * project.punch_depth / 127); // pressure up to K1's depth; latched, it keeps the last
+        // Latched, it keeps the depth it had: a finger lifting off sends falling pressure down to 0 before the pad lets
+        // go, which left a latched punch silent with LATCH lit (issue 122).
+        if (e.latched) return true;
+        e.depth =stock_pad_fx() ? std::min<uint8_t>(value, 127) // the stock app's: the pressure itself
+                                 : uint8_t(value * project.punch_depth / 127); // pressure up to K1's depth
         for (unsigned n = ui.span_count; n-- > 0;) { // the span heard keeps the deepest (pad-fx C)
             auto& span = ui.spans[n];
             if (span.kind != uint8_t(e.kind) || span.until) continue;
