@@ -117,7 +117,9 @@ colours on every kit page.
 ![COLOUR](../images/screens/stagekitcolour.png)
 
 **FOLLOW**: the kit follows the project tempo. **K1** on or off, **K2** the
-mode (Beats, Tones or Tape), **K3** how pitch follows.
+mode (Beats, Tones or Tape), **K3** how pitch follows. Only the kit's loops
+follow, samples with a steady beat; drum hits, even long ones such as a
+cymbal, keep their speed. To fit a pad with no steady beat, set its Warp.
 
 ![FOLLOW](../images/screens/stagekitfollow.png)
 

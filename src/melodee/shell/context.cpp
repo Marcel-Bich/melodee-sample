@@ -2465,6 +2465,13 @@ void Context::follow_tempos() {
         // The sample's found tempo, in the octave nearest the project's and exact at whole bars of the region; else
         // the number of bars that puts it nearest the project's tempo (shell/follow_tempo.h).
         const auto beats = library ? library->slot(pad.sample % sample_slots).beats : BeatGrid {};
+        // No steady beat found: a hit that rings on (a tom, a cymbal), not a loop. Under Follow it keeps its speed, as
+        // a short hit does (issue 43: Follow stretched a kit's drums to the tempo); Seq Warp, asked on the pad, still
+        // takes the length's nearest tempo, as does a pad with # Beats.
+        if (!beats.found() && pad.warp != warp_seq && !pad.beats) {
+            if (pad.own_tempo) { pad.own_tempo = 0; send_pad(ui.track, n); }
+            continue;
+        }
         pad.own_tempo = follow_tempo(length, beats.found() ? beats.tempo : 0, project.tempo);
         send_pad(ui.track, n);
     }
