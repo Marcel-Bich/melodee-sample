@@ -469,9 +469,10 @@ HeaderItem layers_pill(const Snapshot& s) {
 }
 
 // Shift on LAYERS: B1 LOAD onto the layer in hand, B2 CLEAR it (dim on layer 1 or an empty layer).
-// TUNE's tuner (shell/pad_tuner.h): a kit pad holding a sample, Melodee's own pages (the stock app's have none).
+// TUNE's tuner (shell/pad_tuner.h): a kit pad holding a sample, or a keygroup of one sample (issue 127), Melodee's
+// own pages (the stock app's have none).
 bool tuner_shown(const Snapshot& s) {
-    return !stock_sample_mode() && s.track().engine == EngineKind::Sampler && !instrument_pad(s) && sampler_pad(s).used();
+    return !stock_sample_mode() && s.track().sampled() && !instrument_pad(s) && sampler_pad(s).used();
 }
 // Warp by Pitch: the pad's pitch follows the tempo, Pitch and Fine are not turned, nor is it tuned.
 bool warped_by_pitch(const Snapshot& s) { return sampler_pad(s).warped() && s.track().params[sampler::FollowHow] == 2; }

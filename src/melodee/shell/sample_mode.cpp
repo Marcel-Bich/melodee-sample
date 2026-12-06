@@ -290,8 +290,12 @@ void Context::toggle_loop_lock() {
 
 // Tune, Shift + B1 TUNE: Fine set so the note a hit plays sits on 0 cents, as a turn of K2 to there (one undo step).
 void Context::tune_pad() {
-    auto* pad = kit_pad(*this, "Tune");
-    if (!pad) return;
+    // A kit pad or a keygroup's one sample (issue 127); an instrument has no one note to tune.
+    if (!track().sampled() || !pad().used() || project.samples[pad().sample % sample_slots].instrument()) {
+        notice("Tune: no sample");
+        return;
+    }
+    auto* pad = &this->pad();
     const auto& ref = project.samples[pad->sample % sample_slots];
     if (pad->warped() && track().params[sampler::FollowHow] == 2) { notice("Tune: Warp by pitch"); return; }
     if (!pad_tuning(ref, *pad).known) { notice("Tune: no note found"); return; }

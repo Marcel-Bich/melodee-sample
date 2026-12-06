@@ -99,7 +99,8 @@ The tuner under the waveform shows the note a hit of the pad plays and how
 many cents it is off that note (amber off, green within 3 cents). Press
 **SHIFT** + **B1** (**TUNE**) to set **K2** so that note is in tune;
 Undo (**SHIFT** + **−**) takes it back. A sample with no single note (a drum, a phrase, a
-chord) shows **No note**, and **TUNE** does nothing.
+chord) shows **No note**, and **TUNE** does nothing. A keygroup track of one
+sample shows the tuner too; a multisampled instrument does not.
 
 **PLAY**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
 **SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads
