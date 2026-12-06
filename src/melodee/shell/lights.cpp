@@ -193,9 +193,6 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         Context& context; SurfaceLights& lights; uint32_t now;
         ~OwnLights() { if (const auto own = app_profile().lights) own(context, lights, now); }
     } own_lights {context_, lights, now};
-    // SYNC OUT runs while the transport does with CV/Sync Out on: the surface drives the jack (base surface/leds.h), the
-    // pulses on CV_CLK_OUT (shell/midi_io.cpp) are kept for boards that wire it.
-    lights.sync_out(ui_.settings.midi.cv_out && (host.playing() || host.song_playing()));
     { // SD card access: the service thread's view of the card. Lent from anywhere (the remote too): the page
       // opens and owns the controls; back: Project again, its lists read anew.
         CardView view;
