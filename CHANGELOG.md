@@ -2,11 +2,23 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
-## Unreleased
+## 0.13.0 (2026-12-06)
 
 ### Changed: read this first
 
 - **A project keeps its own copies of its samples** (#90), as the stock app does. Each save copies the samples the project plays into `<name> Samples` beside it, and the project plays those copies, so moving, renaming or deleting sample packs no longer breaks it. Rename, Move and Duplicate take the folder along. Instruments (`.sfz`, `.xpm`, `.sf2`) stay where they are. An older project whose samples moved finds them on the card by name when it opens, and takes its copies at its next save. See [A project's samples](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/projects-and-files.md#a-projects-samples).
+- **Settings' ABOUT page is now SYSTEM.** It shows the same load, dropouts and card space, and **B3** still shows the version.
+
+### New
+
+- **USB host on the USB-C port.** Settings > **SYSTEM** > **USB HOST**: **Minus**/**Plus** make the port a USB host for MIDI controllers and other USB devices. The port gives no power: use a powered hub or a device with its own power. While it is On, USB audio, MIDI and file access to a computer are off. It is Off at every start. Contributed by @makusuko in #44.
+- **USB audio devices.** With **USB HOST** On, a device that is audio and MIDI in one works both ways: its MIDI is a **USB** port in MIDI Config, and Input Config's **USB** source records its audio, by the device's name. **DEVICES** shows the first device's name and how many more; **Push** opens **USB DEVICE**: in and out meters, **K1 OUT TO** (the main mix on the **Jacks**, the device, or **Both**), **K2 OUT LEVEL** (−24 to +6 dB, after **MAIN VOLUME**) and **K3 IN GAIN** (−24 to +24 dB). The settings are kept per device name. See [Settings](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/settings.md).
+
+### Fixed
+
+- **CV/sync out sent no clock** (#108). With MIDI Config's **CV/sync out** On, the SYNC OUT jack now gives clock pulses while the transport plays, as on the stock app.
+- **A chain of sequences cut a bar.** With Sequences On, the next sequence of a chain could start one bar early, so 4-bar drums played 3 bars, then 1. Now each plays to its end.
+- **Song end.** A song that plays to its end keeps the playhead at the end. **SHIFT** + **PLAY** after the end plays it from bar 1.
 
 ## 0.12.0 (2026-12-03)
 
