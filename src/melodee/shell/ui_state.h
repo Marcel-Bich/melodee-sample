@@ -542,6 +542,7 @@ struct UiState {
     uint32_t turned_at = 0;   // when, in ms
     int8_t last_pot = -1;     // for Shift + wheel fine edits
     bool last_pot_shift = false; // and whether it turned its Shift card
+    PageId last_pot_page = PageId::Count; // and the page it turned on: Shift + wheel fine-edits it only there (issue 119)
     uint32_t held_pads = 0;
     // Shift + Erase: copy one kit pad onto another, one pattern onto another
     // (Seq held, or Patterns), one track onto another (Pad Bank held, or

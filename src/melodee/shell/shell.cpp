@@ -695,6 +695,7 @@ void Shell::pot(unsigned n, int position, bool syncing) {
     }
     check_pickup(n, b);
     ui_.turning = int8_t(n); ui_.turned_at = context_.now; ui_.last_pot = int8_t(n); ui_.last_pot_shift = ui_.shift;
+    ui_.last_pot_page = ui_.page;
     if (ui_.shift) ui_.shift_used = true;
     if (ui_.ask != UiState::Ask::None) return; // a question open: the pots wait
     if (ui_.erase && b.kind == Binding::Kind::KnobParam) { // Erase + pot on Knob FX's cards: back to the effect's initial value
@@ -793,9 +794,12 @@ void Shell::wheel(int delta) {
         if (!ui_.prog_storing) prog_wheel(context_, delta);
         return;
     }
-    if (ui_.shift && ui_.last_pot >= 0 && ui_.page != PageId::Patterns && ui_.page != PageId::Roll && ui_.page != PageId::Chop // Patterns: locates by Q; Roll: marks notes; Chop: hit to hit
+    // A pot turned on another page is not the one in hand: its card there would change unseen (issue 119).
+    if (ui_.shift && ui_.last_pot >= 0 && ui_.last_pot_page == ui_.page
+        && ui_.page != PageId::Patterns && ui_.page != PageId::Roll && ui_.page != PageId::Chop // Patterns: locates by Q; Roll: marks notes; Chop: hit to hit
+        && ui_.page != PageId::Scenes // Sequences: the sequence's colour (issue 119: it set Follow or Chance after a K1 / K3 turn)
         && !(ui_.page == PageId::Motion && ui_.motion_draw) // Motion, drawing: the page's (moves the point under the cursor)
-        && !(stock_sequencer() && (ui_.page == PageId::Scenes || ui_.page == PageId::StepEdit))) { // the stock app's: the place by 10 ticks
+        && !(stock_sequencer() && ui_.page == PageId::StepEdit)) { // the stock app's: the place by 10 ticks
         // Shift + wheel: fine edit of the last pot touched, one step a detent.
         ui_.shift_used = true;
         auto bindings = page_bindings(*project_, ui_, context_.pattern(), ui_.last_pot_shift);
