@@ -1191,13 +1191,15 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         }
     }
     for (unsigned t = 0; t < track_count; ++t) out.meters[t] = host.meter(t);
-    // The voices of the track in view, placed where they are heard: the device frame heard now (the audio clock,
-    // at the device's own rate, less what the PCM holds queued) against the frame the taps stand at.
+    // The voices of the track in view, placed where they are heard: the device frame heard when this frame reaches the
+    // panel (the audio clock, at the device's own rate, less what the PCM holds queued, a draw and a push from now:
+    // issue 128, the head trailed the sound) against the frame the taps stand at.
     host.watch_taps(int(ui_.track % track_count));
     if (!host.taps(out.taps) || out.taps.track != ui_.track % track_count) out.taps = TrackTaps {};
     out.tap_frames = 0;
     if (const auto& clock = host.audio_clock(); clock.known() && out.taps.track != 255) {
-        auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() +
+                  int64_t(screen_lead_us) * 1000;
         out.tap_frames = double(clock.frame_at(int64_t(ns))) - double(clock.latency_frames()) - double(out.taps.stamp);
     }
     trail.update(out.taps, out.tap_frames, now);

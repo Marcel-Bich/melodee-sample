@@ -526,6 +526,8 @@ void MelodeeApp::draw(juce::Graphics& g) {
     const bool booting = app_profile().boot_animation;
     if (boot_skip.exchange(false, std::memory_order_relaxed) && booting) boot.skip(now);
     if (booting && boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
+    shell.set_screen_lead(session().screen.draw_us.load(std::memory_order_relaxed) +
+                          session().screen.last_push_us.load(std::memory_order_relaxed)); // issue 128
     shell.snapshot(*frame, now);
     { // Settings' Screensaver (shell/screensaver.h): not while the sequencer plays, a take waits or records, or a render runs
         using Take = TakeRecorder::State;

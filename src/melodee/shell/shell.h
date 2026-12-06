@@ -99,6 +99,9 @@ public:
 
     // Screen thread: a copy of what the page needs, taken under a short lock.
     void snapshot(Snapshot& out, uint32_t now_ms);
+    // Screen thread, before snapshot(): how long a frame takes from its snapshot to the panel (the last draw and SPI
+    // push, base ScreenStats), so the voices' heads are placed where the ear is when the frame is seen (issue 128).
+    void set_screen_lead(uint32_t us) { screen_lead_us = std::min<uint32_t>(us, 60000); }
 
     // Preview writers must serialize their edits with snapshots. They can keep either reference between frames.
     // From then on this shell takes whole snapshots. The live app loads its engine without borrowing either.
@@ -185,6 +188,7 @@ private:
     std::atomic<float> main_volume {0.7f};
     std::atomic<unsigned> screen_wanted {0}; // 0 until the settings say; then 20..100 %
     std::atomic<uint32_t> audio_wanted {44100u | 3u << 20}; // rate | periods << 20
+    uint32_t screen_lead_us = 0; // set_screen_lead()
     std::atomic<uint32_t> mirror_wanted {3u << 1}; // on | size << 1 | 60 fps << 4: off, 1280 x 960, 30 fps
     std::atomic<bool> usb_full {true}, usb_direct {true}, usb_submixes {false}, file_sharing_wanted {true};
     std::atomic<float> direct_gain {1.0f};
