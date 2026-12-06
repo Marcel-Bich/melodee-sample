@@ -1294,6 +1294,13 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
             return {Binding {Kind::StepLength, 0, 1, 16, int(length)}, Binding {Kind::StepVelocity, 0, 1, 127, e.velocity},
                     Binding {Kind::StepChance, 0, 0, 100, e.chance}};
         }
+        // NOTE, step entry, after a pad wrote: that pad's note on its step, its own values (issue 125)
+        if (int n = written_note(pattern, ui, ui.track, track.pattern); n >= 0) {
+            const auto& e = pattern.events[size_t(n)];
+            unsigned q = pattern.q(), length = std::clamp<unsigned>((e.length + q / 2) / q, 1, 16);
+            return {Binding {Kind::StepLength, 1, 1, 16, int(length)}, Binding {Kind::StepVelocity, 1, 1, 127, e.velocity},
+                    Binding {Kind::StepChance, 1, 0, 100, e.chance}};
+        }
         // NOTE, step entry: what a pad writes, its length in steps of Q, velocity (0 as played), chance
         return {Binding {Kind::EntryLength, 0, 1, 16, ui.entry_length}, Binding {Kind::EntryVelocity, 0, 0, 127, ui.entry_velocity},
                 Binding {Kind::EntryChance, 0, 0, 100, ui.entry_chance}};

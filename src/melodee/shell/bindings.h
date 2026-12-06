@@ -16,6 +16,8 @@ namespace melodee {
 struct Binding {
     enum class Kind : uint8_t {
         None, Param, Level, Pan, Send, Root, Scale, Layout, Engine, Jump, Audition, StepLength, StepVelocity, StepChance,
+        // StepLength / StepVelocity / StepChance with id 1: step entry's note a pad wrote last (UiState::entry_note), its
+        // own values; what pads write next keeps the Entry values (issue 125).
         ModSource, ModDest, ModAmount, // id: the route
         PatternSteps, Division, Swing, // Patterns: PatternSteps the length in sixteenths (Shift + K1, issue 27)
         PatternLength, TimeSignature,  // Patterns: K1 1, 2, 3 .. 16, 24 .. 128 bars; Shift + K2 the project's signature

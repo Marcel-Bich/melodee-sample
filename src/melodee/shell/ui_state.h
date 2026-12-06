@@ -212,6 +212,9 @@ struct UiState {
     // steps of Q, its velocity (0: as played) and chance; the pads held for this step, and whether they wrote.
     bool chain_building = false;              // Seq held: a pad tapped after the first adds to the chain (seq-sheet2 B)
     uint8_t entry_length = 1, entry_velocity = 0, entry_chance = 100;
+    // The note a step entry wrote last (track, pattern, tick, key): Step Edit's NOTE cards edit it until the caret is
+    // moved by hand (shell/step_edit.h written_note); tick -1 none.
+    struct EntryNote { int32_t tick = -1; uint8_t track = 0, pattern = 0, key = 0; } entry_note;
     uint16_t entry_held = 0;
     bool entry_wrote = false;
     bool trig_cards = false;                  // Steps and Roll: their lit key again turns the cards to the note's TRIG row (roadmap P1)

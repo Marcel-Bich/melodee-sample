@@ -830,6 +830,16 @@ void Context::apply(const Binding& b, int value) {
     case Kind::StepPitchRamp:
     case Kind::StepCondition: { // the step in hand's notes, on a kit its lane's (the last pad's)
         auto& p = pattern();
+        if (b.id == 1) { // step entry: the note a pad wrote last, its own (issue 125)
+            const int n = written_note(p, ui, ui.track, t.pattern);
+            if (n < 0) break;
+            auto& e = p.events[size_t(n)];
+            if (b.kind == Kind::StepLength) e.length = note_ticks(uint64_t(std::clamp(value, 1, 16)) * p.q());
+            else if (b.kind == Kind::StepVelocity) e.velocity = uint8_t(std::clamp(value, 1, 127));
+            else if (b.kind == Kind::StepChance) e.chance = uint8_t(std::clamp(value, 0, 100));
+            sync_pattern(ui.track, t.pattern);
+            break;
+        }
         unsigned at = unsigned(std::max<int>(ui.step_cursor, 0)) % p.steps();
         uint32_t q = p.q();
         bool any = edit_lane(p, at, steps_lane(t), [&](Event& e) {

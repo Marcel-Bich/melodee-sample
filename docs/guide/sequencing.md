@@ -384,6 +384,10 @@ PLAY mode (step entry):
 - The encoder moves the caret through every bar.
 - **K1** length, **K2** velocity (Played uses your velocity), **K3** chance
   of what a pad writes.
+- After a pad writes, **K1**-**K3** set that pad's note on its step, its own
+  length, velocity and chance: a piano at 100 % and a voice at 50 % can share
+  a step. The next pad starts from the values above again. Moving the caret
+  with the encoder, **REST** or **BACKSPACE** brings those values back.
 - **ERASE** + pad erases all of that pad's events (asks first). **ERASE**
   pressed alone deletes the note at the caret.
 
