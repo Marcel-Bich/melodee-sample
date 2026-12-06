@@ -457,6 +457,16 @@ void preview_links(Snapshot& s) {
 
 // Step Edit on the kit (track 4), step entry: the caret on step 5 of pattern 1, which holds a kick, a hat and
 // a snare played a little late; the steps before it typed in, the transport stopped.
+// The Patterns board in play: track 3 on P2, the others on their patterns, SEQ 2 in hand.
+void patterns_scene(Snapshot& s) {
+    s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; // the pads play track 3; B1-B3 the editors
+    const uint8_t live[] {1, 0, 0, 2, 1, 0, 0, 0};
+    for (unsigned t = 0; t < 8; ++t) { s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks); }
+    s.project.tracks[2].pattern = 1;
+    preview_links(s); s.project.scene = 1;
+    s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
+}
+
 void step_edit_kit(Shell& shell, Snapshot& s) {
     s.ui.page = PageId::StepEdit; s.ui.track = 3; s.playing = false;
     auto& pattern = shell.patterns().at[3][0];
@@ -1400,13 +1410,11 @@ const Preview previews[] {
          s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 1; s.playing = true;
          s.position = 40 * sixteenth_ticks; s.ui.recording = true; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"patterns", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; // the pads play track 3; B1-B3 the editors
-         const uint8_t live[] {1, 0, 0, 2, 1, 0, 0, 0};
-         for (unsigned t = 0; t < 8; ++t) { s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks); }
-         s.project.tracks[2].pattern = 1;
-         preview_links(s); s.project.scene = 1;
-         s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
+    {"patterns", [](Shell&, Snapshot& s) { patterns_scene(s); }},
+    {"patternssteps", [](Shell&, Snapshot& s) { // SHIFT held: K1 STEPS in sixteenths, K2 P2's own time signature (7/8) under BPM per pattern
+         patterns_scene(s);
+         s.ui.shift = true; s.ui.patterns_cards = 0; // the pattern's own cards, not FOLLOW's
+         s.project.seq_tempo = true; s.project.pattern_signature[1] = 13; // index + 1: 7/8
      }},
     {"plugins", [](Shell&, Snapshot& s) { // the picker for track 3's instrument: folders, plug-ins, one for Windows only
          s.ui.page = PageId::Plugins; s.ui.track = 2; s.ui.plugin_target = UiState::PluginTarget::Instrument;
@@ -2627,6 +2635,9 @@ const Preview previews[] {
     {"settings", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.playing = true; s.ui.settings_door = 4; }}, // the doors, AUDIO in hand
     {"settingspads", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::PadResponse; }},
     {"settingslights", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::PadFade; }},
+    {"settingsslicefade", [](Shell&, Snapshot& s) { // PADS on Slice fade, set to 10 ms
+         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::SliceFade; s.ui.settings.slice_fade = 2;
+     }},
     {"settingsseq", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 1; s.ui.settings_cursor = Settings::RecQuantize; s.ui.settings.seq_follow = 1; }},
     {"settingsscreen", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Palette; }},
     // Push on Palette / Font: the cards, the screen in the one lit (DAY; Melodee Pixel).

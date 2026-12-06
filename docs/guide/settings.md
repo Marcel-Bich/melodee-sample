@@ -28,9 +28,15 @@ and in amber the audio dropouts since Melodee started.
 | **MIDI** | MIDI Config (see [MIDI and sync](midi-and-sync.md)) |
 | **SYSTEM** | How the MPC is doing: processor load, audio dropouts, card space, plug-in load. **USB HOST**: Minus/Plus make the USB-C port a USB host for MIDI controllers and other USB devices (the port gives no power: use a powered hub or a device with its own power). While it is On, USB audio, MIDI and file access to a computer are off. It is Off at every start. A device that is audio and MIDI in one (an M-VAVE FM-1, say) works both ways: its MIDI is a **USB** port in MIDI Config, and Input Config's **USB** source records its audio, by the device's name. **DEVICES**: the first device's name, and how many more; **Push** opens **USB DEVICE**: the audio device's in and out meters, **K1 OUT TO** (the main mix on the **Jacks**, the device, or **Both**), **K2 OUT LEVEL** (−24 to +6 dB, after **MAIN VOLUME**) and **K3 IN GAIN** (−24 to +24 dB on what it sends). **Minus**/**Plus** step the card turned last; the wheel picks another device when there are two or more. The cards are kept per device name. **B3** shows the version and what Melodee is built on. |
 
+![SLICE FADE on PADS](../images/screens/settingsslicefade.png)
+
 ![SEQ](../images/screens/settingsseq.png)
 
 ![AUDIO](../images/screens/settingsaudio.png)
+
+![SYSTEM: USB HOST and DEVICES](../images/screens/about.png)
+
+![USB DEVICE: an FM-1's meters and cards](../images/screens/usbdevice.png)
 
 Settings are the same for every project. A sample rate change stops
 playback for about a second while the audio restarts.

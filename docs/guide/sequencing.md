@@ -65,8 +65,9 @@ Chains, VARY's result, a new take, a capture, an undo and a clip opened on
 Song start at the next bar. While the song plays, Seq Record writes a launch
 where it starts (see [Song](song.md)).
 
-Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**,
-**ROLL** and **MOTION**. **SEQ** opens the page last open on the selected
+Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**
+(**PATTERNS** with Settings > SEQ > **Sequences** Off), **ROLL** and
+**MOTION**. **SEQ** opens the page last open on the selected
 track (Sequences until you open another). On one of these pages, **SEQ**
 goes to Sequences. **SHIFT** + **SEQ** opens Step Edit (see
 [The pattern editors](#the-pattern-editors)).
@@ -566,7 +567,8 @@ is one undo step.
 
 **B3** has three pages: **MOTION**, **MOD** and **MACRO**. Press **B3** again
 to step through them. The dots under the key show which one is open. **B1**
-and **B2** stay **SEQUENCES** and **ROLL** on all three.
+and **B2** stay **SEQUENCES** (**PATTERNS** with Sequences Off) and **ROLL**
+on all three.
 
 - **MOD**: eight modulators. Each is an LFO (synced or free) or an
   envelope follower of a track or bus. It moves up to four parameters
@@ -770,6 +772,8 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
   launched last sets the metronome's beats and bars. A pattern you never set
   plays in the project's time signature, and the Song counts its bars in the
   project's.
+
+![SHIFT on Patterns: P2 STEPS and P2's own TIME SIG](../images/screens/patternssteps.png)
 
 Each tempo change is one undo step: a turn of **K1** or the encoder, or a
 press of **B1**, **B3**, **−** / **+** or **TAP TEMPO**.

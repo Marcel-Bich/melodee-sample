@@ -102,6 +102,8 @@ Undo (**SHIFT** + **−**) takes it back. A sample with no single note (a drum, 
 chord) shows **No note**, and **TUNE** does nothing. A keygroup track of one
 sample shows the tuner too; a multisampled instrument does not.
 
+![TUNE: the tuner reads A, 18 cents flat](../images/screens/tunenote.png)
+
 **PLAY**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
 **SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads
 are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
