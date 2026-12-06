@@ -238,7 +238,7 @@ intptr_t Vst2Instance::hostCallback (vst2::Effect* effect, int32_t opcode, int32
         case vst2::host::canDo:
         {
             const char* asked = (const char*) ptr;
-            if (sample_host::vst2_host_can_do (asked, true) == 1)
+            if (sample_host::vst2_host_can_do (asked, true, true) == 1)
                 return 1;
             for (const char* yes : { "sendVstEvents", "sendVstMidiEvent", "sendVstTimeInfo", "receiveVstEvents", "receiveVstMidiEvent",
                                      legacy_screen::vst2_can_do, legacy_screen::vst2_keys_can_do })
@@ -247,6 +247,10 @@ intptr_t Vst2Instance::hostCallback (vst2::Effect* effect, int32_t opcode, int32
             return 0;
         }
         case vst2::host::vendorSpecific: // its own screen: a draw asked for, and maybe a block run; the keys it takes (any thread)
+            if (sample_host::vst2_host_vendor (index) == sample_host::Vst2ScreenCall::Pads && self != nullptr) { // issue 99
+                self->pads.set (static_cast<const uint32_t*> (ptr));
+                return 1;
+            }
             if ((sample_host::vst2_host_vendor (index) == sample_host::Vst2ScreenCall::Keys || index == legacy_screen::vst2_keys) && self != nullptr) {
                 self->keys.store (uint32_t (value), std::memory_order_release);
                 return 1;

@@ -70,6 +70,7 @@ public:
     bool screenControls (std::array<int, 3>& indices) override;
     bool takeRedraw() override { return redraw.exchange (false, std::memory_order_acq_rel); }
     uint32_t screenKeys() const override { return keys.load (std::memory_order_acquire); }
+    bool screenPads (std::array<uint32_t, 16>& out) const override { return pads.get (out); }
     bool wantsProcess() const override { return runAsked.load (std::memory_order_acquire); }
 
 private:
@@ -102,6 +103,7 @@ private:
     const sample_screen* screen = nullptr;
     std::atomic<bool> redraw { false }, runAsked { false };
     std::atomic<uint32_t> keys { 0 }; // the printed buttons its screen's page takes (SAMPLE_SCREEN_VST2_KEYS)
+    ScreenPads pads;                  // issue 99: the pad colours it set (SAMPLE_SCREEN_VST2_PADS)
 };
 
 } // namespace melodee

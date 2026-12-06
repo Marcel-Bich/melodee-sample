@@ -114,6 +114,9 @@ public:
     void screen_input(unsigned entry, const ScreenInput& input);
     // The printed buttons the page of `entry`'s screen takes now (screen_key_mute, screen_key_erase), 0 none. Any thread.
     uint8_t screen_keys(unsigned entry) const;
+    // Issue 99: the pad colours `entry` set (pad 1 first, 0xRRGGBB, 0 dark); false while it leaves the pads to
+    // Melodee, or it is not open. Any thread.
+    bool screen_pads(unsigned entry, std::array<uint32_t, 16>& out) const;
     void set_screen_param(unsigned entry, unsigned k, int value);
     ScreenPicturePtr screen_picture() const;
     // Companion screens (plugin/companion_screen.h, sdk/sample-plugin-sdk/include/sample_companion.h). MIDI thread:

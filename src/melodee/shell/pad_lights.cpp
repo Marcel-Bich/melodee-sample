@@ -194,6 +194,10 @@ Look note_look(const Project& project, unsigned at, unsigned degree) {
 Look keys_base(const PadScene& s, unsigned pad) {
     const auto& t = selected(s);
     if (!t.used()) return {};
+    if (t.engine == EngineKind::Plugin && s.ui.plugin_pads_on) { // issue 99: the plug-in lights its pads itself
+        const uint32_t c = s.ui.plugin_pads[pad % 16];
+        return c ? of(c, Hue::Track, 1.0f) : Look {};
+    }
     int key = pad_note(s.project, t, pad).key;
     if (drum_pads(t)) { // Drums pads: lit as a kit's, the drum hit last Full; a pad the plug-in has no voice on, dark
         if (s.ui.drum_voices.any() && !s.ui.drum_voices.at(key)) return {};

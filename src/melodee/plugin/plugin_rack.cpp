@@ -1930,6 +1930,14 @@ uint8_t PluginRack::screen_keys(unsigned entry) const {
     return uint8_t(e.live->screen_source->screenKeys() & (screen_key_mute | screen_key_erase));
 }
 
+bool PluginRack::screen_pads(unsigned entry, std::array<uint32_t, 16>& out) const {
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready || !e.live->waker) return false;
+    return e.live->waker->screenPads(out); // the plug-in's own (a companion screen sets none)
+}
+
 void PluginRack::screen_input(unsigned entry, const ScreenInput& input) {
     {
         std::lock_guard<std::mutex> held(screen_lock);
@@ -2054,6 +2062,7 @@ void PluginRack::screen_run() {
             frame.time_ms = uint64_t(std::chrono::duration_cast<milliseconds>(now - start).count());
             frame.playing = view.playing ? 1 : 0;
             frame.shift = view.shift ? 1 : 0;
+            frame.bank = view.bank;
             for (unsigned k = 0; k < 3; ++k) { frame.pots[k] = view.pots[k]; frame.pots_live[k] = view.live[k]; }
             bool changed = false;
             const bool done = source->screenDraw(frame, changed);

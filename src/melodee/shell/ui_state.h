@@ -381,6 +381,10 @@ struct UiState {
     // A plug-in's own screen (shell/screen_view.h): an effect slot's full page open on a chain page (Push on it).
     bool fx_panel = false;
     DrumVoices drum_voices; // the selected track's Drums pads: its drum plug-in's voices (Keys, the pad lights)
+    // Issue 99: the colours the selected track's plug-in gave its 16 pads (pads(), pad 1 first, 0xRRGGBB, 0 dark),
+    // read each tick; plugin_pads_on while it lights them itself.
+    std::array<uint32_t, 16> plugin_pads {};
+    bool plugin_pads_on = false;
     // PRESETS: the entry whose programs it lists, the row under the cursor, and where B1 goes back to.
     uint8_t presets_entry = no_plugin;
     uint16_t presets_cursor = 0;

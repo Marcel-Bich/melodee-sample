@@ -223,7 +223,9 @@ until it reaches its value. **K1**–**K3** turn the three parameters it names.
   its own (an effect chain inside the plug-in) can take **MUTE** and
   **ERASE** taps too: **MUTE** switches the lit item off or on, **ERASE**
   removes it, and **ERASE** lights while it can. Held with pads, **MUTE**
-  still mutes tracks.
+  still mutes tracks. A plug-in can also light the pads itself, for example
+  to show which pads hold a sample; Melodee's own pad jobs (**MUTE** held,
+  Pad FX, the **SHIFT** pads) still light as usual.
 
 ![PANEL: a plug-in's own page](../images/screens/stagepluginpanel.png)
 

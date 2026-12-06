@@ -9559,6 +9559,17 @@ void pad_lights() {
     PadFacts card; card.card = true; ui.exit_open = true;
     CHECK(pad_context(ui, kit, card, 0) == PadContext::Page); // SD card access: the pads only play
     ui.exit_open = false;
+
+    // Issue 99: a plug-in that lights its own pads: its colours, a 0 dark; left to Melodee, its keys again; MUTE held
+    // keeps Melodee's mute lights.
+    ui.track = 0; ui.page = PageId::Stage; ui.held_pads = 0;
+    ui.plugin_pads = {}; ui.plugin_pads[2] = 0x00FF00; ui.plugin_pads_on = true;
+    light(plays);
+    CHECK(looks[2].colour == 0x00FF00 && rung(looks[2].level) == 4 && !looks[0].lit() && !looks[3].lit());
+    ui.mute = true; light(plays); CHECK(looks[2].colour != 0x00FF00); ui.mute = false;
+    ui.plugin_pads_on = false; light(plays);
+    CHECK(looks[2].colour != 0x00FF00 && looks[0].lit()); // pad 1 the key's root
+    ui.track = 1;
 }
 
 // Track move (shell/track_swap.h, shell/pad_bank.h): two tracks trade places whole, and what names a track by its

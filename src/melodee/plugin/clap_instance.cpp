@@ -116,6 +116,7 @@ struct ClapInstance::Host
     std::atomic<bool> redraw { false };  // its screen asked to be drawn (sdk/sample-plugin-sdk/include/sample_screen.h)
     std::atomic<bool> restart { false }; // request_restart(): the rack opens it again, with its state (takeRestart())
     std::atomic<uint32_t> keys { 0 };    // the printed buttons its screen's page takes (SAMPLE_SCREEN_KEY_ bits)
+    ScreenPads pads;                     // issue 99: the pad colours it set (sample.screen-host/2 pads())
 
     Host()
     {
@@ -189,9 +190,9 @@ struct ClapInstance::Host
         if (std::strcmp (id, CLAP_EXT_PRESET_LOAD) == 0 || std::strcmp (id, CLAP_EXT_PRESET_LOAD_COMPAT) == 0) return &presetLoad;
         if (std::strcmp (id, CLAP_EXT_REMOTE_CONTROLS) == 0 || std::strcmp (id, CLAP_EXT_REMOTE_CONTROLS_COMPAT) == 0) return &remote;
         // Its own screen: a draw asked for (any thread), and maybe a block run for an input its audio side takes; the
-        // printed buttons its page takes. One table for the SDK's ID and Melodee's earlier two (plugin/screen_ids.h):
-        // version 2 of those is this table, version 1 its first call.
-        static const sample_screen_host screenHost {
+        // printed buttons its page takes; its pad colours (issue 99). One table for the SDK's two IDs and Melodee's
+        // earlier two (plugin/screen_ids.h): each version is a start of this table.
+        static const sample_screen_host_2 screenHost {
             [] (const void* h, uint32_t flags) {
                 if (h == nullptr) return;
                 auto& self = of (static_cast<const clap_host*> (h));
@@ -201,8 +202,11 @@ struct ClapInstance::Host
             [] (const void* h, uint32_t keys) {
                 if (h != nullptr) of (static_cast<const clap_host*> (h)).keys.store (keys, std::memory_order_release);
             },
+            [] (const void* h, const uint32_t colours[16]) {
+                if (h != nullptr) of (static_cast<const clap_host*> (h)).pads.set (colours);
+            },
         };
-        if (sample_host::clap_screen_host_id (id) || std::strcmp (id, legacy_screen::clap_host) == 0
+        if (sample_host::clap_screen_host_id (id) || sample_host::clap_screen_host_2_id (id) || std::strcmp (id, legacy_screen::clap_host) == 0
             || std::strcmp (id, legacy_screen::clap_host_2) == 0)
             return &screenHost;
         return nullptr;
@@ -544,6 +548,7 @@ bool ClapInstance::screenControls (std::array<int, 3>& indices)
 
 bool ClapInstance::takeRedraw() { return host->redraw.exchange (false, std::memory_order_acq_rel); }
 uint32_t ClapInstance::screenKeys() const { return host->keys.load (std::memory_order_acquire); }
+bool ClapInstance::screenPads (std::array<uint32_t, 16>& out) const { return host->pads.get (out); }
 
 bool ClapInstance::wantsProcess() const
 {
